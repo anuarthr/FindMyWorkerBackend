@@ -7,7 +7,7 @@ import logging
 from rest_framework import permissions, viewsets, status
 from rest_framework.decorators import api_view, permission_classes, action
 from rest_framework.response import Response
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import APIException, PermissionDenied
 from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext_lazy as _
 
@@ -21,19 +21,30 @@ from ..permissions import IsOrderParticipant
 
 logger = logging.getLogger(__name__)
 
+# Las horas solo se registran, editan o aprueban mientras la orden está en curso.
+OPEN_ORDER_STATUSES = ('ACCEPTED', 'IN_ESCROW')
+
+
+class HoursLocked(APIException):
+    """400 when the hours (or their order) can no longer change."""
+    status_code = status.HTTP_400_BAD_REQUEST
+    default_detail = _("Estas horas ya no se pueden modificar.")
+    default_code = 'hours_locked'
+
 
 class WorkHoursLogViewSet(viewsets.ModelViewSet):
     """
     ViewSet for managing work hours logs.
-    
+
     Endpoints:
     - list/create: GET/POST /api/orders/{order_id}/work-hours/
     - retrieve/update/destroy: GET/PATCH/DELETE /api/orders/{order_id}/work-hours/{id}/
     - approve: POST /api/orders/{order_id}/work-hours/{id}/approve/
-    
+
     Only order participants can access.
-    Only the worker can create/edit hours.
-    Only the client can approve hours.
+    Only the worker can create, edit or delete hours, and only while they are
+    not approved and the order is ACCEPTED or IN_ESCROW.
+    Only the client can approve or revoke hours; both recalculate the price.
     """
     permission_classes = [permissions.IsAuthenticated, IsOrderParticipant]
     serializer_class = WorkHoursLogSerializer
@@ -72,20 +83,46 @@ class WorkHoursLogViewSet(viewsets.ModelViewSet):
             f"by {self.request.user.email}: {work_log.hours}h on {work_log.date}"
         )
 
+    def _check_worker_can_change(self, work_log):
+        """
+        Only the order's worker edits or deletes hours, only before the client
+        approves them and only while the order is in progress. Before, any
+        participant could do it, so approved hours could be raised right
+        before completing the order (the price is recalculated from them).
+        """
+        order = work_log.service_order
+        if order.worker.user != self.request.user:
+            raise PermissionDenied(_("Solo el trabajador de la orden puede modificar sus horas."))
+        if order.status not in OPEN_ORDER_STATUSES:
+            raise HoursLocked(_("La orden ya no está en curso: sus horas no se pueden modificar."))
+        if work_log.approved_by_client:
+            raise HoursLocked(
+                _("Estas horas ya fueron aprobadas. Pide al cliente que revoque la aprobación para corregirlas.")
+            )
+
+    def perform_update(self, serializer):
+        self._check_worker_can_change(serializer.instance)
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        self._check_worker_can_change(instance)
+        instance.delete()
+
     @action(detail=True, methods=['post'])
     def approve(self, request, order_pk=None, pk=None):
         """
         POST /api/orders/{order_id}/work-hours/{id}/approve/
         
         Client approves or rejects the work hours log.
-        
+
         Body: {"approved": true}
-        
-        When approved, automatically updates the order's agreed price.
+
+        Approving or revoking recalculates the order's agreed price.
+        Only while the order is ACCEPTED or IN_ESCROW (400 otherwise).
         """
         work_log = self.get_object()
         order = work_log.service_order
-        
+
         # Validate only the client can approve
         if order.client != request.user:
             logger.warning(
@@ -96,25 +133,26 @@ class WorkHoursLogViewSet(viewsets.ModelViewSet):
                 {'detail': _('Only the client can approve hours.')},
                 status=status.HTTP_403_FORBIDDEN
             )
-        
+
+        if order.status not in OPEN_ORDER_STATUSES:
+            raise HoursLocked(_("La orden ya no está en curso: sus horas no se pueden aprobar ni revocar."))
+
         # Validate input data
         serializer = WorkHoursApprovalSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         approved = serializer.validated_data['approved']
-        
+
         # Update approval status
         work_log.approved_by_client = approved
         work_log.save(update_fields=['approved_by_client', 'updated_at'])
-        
-        # If approved, update order price
-        if approved:
-            order.update_agreed_price()
-            logger.info(
-                f"Hours #{work_log.id} approved by {request.user.email}. "
-                f"Order price updated to ${order.agreed_price}"
-            )
-        else:
-            logger.info(f"Hours #{work_log.id} approval revoked by {request.user.email}")
+
+        # The price follows the approved hours both ways: revoking used to
+        # leave the revoked hours inside the agreed price.
+        order.update_agreed_price()
+        logger.info(
+            f"Hours #{work_log.id} {'approved' if approved else 'revoked'} by {request.user.email}. "
+            f"Order price updated to ${order.agreed_price}"
+        )
         
         return Response({
             'id': work_log.id,
@@ -175,7 +213,7 @@ def order_price_summary(request, pk):
     
     summary = {
         'order_id': order.id,
-        'worker_hourly_rate': float(order.worker.hourly_rate or 0),
+        'worker_hourly_rate': float(order.effective_hourly_rate or 0),
         'total_hours_approved': float(total_hours_approved),
         'total_hours_pending': float(total_hours_pending),
         'payment_approved': float(payment_approved),

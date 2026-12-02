@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django.db import transaction
 from decimal import Decimal
@@ -20,8 +21,10 @@ class ServiceOrderSerializer(serializers.ModelSerializer):
     )
     worker_name = serializers.SerializerMethodField()
     
+    # Tarifa de la orden: la congelada al aceptarla o, si aún está pendiente,
+    # la tarifa actual del trabajador.
     worker_hourly_rate = serializers.DecimalField(
-        source='worker.hourly_rate',
+        source='effective_hourly_rate',
         max_digits=10,
         decimal_places=2,
         read_only=True
@@ -174,8 +177,9 @@ class ServiceOrderStatusSerializer(serializers.ModelSerializer):
         
         # Lógica específica por estado (hooks para futura expansión)
         if new_status == 'ACCEPTED':
-            # Aquí se podría notificar al cliente
-            pass
+            # Congelar la tarifa: las horas de esta orden se pagan a este valor
+            # aunque el trabajador cambie su tarifa después.
+            instance.hourly_rate_snapshot = instance.worker.hourly_rate
         
         if new_status == 'IN_ESCROW':
             # Aquí se podría procesar el pago
@@ -267,11 +271,10 @@ class WorkHoursLogSerializer(serializers.ModelSerializer):
                     'hours': _("No se pueden registrar más de 24 horas por día.")
                 })
         
-        # Validar fecha
+        # Validar fecha (fecha local de Bogotá, no la del servidor)
         date = data.get('date')
         if date:
-            from datetime import date as date_type
-            if date > date_type.today():
+            if date > timezone.localdate():
                 raise serializers.ValidationError({
                     'date': _("No se pueden registrar horas futuras.")
                 })

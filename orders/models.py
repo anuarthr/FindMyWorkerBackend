@@ -44,6 +44,14 @@ class ServiceOrder(models.Model):
         blank=True,
         verbose_name=_('Agreed Price')
     )
+    hourly_rate_snapshot = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        verbose_name=_('Agreed Hourly Rate'),
+        help_text=_('Tarifa por hora del trabajador al aceptar la orden; las horas se pagan a este valor.')
+    )
     created_at = models.DateTimeField(
         auto_now_add=True,
         verbose_name=_('Created At')
@@ -64,26 +72,40 @@ class ServiceOrder(models.Model):
             models.Index(fields=['status', 'created_at'], name='order_status_created_idx'),
         ]
 
+    @property
+    def effective_hourly_rate(self):
+        """
+        Tarifa con la que se pagan las horas de esta orden.
+
+        Es la tarifa congelada al aceptar la orden; solo si todavía no la hay
+        (orden pendiente) se usa la tarifa actual del trabajador. Así, que el
+        trabajador cambie su tarifa no altera horas ya trabajadas.
+        """
+        if self.hourly_rate_snapshot is not None:
+            return self.hourly_rate_snapshot
+        return self.worker.hourly_rate
+
     def calculate_total_price(self):
         """
         Calcula el precio total de la orden basado en horas aprobadas.
-        
+
         Returns:
-            Decimal: Total a pagar calculado (horas * tarifa horaria)
+            Decimal: Total a pagar calculado (horas aprobadas * tarifa de la orden)
         """
-        from django.db.models import Sum, F
-        
-        # Validar que el worker tenga tarifa horaria configurada
-        if not self.worker.hourly_rate or self.worker.hourly_rate <= 0:
+        from django.db.models import Sum
+
+        rate = self.effective_hourly_rate
+        # Validar que haya tarifa horaria configurada
+        if not rate or rate <= 0:
             return Decimal('0.00')
-        
-        total = self.work_hours.filter(
+
+        approved_hours = self.work_hours.filter(
             approved_by_client=True
-        ).aggregate(
-            total_payment=Sum(F('hours') * self.worker.hourly_rate)
-        )['total_payment']
-        
-        return Decimal(str(total)) if total else Decimal('0.00')
+        ).aggregate(total=Sum('hours'))['total']
+
+        if not approved_hours:
+            return Decimal('0.00')
+        return (Decimal(str(approved_hours)) * Decimal(str(rate))).quantize(Decimal('0.01'))
 
     def update_agreed_price(self):
         """
@@ -199,13 +221,14 @@ class WorkHoursLog(models.Model):
     @property
     def calculated_payment(self):
         """
-        Calcula el pago basado en hourly_rate del trabajador.
-        
+        Calcula el pago con la tarifa de la orden (la congelada al aceptarla).
+
         Returns:
-            Decimal: Monto calculado (horas * tarifa horaria)
+            Decimal: Monto calculado (horas * tarifa horaria de la orden)
         """
-        if self.service_order.worker.hourly_rate and self.service_order.worker.hourly_rate > 0:
-            return Decimal(str(self.hours)) * Decimal(str(self.service_order.worker.hourly_rate))
+        rate = self.service_order.effective_hourly_rate
+        if rate and rate > 0:
+            return Decimal(str(self.hours)) * Decimal(str(rate))
         return Decimal('0.00')
 
     @property
@@ -223,10 +246,10 @@ class WorkHoursLog(models.Model):
         if self.hours and self.hours <= 0:
             raise ValidationError({'hours': _("Las horas deben ser mayores a 0.")})
         
-        # Validar que no se registren horas futuras
-        from datetime import date
-        if self.date and self.date > date.today():
-            raise ValidationError({'date': _("No se pueden registrar horas futuras.")})        
+        # Validar que no se registren horas futuras (fecha local, America/Bogota,
+        # no la del contenedor, que corre en UTC)
+        if self.date and self.date > timezone.localdate():
+            raise ValidationError({'date': _("No se pueden registrar horas futuras.")})
         
         # Validar que la orden esté en estado correcto
         if self.service_order and self.service_order.status not in ['ACCEPTED', 'IN_ESCROW']:
