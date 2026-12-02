@@ -8,12 +8,14 @@ Cubre:
   con oficio, bio, tarifa y ubicación) y se puede repetir sin duplicar nada
 - seed_demo crea un admin demo staff que no es superusuario y marca todo como demo
 - seed_demo --reset-passwords restaura la contraseña compartida
+- La demo vive en Santa Marta (Colombia) y restaura lo que editen los visitantes
 """
 import shutil
 import tempfile
 from io import StringIO
 
 from django.contrib.auth import get_user_model
+from django.contrib.gis.geos import Point
 from django.core.management import call_command
 from django.test import TestCase, override_settings
 from rest_framework import status
@@ -184,3 +186,53 @@ class SeedDemoTests(TestCase):
 
         worker.refresh_from_db()
         self.assertTrue(worker.check_password(DEMO_PASSWORD))
+
+    def test_seed_places_demo_in_santa_marta(self):
+        """Los trabajadores demo quedan cerca del centro del mapa (Santa Marta)"""
+        self._seed()
+        center = Point(-74.1990, 11.2404, srid=4326)
+
+        for data in WORKERS:
+            with self.subTest(worker=data['email']):
+                profile = WorkerProfile.objects.select_related('user').get(user__email=data['email'])
+                distance_km = profile.location.distance(center) * 111
+                self.assertLess(distance_km, 10)
+                self.assertEqual(profile.user.city, 'Santa Marta')
+                self.assertEqual(profile.user.country, 'Colombia')
+                self.assertTrue(profile.user.phone_number.startswith('+57'))
+
+        client = User.objects.get(email=DEMO_CLIENT_EMAIL)
+        self.assertEqual(client.country, 'Colombia')
+
+    def test_seed_restores_demo_data_edited_by_visitors(self):
+        """Nombre, contacto y perfil de las cuentas demo vuelven a su estado en cada corrida"""
+        self._seed()
+        User.objects.filter(email=DEMO_CLIENT_EMAIL).update(first_name='Cambiado', city='Otra')
+        WorkerProfile.objects.filter(user__email=WORKERS[0]['email']).update(
+            bio='Texto cambiado', hourly_rate=1, is_verified=False
+        )
+
+        self._seed()
+
+        client = User.objects.get(email=DEMO_CLIENT_EMAIL)
+        self.assertEqual(client.first_name, 'Ana')
+        self.assertEqual(client.city, 'Santa Marta')
+        profile = WorkerProfile.objects.get(user__email=WORKERS[0]['email'])
+        self.assertEqual(profile.bio, WORKERS[0]['bio'])
+        self.assertEqual(profile.hourly_rate, WORKERS[0]['hourly_rate'])
+        self.assertTrue(profile.is_verified)
+
+    def test_seed_creates_content_only_for_new_workers(self):
+        """Con los trabajadores ya creados, no vuelve a crear órdenes ni fotos"""
+        self._seed()
+        worker_email = WORKERS[0]['email']
+        ServiceOrder.objects.filter(worker__user__email=worker_email).delete()
+
+        self._seed()
+
+        self.assertFalse(ServiceOrder.objects.filter(worker__user__email=worker_email).exists())
+
+    def test_new_users_default_to_colombia(self):
+        user = User.objects.create_user(email='nueva@test.com', password='ClaveSegura123')
+
+        self.assertEqual(user.country, 'Colombia')

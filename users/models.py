@@ -25,7 +25,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     address = models.CharField(_("Address"), max_length=255, blank=True)
     city = models.CharField(_("City"), max_length=100, blank=True)
     state = models.CharField(_("State/Province"), max_length=100, blank=True)
-    country = models.CharField(_("Country"), max_length=100, blank=True, default="México")
+    country = models.CharField(_("Country"), max_length=100, blank=True, default="Colombia")
     postal_code = models.CharField(_("Postal Code"), max_length=10, blank=True)
 
     is_staff = models.BooleanField(default=False)
