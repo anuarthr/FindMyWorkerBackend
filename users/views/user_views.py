@@ -32,14 +32,24 @@ class ManageUserView(generics.RetrieveUpdateAPIView):
         return self.request.user
 
 
+class IsWorkerAccount(permissions.BasePermission):
+    """Only accounts registered as WORKER have a worker profile."""
+    message = "Solo las cuentas de trabajador tienen perfil profesional."
+
+    def has_permission(self, request, view):
+        return bool(request.user and request.user.is_authenticated and request.user.role == 'WORKER')
+
+
 class ManageWorkerProfileView(generics.RetrieveUpdateAPIView):
     """
-    GET/PATCH /api/users/worker-profile/
-    
-    Retrieve or update the authenticated user's worker profile.
-    Creates the profile automatically if it doesn't exist.
+    GET/PATCH /api/workers/me/
+
+    Retrieve or update the authenticated worker's profile.
+    Creates the profile automatically if a worker does not have one yet.
+    Other roles get 403: before, opening this endpoint created a worker
+    profile for any account, and a client then appeared in the catalog.
     """
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsWorkerAccount]
 
     def get_object(self):
         profile, created = WorkerProfile.objects.get_or_create(user=self.request.user)
@@ -61,14 +71,16 @@ class WorkerAdminViewSet(viewsets.ReadOnlyModelViewSet):
         GET /api/admin/workers/pending/ - List unverified workers
         POST /api/admin/workers/{id}/approve/ - Approve a worker
     """
-    queryset = WorkerProfile.objects.all()
+    # Only WORKER accounts: profiles created by mistake for other roles must
+    # not show up as workers waiting for approval.
+    queryset = WorkerProfile.objects.filter(user__role='WORKER').select_related('user')
     serializer_class = WorkerProfileSerializer
     permission_classes = [permissions.IsAdminUser]
 
     @action(detail=False, methods=['get'])
     def pending(self, request):
         """Get list of workers pending verification."""
-        pending_workers = WorkerProfile.objects.filter(is_verified=False)
+        pending_workers = self.get_queryset().filter(is_verified=False)
         serializer = self.get_serializer(pending_workers, many=True)
         return Response(serializer.data)
 

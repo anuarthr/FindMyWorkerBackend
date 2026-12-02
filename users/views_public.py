@@ -15,10 +15,11 @@ class WorkerDiscoveryViewSet(viewsets.ReadOnlyModelViewSet):
     # Catálogo público: todos los trabajadores de cuentas activas.
     # Regla de negocio: los NO verificados no se excluyen, aparecen al final
     # (ordenamiento por defecto -is_verified). select_related evita N+1 al
-    # serializar el usuario anidado.
+    # serializar el usuario anidado. Solo cuentas con rol WORKER: un perfil
+    # creado por error para otro rol no debe aparecer como trabajador.
     queryset = (
         WorkerProfile.objects
-        .filter(user__is_active=True)
+        .filter(user__is_active=True, user__role='WORKER')
         .select_related('user')
     )
     serializer_class = WorkerProfileSerializer

@@ -347,6 +347,7 @@ class RecommendationEngine:
         # verificados entran al corpus. Además requieren bio no vacía para TF-IDF.
         workers = WorkerProfile.objects.filter(
             user__is_active=True,
+            user__role='WORKER',
             is_verified=True,
         ).exclude(
             Q(bio='') | Q(bio__isnull=True)
@@ -691,9 +692,10 @@ class RecommendationEngine:
         Aplica filtros adicionales al queryset de trabajadores.
         """
         # Hard filter (regla de negocio HU2 §4): nunca recomendar trabajadores
-        # no verificados. Cubre la estrategia fallback (que no usa el corpus) y
-        # protege ante un modelo cacheado entrenado antes de un cambio de estado.
-        queryset = queryset.filter(is_verified=True)
+        # no verificados ni perfiles de cuentas que no son WORKER. Cubre la
+        # estrategia fallback (que no usa el corpus) y protege ante un modelo
+        # cacheado entrenado antes de un cambio de estado.
+        queryset = queryset.filter(is_verified=True, user__role='WORKER')
 
         # Filtro por rating mínimo
         if 'min_rating' in filters:
