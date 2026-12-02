@@ -34,10 +34,9 @@ from .message_views import (
 
 # Reviews
 from .review_views import (
-    CreateReviewView,
+    OrderReviewView,
     worker_reviews,
     list_reviews,
-    get_order_review,
 )
 
 __all__ = [
@@ -58,8 +57,7 @@ __all__ = [
     'chat_unread',
     'mark_chat_read',
     # Reviews
-    'CreateReviewView',
+    'OrderReviewView',
     'worker_reviews',
     'list_reviews',
-    'get_order_review',
 ]

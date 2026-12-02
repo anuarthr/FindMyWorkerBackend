@@ -24,68 +24,100 @@ from ..throttles import ReviewCreateThrottle
 logger = logging.getLogger(__name__)
 
 
-class CreateReviewView(generics.CreateAPIView):
+def _order_review_payload(review):
+    """Body of GET /api/orders/{order_id}/review/ (same shape as before)."""
+    return {
+        'id': review.id,
+        'reviewer': {
+            'id': review.reviewer.id,
+            'first_name': review.reviewer.first_name,
+            'last_name': review.reviewer.last_name
+        },
+        'rating': review.rating,
+        'comment': review.comment,
+        'image_url': review.image.url if review.image else None,
+        'created_at': review.created_at.isoformat(),
+        'service_order_id': review.service_order.id
+    }
+
+
+class OrderReviewView(generics.GenericAPIView):
     """
+    GET  /api/orders/{order_id}/review/
     POST /api/orders/{order_id}/review/
 
-    Create a review for a completed order. Accepts multipart/form-data
-    (when including an image) or application/json (text-only).
+    One view for the order's review. GET and POST used to be two views
+    registered on the same path: Django always matched the GET-only one,
+    so creating a review answered 403.
 
-    **Throttling**: 10 requests/hour per user.
+    **GET**: the review of the order, for the order's client or worker.
+    404 when the order has no review yet.
 
-    **Restrictions**:
-    - Only the order's client can create the review
-    - Order must be in COMPLETED status
-    - Only one review per order allowed (OneToOneField)
-    - Rating must be between 1 and 5 stars
-    - Comment must be at least 10 characters
+    **POST**: create the review of a completed order. Accepts
+    multipart/form-data (with an optional image) or application/json.
 
-    **Errors**:
-    - 400: Order not completed / Duplicate review / Validation failed
-    - 403: User is not the order's client
-    - 404: Order not found
-    - 429: Rate limit exceeded (more than 10 reviews/hour)
+    **Restrictions (POST)**:
+    - Only the order's client can create the review (403)
+    - Order must be in COMPLETED status (400)
+    - Only one review per order allowed (400)
+    - Rating must be between 1 and 5 stars (400)
+    - Comment must be at least 10 characters (400)
+    - Throttling: 10 reviews/hour per user (429)
     """
     serializer_class = ReviewCreateSerializer
-    permission_classes = [permissions.IsAuthenticated, IsOrderClient]
-    throttle_classes = [ReviewCreateThrottle]
     parser_classes = [MultiPartParser, FormParser, JSONParser]
-    
+
+    def get_permissions(self):
+        if self.request.method == 'POST':
+            return [permissions.IsAuthenticated(), IsOrderClient()]
+        return [permissions.IsAuthenticated(), IsOrderParticipantReadOnly()]
+
+    def get_throttles(self):
+        if self.request.method == 'POST':
+            return [ReviewCreateThrottle()]
+        return super().get_throttles()
+
     def get_object(self):
-        """Get the service order from URL to validate permissions."""
-        order_id = self.kwargs.get('order_id')
+        """The order from the URL, once the object permissions pass."""
         order = get_object_or_404(
             ServiceOrder.objects.select_related('client', 'worker', 'worker__user'),
-            pk=order_id
+            pk=self.kwargs.get('order_id')
         )
+        self.check_object_permissions(self.request, order)
         return order
-    
-    def create(self, request, *args, **kwargs):
-        """Create review with validations."""
-        service_order = self.get_object()
-        
-        # Check object-level permissions
-        self.check_object_permissions(request, service_order)
-        
-        # Pass context to serializer
-        serializer = self.get_serializer(
-            data=request.data,
-            context={
-                'request': request,
-                'service_order': service_order
-            }
+
+    def get_serializer_context(self):
+        context = super().get_serializer_context()
+        context['service_order'] = getattr(self, '_service_order', None)
+        return context
+
+    def get(self, request, *args, **kwargs):
+        order = self.get_object()
+        review = (
+            Review.objects.select_related('service_order__client')
+            .filter(service_order=order)
+            .first()
         )
+        if review is None:
+            return Response(
+                {'detail': 'No review found for this order.'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+        return Response(_order_review_payload(review), status=status.HTTP_200_OK)
+
+    def post(self, request, *args, **kwargs):
+        self._service_order = self.get_object()
+        serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         review = serializer.save()
-        
+
         logger.info(
-            f"Review created: Order #{service_order.id}, Rating {review.rating}⭐ "
-            f"by {request.user.email}"
+            "Review created: order #%s, rating %s, client user #%s",
+            self._service_order.id, review.rating, request.user.id
         )
-        
+
         # Return full serializer with all information
-        full_serializer = ReviewSerializer(review)
-        return Response(full_serializer.data, status=status.HTTP_201_CREATED)
+        return Response(ReviewSerializer(review).data, status=status.HTTP_201_CREATED)
 
 
 @api_view(['GET'])
@@ -226,79 +258,3 @@ def list_reviews(request):
         'results': reviews_data,
         'worker': worker_data
     }, status=status.HTTP_200_OK)
-
-
-@api_view(['GET'])
-@permission_classes([permissions.IsAuthenticated, IsOrderParticipantReadOnly])
-def get_order_review(request, order_id):
-    """
-    GET /api/orders/{order_id}/review/
-    
-    Get the review for a specific order.
-    
-    **Permissions:**
-    - Only the order's client or worker can see the review
-    - Review is public once created (for participants)
-    
-    **Response 404 Not Found** - No review exists for this order
-    
-    **Notes:**
-    - Only one review per order exists
-    - Only the client can create the review
-    - Order must be in COMPLETED status to have a review
-    - Reviewer must be the order's client (reviewer_id == order.client_id)
-    """
-    # Get order and verify existence
-    order = get_object_or_404(
-        ServiceOrder.objects.select_related('client', 'worker__user'),
-        pk=order_id
-    )
-    
-    # Verify permissions manually (decorator verifies has_permission, 
-    # but we need to verify has_object_permission)
-    permission = IsOrderParticipantReadOnly()
-    if not permission.has_object_permission(request, None, order):
-        logger.warning(
-            f"User {request.user.email} attempted to access review for order {order_id} "
-            f"without being a participant"
-        )
-        return Response(
-            {'detail': 'You do not have permission to view this information.'},
-            status=status.HTTP_403_FORBIDDEN
-        )
-    
-    # Attempt to get the review
-    try:
-        review = Review.objects.select_related('service_order__client').get(
-            service_order=order
-        )
-        
-        # Serialize the review
-        response_data = {
-            'id': review.id,
-            'reviewer': {
-                'id': review.reviewer.id,
-                'first_name': review.reviewer.first_name,
-                'last_name': review.reviewer.last_name
-            },
-            'rating': review.rating,
-            'comment': review.comment,
-            'image_url': review.image.url if review.image else None,
-            'created_at': review.created_at.isoformat(),
-            'service_order_id': review.service_order.id
-        }
-        
-        logger.info(
-            f"Review #{review.id} for order {order_id} retrieved by {request.user.email}"
-        )
-        
-        return Response(response_data, status=status.HTTP_200_OK)
-        
-    except Review.DoesNotExist:
-        logger.info(
-            f"No review found for order {order_id}. User: {request.user.email}"
-        )
-        return Response(
-            {'detail': 'No review found for this order.'},
-            status=status.HTTP_404_NOT_FOUND
-        )

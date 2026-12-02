@@ -1,7 +1,17 @@
-from django.test import TestCase
+import shutil
+import tempfile
+from io import BytesIO
+
+from django.test import TestCase, override_settings
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.urls import resolve
 from unittest.mock import patch
 from decimal import Decimal
+from PIL import Image
+from rest_framework import status
+from rest_framework.test import APITestCase
 from .models import ServiceOrder, Review
 from users.models import WorkerProfile
 
@@ -291,3 +301,138 @@ class ReviewModelTestCase(TestCase):
         
         expected = f"Review 5⭐ - Orden #{self.order.id}"
         self.assertEqual(str(review), expected)
+
+
+class OrderReviewAPITestCase(APITestCase):
+    """GET y POST de /api/orders/{id}/review/ (la misma ruta para leer y crear)"""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls._media_root = tempfile.mkdtemp(prefix='fmw-review-')
+        cls._media_override = override_settings(MEDIA_ROOT=cls._media_root)
+        cls._media_override.enable()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._media_override.disable()
+        shutil.rmtree(cls._media_root, ignore_errors=True)
+        super().tearDownClass()
+
+    def setUp(self):
+        cache.clear()
+        self.client_user = User.objects.create_user(
+            email='cliente@test.com', password='password123', role='CLIENT'
+        )
+        self.worker_user = User.objects.create_user(
+            email='worker@test.com', password='password123', role='WORKER'
+        )
+        self.outsider = User.objects.create_user(
+            email='otro@test.com', password='password123', role='CLIENT'
+        )
+        self.worker_profile = WorkerProfile.objects.get(user=self.worker_user)
+        self.worker_profile.hourly_rate = Decimal('40000.00')
+        self.worker_profile.is_verified = True
+        self.worker_profile.save()
+        self.order = ServiceOrder.objects.create(
+            client=self.client_user,
+            worker=self.worker_profile,
+            description='Arreglar fuga',
+            status='COMPLETED',
+            agreed_price=Decimal('80000.00')
+        )
+        self.url = f'/api/orders/{self.order.id}/review/'
+        self.payload = {'rating': 5, 'comment': 'Excelente trabajo, muy puntual'}
+
+    def _image(self):
+        buffer = BytesIO()
+        Image.new('RGB', (40, 40), color=(85, 107, 47)).save(buffer, format='JPEG')
+        return SimpleUploadedFile('trabajo.jpg', buffer.getvalue(), content_type='image/jpeg')
+
+    def test_route_accepts_get_and_post(self):
+        """La ruta resuelve a una vista que atiende GET y POST"""
+        view_class = resolve(self.url).func.view_class
+
+        self.assertTrue(hasattr(view_class, 'get'))
+        self.assertTrue(hasattr(view_class, 'post'))
+
+    def test_client_creates_review(self):
+        self.client.force_authenticate(user=self.client_user)
+
+        response = self.client.post(self.url, self.payload, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data['rating'], 5)
+        self.assertTrue(Review.objects.filter(service_order=self.order).exists())
+        self.worker_profile.refresh_from_db()
+        self.assertEqual(self.worker_profile.average_rating, Decimal('5.00'))
+
+    def test_client_creates_review_with_photo(self):
+        self.client.force_authenticate(user=self.client_user)
+
+        response = self.client.post(
+            self.url, {**self.payload, 'image': self._image()}, format='multipart'
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertTrue(response.data['image_url'])
+
+    def test_worker_cannot_review_own_order(self):
+        self.client.force_authenticate(user=self.worker_user)
+
+        response = self.client.post(self.url, self.payload, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertFalse(Review.objects.exists())
+
+    def test_outsider_cannot_review(self):
+        self.client.force_authenticate(user=self.outsider)
+
+        response = self.client.post(self.url, self.payload, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_cannot_review_unfinished_order(self):
+        self.order.status = 'IN_ESCROW'
+        self.order.save()
+        self.client.force_authenticate(user=self.client_user)
+
+        response = self.client.post(self.url, self.payload, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_only_one_review_per_order(self):
+        self.client.force_authenticate(user=self.client_user)
+        self.client.post(self.url, self.payload, format='json')
+
+        response = self.client.post(self.url, self.payload, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(Review.objects.filter(service_order=self.order).count(), 1)
+
+    def test_participants_read_the_review(self):
+        Review.objects.create(service_order=self.order, rating=4, comment='Buen trabajo de plomería')
+
+        for user in (self.client_user, self.worker_user):
+            with self.subTest(user=user.email):
+                self.client.force_authenticate(user=user)
+                response = self.client.get(self.url)
+
+                self.assertEqual(response.status_code, status.HTTP_200_OK)
+                self.assertEqual(response.data['rating'], 4)
+                self.assertEqual(response.data['service_order_id'], self.order.id)
+
+    def test_get_without_review_returns_404(self):
+        self.client.force_authenticate(user=self.client_user)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_outsider_cannot_read_the_review(self):
+        Review.objects.create(service_order=self.order, rating=4, comment='Buen trabajo de plomería')
+        self.client.force_authenticate(user=self.outsider)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
