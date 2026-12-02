@@ -1,19 +1,26 @@
 from decouple import config, Csv
 from pathlib import Path
+from django.core.exceptions import ImproperlyConfigured
 from django.utils.translation import gettext_lazy as _
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# SECURITY WARNING: keep the secret key used in production secret!
-# Set SECRET_KEY in the environment for any non-local deployment.
-# The insecure default only exists so local dev works out of the box.
-SECRET_KEY = config(
-    'SECRET_KEY',
-    default='django-insecure-3#&tpg%)le)2!0ss#roaj68hkoo*xljz$4fn0oug^wovvoq&dv',
-)
-
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = config('DEBUG', default=True, cast=bool)
+# Off unless the environment (or .env) says DEBUG=True: a deploy that forgets
+# the variable must not boot in debug mode.
+DEBUG = config('DEBUG', default=False, cast=bool)
+
+# SECURITY WARNING: keep the secret key used in production secret!
+# Required whenever DEBUG is off. The insecure fallback only exists so local
+# development (DEBUG=True) works out of the box.
+SECRET_KEY = config('SECRET_KEY', default='')
+if not SECRET_KEY:
+    if not DEBUG:
+        raise ImproperlyConfigured(
+            "SECRET_KEY is required when DEBUG is False. Set it in the environment "
+            "(or set DEBUG=True in your local .env)."
+        )
+    SECRET_KEY = 'django-insecure-local-development-only-not-for-production'
 
 # Hosts permitidos para acceder a la aplicación.
 # En producción: ALLOWED_HOSTS=tu-app.onrender.com,api.tudominio.com
@@ -37,7 +44,9 @@ INSTALLED_APPS = [
     'corsheaders',
     'channels',
     'rest_framework',
-    'rest_framework_simplejwt'
+    'rest_framework_simplejwt',
+    # Lista negra de refresh tokens: rotar o cerrar sesión los invalida de verdad
+    'rest_framework_simplejwt.token_blacklist',
 ]
 
 

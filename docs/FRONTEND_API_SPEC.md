@@ -119,9 +119,37 @@ POST /api/auth/refresh/
 
 ```json
 {
-  "access": "nuevo_access_token..."
+  "access": "nuevo_access_token...",
+  "refresh": "nuevo_refresh_token..."
 }
 ```
+
+**Notas:**
+
+- El refresh rota: cada respuesta trae uno nuevo y el anterior queda en la lista negra
+  (reutilizarlo responde 401). Guarda siempre el `refresh` nuevo.
+- Cambiar o recuperar la contraseña revoca todos los refresh tokens de la cuenta: las
+  sesiones abiertas tendrán que iniciar sesión de nuevo cuando caduque su access token.
+
+---
+
+### 1.3.1 Cerrar sesión
+
+```http
+POST /api/auth/logout/
+```
+
+**Request Body:**
+
+```json
+{
+  "refresh": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+}
+```
+
+**Response (200 OK):** `{}`. El refresh token queda en la lista negra y ya no renueva la
+sesión. Con un token inválido o ya revocado responde 401: el frontend puede ignorarlo y
+borrar la sesión local igual.
 
 ---
 

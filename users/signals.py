@@ -1,4 +1,4 @@
-from django.db.models.signals import post_save
+from django.db.models.signals import post_save, pre_save
 from django.dispatch import receiver
 from django.contrib.auth import get_user_model
 from .models import WorkerProfile
@@ -73,3 +73,35 @@ def invalidate_dashboard_cache_on_worker_change(sender, instance, **kwargs):
     DashboardService.invalidate_cache()
     if kwargs.get('created', False):
         logger.info(f"Dashboard cache invalidated: new worker profile for {instance.user.email}")
+
+
+@receiver(pre_save, sender=User)
+def remember_password_change(sender, instance, update_fields=None, **kwargs):
+    """Marca el usuario si este guardado cambia el hash de su contraseña."""
+    instance._password_changed = False
+    if not instance.pk:
+        return
+    if update_fields is not None and 'password' not in update_fields:
+        return
+    previous = sender.objects.filter(pk=instance.pk).values_list('password', flat=True).first()
+    instance._password_changed = previous is not None and previous != instance.password
+
+
+@receiver(post_save, sender=User)
+def revoke_sessions_on_password_change(sender, instance, created, **kwargs):
+    """
+    Al cambiar la contraseña (cambio, recuperación o desde el admin), los refresh
+    tokens emitidos antes van a la lista negra: ninguna sesión abierta puede
+    renovarse, incluida la de quien robó un token. Los access tokens ya emitidos
+    siguen valiendo hasta que caducan (60 minutos).
+    """
+    if created or not getattr(instance, '_password_changed', False):
+        return
+    from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
+
+    pending = OutstandingToken.objects.filter(user=instance, blacklistedtoken__isnull=True)
+    BlacklistedToken.objects.bulk_create(
+        [BlacklistedToken(token=token) for token in pending],
+        ignore_conflicts=True,
+    )
+    instance._password_changed = False

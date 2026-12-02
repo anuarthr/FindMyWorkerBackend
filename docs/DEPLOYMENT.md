@@ -73,6 +73,17 @@ python manage.py createsuperuser
 python manage.py train_recommendation_model
 ```
 
+### Sesiones y mantenimiento
+
+- `DEBUG` vale `False` si la variable no existe, y sin `SECRET_KEY` el servidor no arranca
+  con `DEBUG=False`. En local, pon `DEBUG=True` en tu `.env`.
+- Los refresh tokens quedan registrados en las tablas de `token_blacklist` (cada login
+  crea uno; cada refresh, logout o cambio de contraseña los revoca). Para que no crezcan
+  sin límite, limpia de vez en cuando los ya caducados:
+  ```bash
+  python manage.py flushexpiredtokens
+  ```
+
 ## Variables de entorno
 
 Ver `.env.example` para la lista completa y comentada. Mínimas en producción:
