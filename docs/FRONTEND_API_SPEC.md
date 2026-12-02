@@ -204,17 +204,18 @@ POST /api/auth/password-reset/
 
 ```json
 {
-  "detail": "Si el email existe, recibirás instrucciones para resetear tu contraseña.",
-  "dev_token": "abc123...",  // SOLO EN DESARROLLO - Remover en producción
-  "dev_uid": "MQ"             // SOLO EN DESARROLLO - Remover en producción
+  "detail": "Si el email existe, recibirás instrucciones para resetear tu contraseña."
 }
 ```
 
 **Notas importantes:**
 
-- Por seguridad, siempre retorna 200 OK aunque el email no exista
-- En producción, el token se envía por email (pendiente de implementación)
-- `dev_token` y `dev_uid` solo aparecen en desarrollo para testing
+- Siempre responde 200 con el mismo cuerpo, exista o no el email.
+- Si la cuenta existe y está activa, se envía un correo (en el idioma de `Accept-Language`,
+  español o inglés) con el enlace `{FRONTEND_URL}/reset-password?uid=...&token=...`.
+- El token nunca viaja en la respuesta. En local (`DEBUG=True`) el correo se imprime en la
+  consola del backend.
+- Límite: 5 solicitudes por hora por IP (429 al superarlo).
 
 ---
 
@@ -230,11 +231,15 @@ POST /api/auth/password-reset-confirm/
 
 ```json
 {
-  "token": "token_recibido_por_email",
+  "uid": "uid_del_enlace",
+  "token": "token_del_enlace",
   "new_password": "nueva_contraseña_segura",
   "confirm_password": "nueva_contraseña_segura"
 }
 ```
+
+`uid` y `token` son los parámetros de la URL que llega por correo
+(`/reset-password?uid=...&token=...`).
 
 **Response (200 OK):**
 
@@ -246,7 +251,7 @@ POST /api/auth/password-reset-confirm/
 
 **Errores comunes:**
 
-- **400 Bad Request** - Token inválido o expirado:
+- **400 Bad Request** - Enlace (uid o token) inválido o expirado:
 
   ```json
   {
@@ -260,12 +265,21 @@ POST /api/auth/password-reset-confirm/
     "confirm_password": ["Las contraseñas no coinciden."]
   }
   ```
+- **400 Bad Request** - Contraseña débil (validadores de Django: muy común, solo números,
+  parecida al email, menos de 8 caracteres):
+
+  ```json
+  {
+    "new_password": ["Esta contraseña es demasiado común."]
+  }
+  ```
 
 **Notas:**
 
-- El token solo es válido una vez
-- Los tokens expiran cuando el usuario cambia su contraseña
+- El token solo es válido una vez: deja de servir en cuanto cambia la contraseña
+- Vence a la hora de enviarse (`PASSWORD_RESET_TIMEOUT`)
 - Usuarios desactivados no pueden resetear contraseña
+- Límite: 20 intentos por hora por IP
 
 ---
 

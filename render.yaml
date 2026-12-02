@@ -35,6 +35,20 @@ services:
         value: "https://findmyworker-backend.onrender.com"
       - key: CORS_ALLOWED_ORIGINS   # Añadir en dashboard cuando el frontend esté desplegado
         sync: false
+      # Frontend público: los enlaces de los correos (reset de contraseña) apuntan aquí
+      - key: FRONTEND_URL
+        sync: false
+      # --- Email transaccional (SMTP del proveedor elegido) ---
+      - key: EMAIL_HOST
+        sync: false
+      - key: EMAIL_PORT
+        value: "587"
+      - key: EMAIL_HOST_USER
+        sync: false
+      - key: EMAIL_HOST_PASSWORD
+        sync: false
+      - key: DEFAULT_FROM_EMAIL
+        sync: false
       # External Supabase Postgres (direct connection, port 5432)
       - key: DATABASE_URL
         sync: false

@@ -3,16 +3,21 @@ Authentication views.
 
 Handles user registration, JWT token generation, and password management.
 """
+import logging
+
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
-from rest_framework.views import APIView
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework_simplejwt.views import TokenObtainPairView
 from django.contrib.auth import get_user_model
+from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import default_token_generator
-from django.utils.http import urlsafe_base64_encode, urlsafe_base64_decode
-from django.utils.encoding import force_bytes, force_str
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.utils.http import urlsafe_base64_decode
+from django.utils.encoding import force_str
 from django.utils.translation import gettext_lazy as _
 
+from ..emails import send_password_reset_email
 from ..serializers import (
     UserRegistrationSerializer,
     CustomTokenObtainPairSerializer,
@@ -22,6 +27,12 @@ from ..serializers import (
 )
 
 User = get_user_model()
+logger = logging.getLogger(__name__)
+
+PASSWORD_RESET_REQUESTED_MESSAGE = _(
+    "Si el email existe, recibirás instrucciones para resetear tu contraseña."
+)
+PASSWORD_RESET_INVALID_LINK_MESSAGE = _("Token inválido o expirado.")
 
 
 class RegisterView(generics.CreateAPIView):
@@ -69,80 +80,80 @@ class ChangePasswordView(generics.GenericAPIView):
 class PasswordResetRequestView(generics.GenericAPIView):
     """
     POST /api/auth/password-reset/
-    
-    Public endpoint for requesting password reset.
-    Sends reset token to user's email (email sending to be implemented).
+
+    Public endpoint. When the email belongs to an active account, emails a
+    single-use link: {FRONTEND_URL}/reset-password?uid=...&token=...
+
+    The response is identical whether or not the email exists, and never
+    contains the token: only the owner of the inbox can reset the password.
     """
     serializer_class = PasswordResetRequestSerializer
     permission_classes = [permissions.AllowAny]
-    
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'password_reset'
+
     def post(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        
         email = serializer.validated_data['email']
-        
-        try:
-            user = User.objects.get(email=email)
-            
-            # Generar token de reset
-            token = default_token_generator.make_token(user)
-            uid = urlsafe_base64_encode(force_bytes(user.pk))
-            
-            # TODO: Enviar email con el token y uid
-            # Por ahora, retornamos el token en desarrollo (REMOVER EN PRODUCCIÓN)
-            # En producción, solo retornar mensaje de éxito
-            
-            return Response({
-                "detail": _("Si el email existe, recibirás instrucciones para resetear tu contraseña."),
-                # SOLO PARA DESARROLLO - REMOVER EN PRODUCCIÓN
-                "dev_token": token,
-                "dev_uid": uid,
-            }, status=status.HTTP_200_OK)
-            
-        except User.DoesNotExist:
-            # Por seguridad, retornamos el mismo mensaje
-            return Response({
-                "detail": _("Si el email existe, recibirás instrucciones para resetear tu contraseña.")
-            }, status=status.HTTP_200_OK)
+
+        for user in User.objects.filter(email__iexact=email, is_active=True):
+            if not user.has_usable_password():
+                continue
+            try:
+                send_password_reset_email(user)
+            except Exception:  # noqa: BLE001 - delivery problems must not leak to the requester
+                logger.exception("Password reset email could not be sent (user id %s)", user.pk)
+
+        return Response({"detail": PASSWORD_RESET_REQUESTED_MESSAGE}, status=status.HTTP_200_OK)
 
 
 class PasswordResetConfirmView(generics.GenericAPIView):
     """
     POST /api/auth/password-reset-confirm/
-    
-    Public endpoint for confirming password reset with token.
+
+    Public endpoint. Body: uid and token (both from the emailed link),
+    new_password and confirm_password.
+
+    The token is checked against the single user the uid points to. It stops
+    working once the password changes and expires after
+    settings.PASSWORD_RESET_TIMEOUT seconds.
     """
     serializer_class = PasswordResetConfirmSerializer
     permission_classes = [permissions.AllowAny]
-    
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'password_reset_confirm'
+
     def post(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        
-        # En implementación completa, el token vendría en la URL
-        # Por ahora lo recibimos en el body
+
+        user = self._get_user(serializer.validated_data['uid'])
         token = serializer.validated_data['token']
-        
-        # TODO: Decodificar uid de la URL
-        # Por ahora, buscamos el token en todos los usuarios activos
-        # ESTO ES TEMPORAL - En producción usar uid de URL
-        
-        user_found = None
-        for user in User.objects.filter(is_active=True):
-            if default_token_generator.check_token(user, token):
-                user_found = user
-                break
-        
-        if not user_found:
-            return Response({
-                "detail": _("Token inválido o expirado.")
-            }, status=status.HTTP_400_BAD_REQUEST)
-        
-        # Actualizar contraseña
-        user_found.set_password(serializer.validated_data['new_password'])
-        user_found.save()
-        
+        if user is None or not default_token_generator.check_token(user, token):
+            return Response(
+                {"detail": PASSWORD_RESET_INVALID_LINK_MESSAGE},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        new_password = serializer.validated_data['new_password']
+        try:
+            validate_password(new_password, user=user)
+        except DjangoValidationError as exc:
+            return Response({"new_password": list(exc.messages)}, status=status.HTTP_400_BAD_REQUEST)
+
+        user.set_password(new_password)
+        user.save(update_fields=['password'])
+
         return Response({
             "detail": _("Contraseña restablecida exitosamente.")
         }, status=status.HTTP_200_OK)
+
+    @staticmethod
+    def _get_user(uid):
+        """Return the active user encoded in ``uid``, or None if it is not valid."""
+        try:
+            user_id = force_str(urlsafe_base64_decode(uid))
+            return User.objects.get(pk=user_id, is_active=True)
+        except (TypeError, ValueError, OverflowError, User.DoesNotExist):
+            return None

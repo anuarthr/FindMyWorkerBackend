@@ -46,13 +46,29 @@ usando Supabase para Postgres/PostGIS y AWS S3 para media.
    USE_S3=True python manage.py check_s3
    ```
 
-## 4. Render
+## 4. Email transaccional
+
+La recuperación de contraseña envía un enlace por correo. Con `DEBUG=True` el correo se
+imprime en la consola del servidor; en producción sale por SMTP.
+
+1. Crea una cuenta en un proveedor de correo transaccional con plan gratuito y verifica
+   el remitente (o el dominio).
+2. Copia sus datos SMTP en las variables `EMAIL_HOST`, `EMAIL_PORT` (normalmente 587),
+   `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` y `DEFAULT_FROM_EMAIL`.
+3. Pon en `FRONTEND_URL` la URL pública del frontend, sin barra final. El enlace del
+   correo queda como `{FRONTEND_URL}/reset-password?uid=...&token=...` y vence en una
+   hora (`PASSWORD_RESET_TIMEOUT`).
+
+Si el envío falla, la API responde igual (no revela si el email existe) y deja el error
+en el log.
+
+## 5. Render
 
 ### Con Blueprint (recomendado)
 1. Sube el repo a GitHub.
 2. En Render: **New → Blueprint**, apunta al repo. Detecta `render.yaml`.
 3. Completa las variables `sync: false`: `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`,
-   `CORS_ALLOWED_ORIGINS`, `DATABASE_URL`, y las de AWS.
+   `CORS_ALLOWED_ORIGINS`, `DATABASE_URL`, `FRONTEND_URL`, las de email y las de AWS.
    - `ALLOWED_HOSTS`: el host de Render, p.ej. `findmyworker-backend.onrender.com`
    - `CSRF_TRUSTED_ORIGINS`: `https://findmyworker-backend.onrender.com`
    - `CORS_ALLOWED_ORIGINS`: el dominio del frontend.
@@ -63,7 +79,7 @@ usando Supabase para Postgres/PostGIS y AWS S3 para media.
 Crea un Web Service tipo **Docker**, deja el `Dockerfile` por defecto y añade las mismas
 variables de entorno manualmente.
 
-## 5. Post-deploy
+## 6. Post-deploy
 
 ```bash
 # Crear superusuario (Render Shell del servicio)
@@ -90,6 +106,12 @@ AWS_ACCESS_KEY_ID=...
 AWS_SECRET_ACCESS_KEY=...
 AWS_STORAGE_BUCKET_NAME=...
 AWS_S3_REGION_NAME=...
+FRONTEND_URL=https://tu-frontend.com
+EMAIL_HOST=...            # SMTP del proveedor de correo
+EMAIL_PORT=587
+EMAIL_HOST_USER=...
+EMAIL_HOST_PASSWORD=...
+DEFAULT_FROM_EMAIL=FindMyWorker <no-reply@tu-dominio.com>
 ```
 
 ## Notas
