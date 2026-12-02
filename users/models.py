@@ -30,6 +30,9 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     is_staff = models.BooleanField(default=False)
     is_active = models.BooleanField(default=True)
+    # Cuentas de la demo pública, con credenciales visibles en el login. No pueden
+    # cambiar su contraseña ni entrar al admin de Django (las crea seed_demo).
+    is_demo = models.BooleanField(_("Demo account"), default=False)
     date_joined = models.DateTimeField(auto_now_add=True)
 
     USERNAME_FIELD = 'email'

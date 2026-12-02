@@ -21,6 +21,7 @@ from orders.models import Message, Review, ServiceOrder
 from users.models import PortfolioItem, User, WorkerProfile
 
 DEMO_CLIENT_EMAIL = "demo_cliente@findmyworker.com"
+DEMO_ADMIN_EMAIL = "demo_admin@findmyworker.com"
 DEMO_PASSWORD = "Demo1234!"
 
 WORKERS = [
@@ -37,7 +38,6 @@ WORKERS = [
         "years_experience": 8,
         "hourly_rate": Decimal("350.00"),
         "city": "Ciudad de México",
-        "average_rating": Decimal("4.80"),
         "color": (41, 128, 185),
         "portfolio": [
             {
@@ -84,7 +84,6 @@ WORKERS = [
         "years_experience": 6,
         "hourly_rate": Decimal("400.00"),
         "city": "Guadalajara",
-        "average_rating": Decimal("4.90"),
         "color": (231, 76, 60),
         "portfolio": [
             {
@@ -131,7 +130,6 @@ WORKERS = [
         "years_experience": 12,
         "hourly_rate": Decimal("280.00"),
         "city": "Monterrey",
-        "average_rating": Decimal("4.70"),
         "color": (39, 174, 96),
         "portfolio": [
             {
@@ -161,6 +159,11 @@ WORKERS = [
 ]
 
 
+def demo_emails() -> list:
+    """Every account the demo seed owns."""
+    return [DEMO_CLIENT_EMAIL, DEMO_ADMIN_EMAIL] + [w["email"] for w in WORKERS]
+
+
 def _make_placeholder_image(label: str, color: tuple, size=(800, 600)) -> ContentFile:
     img = Image.new("RGB", size, color=color)
     draw = ImageDraw.Draw(img)
@@ -186,6 +189,11 @@ class Command(BaseCommand):
             action="store_true",
             help="Delete existing demo users and their data before seeding",
         )
+        parser.add_argument(
+            "--reset-passwords",
+            action="store_true",
+            help="Restore the shared demo password on every demo account",
+        )
 
     def handle(self, *args, **options):
         if options["reset"]:
@@ -194,17 +202,31 @@ class Command(BaseCommand):
         client = self._get_or_create_client()
         for worker_data in WORKERS:
             self._create_worker(client, worker_data)
+        self._get_or_create_demo_admin()
+
+        # Accounts seeded before is_demo existed get the flag here, so the
+        # demo guards also cover them.
+        User.objects.filter(email__in=demo_emails()).update(is_demo=True)
+
+        if options["reset_passwords"]:
+            self._reset_passwords()
 
         self.stdout.write(self.style.SUCCESS(
             "\nDemo seed complete.\n"
             f"  Client login : {DEMO_CLIENT_EMAIL} / {DEMO_PASSWORD}\n"
             "  Workers      : carlos, lucia, miguel @findmyworker.com / Demo1234!\n"
+            f"  Admin (demo) : {DEMO_ADMIN_EMAIL} / {DEMO_PASSWORD} (staff, not superuser)\n"
         ))
 
     def _reset(self):
-        emails = [DEMO_CLIENT_EMAIL] + [w["email"] for w in WORKERS]
-        deleted, _ = User.objects.filter(email__in=emails).delete()
+        deleted, _ = User.objects.filter(email__in=demo_emails()).delete()
         self.stdout.write(f"Deleted {deleted} existing demo records.")
+
+    def _reset_passwords(self):
+        for user in User.objects.filter(email__in=demo_emails()):
+            user.set_password(DEMO_PASSWORD)
+            user.save(update_fields=["password"])
+        self.stdout.write("Demo passwords restored.")
 
     def _get_or_create_client(self):
         user, created = User.objects.get_or_create(
@@ -217,12 +239,40 @@ class Command(BaseCommand):
                 "city": "Ciudad de México",
                 "country": "México",
                 "is_active": True,
+                "is_demo": True,
             },
         )
         if created:
             user.set_password(DEMO_PASSWORD)
             user.save()
             self.stdout.write(f"Created client: {user.email}")
+        return user
+
+    def _get_or_create_demo_admin(self):
+        """
+        Staff account for the public admin dashboard demo.
+
+        The API's admin endpoints require is_staff; it is never a superuser,
+        and the Django admin site rejects demo accounts (see users/admin.py).
+        """
+        user, created = User.objects.get_or_create(
+            email=DEMO_ADMIN_EMAIL,
+            defaults={
+                "first_name": "Admin",
+                "last_name": "Demo",
+                "role": User.Role.ADMIN,
+                "is_staff": True,
+                "is_superuser": False,
+                "is_active": True,
+                "is_demo": True,
+            },
+        )
+        if created:
+            user.set_password(DEMO_PASSWORD)
+            user.save()
+            self.stdout.write(f"Created demo admin: {user.email}")
+        elif user.is_superuser or not user.is_staff:
+            User.objects.filter(pk=user.pk).update(is_superuser=False, is_staff=True)
         return user
 
     def _create_worker(self, client: User, data: dict):
@@ -236,24 +286,27 @@ class Command(BaseCommand):
                 "city": data["city"],
                 "country": "México",
                 "is_active": True,
+                "is_demo": True,
             },
         )
         if created:
             user.set_password(DEMO_PASSWORD)
             user.save()
 
-        profile, _ = WorkerProfile.objects.get_or_create(
-            user=user,
-            defaults={
-                "profession": data["profession"],
-                "bio": data["bio"],
-                "years_experience": data["years_experience"],
-                "hourly_rate": data["hourly_rate"],
-                "location": Point(-99.1332, 19.4326, srid=4326),
-                "is_verified": True,
-                "average_rating": data["average_rating"],
-            },
-        )
+        # Creating a WORKER fires a post_save signal that already makes an empty
+        # WorkerProfile, so get_or_create(defaults=...) used to skip the demo
+        # data and leave the profile unverified, without bio, rate or location.
+        # Apply the demo profile explicitly; the rating comes from the reviews.
+        profile, _ = WorkerProfile.objects.get_or_create(user=user)
+        profile.profession = data["profession"]
+        profile.bio = data["bio"]
+        profile.years_experience = data["years_experience"]
+        profile.hourly_rate = data["hourly_rate"]
+        profile.location = Point(-99.1332, 19.4326, srid=4326)
+        profile.is_verified = True
+        profile.save(update_fields=[
+            "profession", "bio", "years_experience", "hourly_rate", "location", "is_verified",
+        ])
 
         for portfolio_data in data.get("portfolio", []):
             if not PortfolioItem.objects.filter(worker=profile, title=portfolio_data["title"]).exists():

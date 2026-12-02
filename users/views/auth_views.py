@@ -52,11 +52,18 @@ class ChangePasswordView(generics.GenericAPIView):
     
     Authenticated endpoint for changing user password.
     Requires current password for security validation.
+    Demo accounts (is_demo) get 403: their shared password is public and
+    changing it would lock every other visitor out of the demo.
     """
     serializer_class = ChangePasswordSerializer
     permission_classes = [permissions.IsAuthenticated]
-    
+
     def post(self, request, *args, **kwargs):
+        if request.user.is_demo:
+            return Response(
+                {"detail": _("Las cuentas de demostración no pueden cambiar la contraseña.")},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         serializer.save()
