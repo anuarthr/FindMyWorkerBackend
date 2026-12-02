@@ -10,7 +10,7 @@ from rest_framework.response import Response
 
 from ..models import WorkerProfile
 from ..serializers import (
-    UserSerializer,
+    CurrentUserSerializer,
     WorkerProfileSerializer,
     WorkerProfileUpdateSerializer,
 )
@@ -23,8 +23,9 @@ class ManageUserView(generics.RetrieveUpdateAPIView):
     Retrieve or update the authenticated user's profile.
     Accepts multipart/form-data so the avatar image can be uploaded
     (the project-wide default parser is JSON only).
+    The response includes ``is_staff`` (read-only) for the admin UI.
     """
-    serializer_class = UserSerializer
+    serializer_class = CurrentUserSerializer
     permission_classes = [permissions.IsAuthenticated]
     parser_classes = [JSONParser, MultiPartParser, FormParser]
 
