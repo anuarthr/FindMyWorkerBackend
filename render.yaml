@@ -35,6 +35,21 @@ services:
         value: "https://findmyworker-backend.onrender.com"
       - key: CORS_ALLOWED_ORIGINS   # Añadir en dashboard cuando el frontend esté desplegado
         sync: false
+      # Frontend público: los enlaces de los correos (reset de contraseña) apuntan aquí
+      - key: FRONTEND_URL
+        sync: false
+      # --- Email transaccional ---
+      # Render free bloquea la salida por los puertos de SMTP (25, 465 y 587): el correo
+      # sale por la API HTTPS del proveedor con Anymail. Con Resend, EMAIL_BACKEND es
+      # anymail.backends.resend.EmailBackend y la clave va en ANYMAIL_RESEND_API_KEY
+      # (otros proveedores: ANYMAIL_BREVO_API_KEY, o ANYMAIL_MAILJET_API_KEY y
+      # ANYMAIL_MAILJET_SECRET_KEY). Ver docs/DEPLOYMENT.md, sección 4.
+      - key: EMAIL_BACKEND
+        sync: false
+      - key: ANYMAIL_RESEND_API_KEY
+        sync: false
+      - key: DEFAULT_FROM_EMAIL
+        sync: false
       # External Supabase Postgres (direct connection, port 5432)
       - key: DATABASE_URL
         sync: false

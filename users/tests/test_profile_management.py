@@ -8,9 +8,16 @@ Cubre:
 - Confirmación de reset con token
 - Permisos y validaciones de seguridad
 """
-from django.test import TestCase
+import re
+from datetime import datetime, timedelta
+from unittest.mock import patch
+from urllib.parse import parse_qs
+
+from django.test import TestCase, override_settings
 from django.contrib.auth import get_user_model
-from django.contrib.auth.tokens import default_token_generator
+from django.contrib.auth.tokens import PasswordResetTokenGenerator, default_token_generator
+from django.core import mail
+from django.core.cache import cache
 from django.utils.http import urlsafe_base64_encode
 from django.utils.encoding import force_bytes
 from rest_framework.test import APITestCase, APIClient
@@ -303,10 +310,13 @@ class ChangePasswordTests(APITestCase):
 # ============================================================================
 
 class PasswordResetTests(APITestCase):
-    """Tests para reset de contraseña con token"""
-    
+    """Tests para el reset de contraseña con enlace por email (uid + token)"""
+
     def setUp(self):
         """Configuración inicial para cada test"""
+        # El throttling de estos endpoints vive en la caché: se limpia para
+        # que un test no herede peticiones de otro.
+        cache.clear()
         self.client = APIClient()
         self.user = User.objects.create_user(
             email="user@test.com",
@@ -316,138 +326,231 @@ class PasswordResetTests(APITestCase):
         )
         self.reset_url = '/api/auth/password-reset/'
         self.reset_confirm_url = '/api/auth/password-reset-confirm/'
-    
-    def test_request_password_reset_valid_email(self):
-        """Puede solicitar reset con email válido"""
-        data = {'email': 'user@test.com'}
-        
-        response = self.client.post(self.reset_url, data, format='json')
-        
+
+    def _uid(self, user=None):
+        return urlsafe_base64_encode(force_bytes((user or self.user).pk))
+
+    def _confirm_payload(self, **overrides):
+        data = {
+            'uid': self._uid(),
+            'token': default_token_generator.make_token(self.user),
+            'new_password': 'newpass789',
+            'confirm_password': 'newpass789',
+        }
+        data.update(overrides)
+        return data
+
+    def _link_params(self, body):
+        match = re.search(r'/reset-password\?(\S+)', body)
+        self.assertIsNotNone(match, body)
+        params = parse_qs(match.group(1))
+        return params['uid'][0], params['token'][0]
+
+    # --- Solicitud -----------------------------------------------------------
+
+    @override_settings(FRONTEND_URL='https://front.example.test')
+    def test_request_sends_email_with_reset_link(self):
+        """El email trae un enlace al frontend con uid y token válidos"""
+        response = self.client.post(self.reset_url, {'email': 'user@test.com'}, format='json')
+
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertIn('detail', response.data)
-        
-        # En desarrollo, debe retornar el token
-        self.assertIn('dev_token', response.data)
-        self.assertIn('dev_uid', response.data)
-    
-    def test_request_password_reset_invalid_email(self):
-        """Respuesta genérica para email no existente (seguridad)"""
-        data = {'email': 'nonexistent@test.com'}
-        
-        response = self.client.post(self.reset_url, data, format='json')
-        
-        # Por seguridad, retorna 200 OK incluso si el email no existe
+        self.assertEqual(len(mail.outbox), 1)
+        message = mail.outbox[0]
+        self.assertEqual(message.to, ['user@test.com'])
+        self.assertIn('https://front.example.test/reset-password?', message.body)
+        uid, token = self._link_params(message.body)
+        self.assertEqual(uid, self._uid())
+        self.assertTrue(default_token_generator.check_token(self.user, token))
+        # La versión HTML lleva el mismo enlace
+        html_body, mimetype = message.alternatives[0]
+        self.assertEqual(mimetype, 'text/html')
+        self.assertIn('https://front.example.test/reset-password?', html_body)
+
+    def test_request_response_never_contains_token(self):
+        """La respuesta solo trae el mensaje: el token viaja únicamente por email"""
+        response = self.client.post(self.reset_url, {'email': 'user@test.com'}, format='json')
+
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertIn('detail', response.data)
-    
-    def test_request_password_reset_no_email(self):
-        """Falla si no se proporciona email"""
-        data = {}
-        
-        response = self.client.post(self.reset_url, data, format='json')
-        
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn('email', response.data)
-    
-    def test_confirm_password_reset_with_valid_token(self):
-        """Puede resetear contraseña con token válido"""
-        # Generar token
-        token = default_token_generator.make_token(self.user)
-        
-        data = {
-            'token': token,
-            'new_password': 'newpass789',
-            'confirm_password': 'newpass789'
-        }
-        
-        response = self.client.post(self.reset_confirm_url, data, format='json')
-        
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertIn('restablecida exitosamente', response.data['detail'])
-        
-        # Verificar que la nueva contraseña funciona
-        self.user.refresh_from_db()
-        self.assertTrue(self.user.check_password('newpass789'))
-    
-    def test_confirm_password_reset_with_invalid_token(self):
-        """Falla con token inválido"""
-        data = {
-            'token': 'invalid-token-123',
-            'new_password': 'newpass789',
-            'confirm_password': 'newpass789'
-        }
-        
-        response = self.client.post(self.reset_confirm_url, data, format='json')
-        
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn('inválido', response.data['detail'])
-    
-    def test_confirm_password_reset_password_mismatch(self):
-        """Falla si las contraseñas no coinciden"""
-        token = default_token_generator.make_token(self.user)
-        
-        data = {
-            'token': token,
-            'new_password': 'newpass789',
-            'confirm_password': 'differentpass'
-        }
-        
-        response = self.client.post(self.reset_confirm_url, data, format='json')
-        
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn('confirm_password', response.data)
-    
-    def test_confirm_password_reset_too_short(self):
-        """Falla si la contraseña es muy corta"""
-        token = default_token_generator.make_token(self.user)
-        
-        data = {
-            'token': token,
-            'new_password': 'short',
-            'confirm_password': 'short'
-        }
-        
-        response = self.client.post(self.reset_confirm_url, data, format='json')
-        
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn('new_password', response.data)
-    
-    def test_token_only_works_once(self):
-        """Token solo puede usarse una vez"""
-        token = default_token_generator.make_token(self.user)
-        
-        data = {
-            'token': token,
-            'new_password': 'newpass789',
-            'confirm_password': 'newpass789'
-        }
-        
-        # Primera vez: éxito
-        response1 = self.client.post(self.reset_confirm_url, data, format='json')
-        self.assertEqual(response1.status_code, status.HTTP_200_OK)
-        
-        # Segunda vez: falla (el token se invalida al cambiar la contraseña)
-        data['new_password'] = 'anotherpass'
-        data['confirm_password'] = 'anotherpass'
-        response2 = self.client.post(self.reset_confirm_url, data, format='json')
-        self.assertEqual(response2.status_code, status.HTTP_400_BAD_REQUEST)
-    
-    def test_deactivated_user_cannot_reset_password(self):
-        """Usuario desactivado no puede resetear contraseña"""
+        self.assertEqual(set(response.data.keys()), {'detail'})
+        self.assertNotIn('dev_token', response.data)
+        self.assertNotIn('dev_uid', response.data)
+
+    def test_request_same_response_for_unknown_email(self):
+        """Email existente e inexistente reciben exactamente la misma respuesta"""
+        known = self.client.post(self.reset_url, {'email': 'user@test.com'}, format='json')
+        unknown = self.client.post(self.reset_url, {'email': 'nonexistent@test.com'}, format='json')
+
+        self.assertEqual(unknown.status_code, status.HTTP_200_OK)
+        self.assertEqual(known.data, unknown.data)
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_request_email_is_case_insensitive(self):
+        """El email se busca sin distinguir mayúsculas"""
+        self.client.post(self.reset_url, {'email': 'USER@Test.com'}, format='json')
+
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ['user@test.com'])
+
+    def test_request_inactive_user_gets_no_email(self):
+        """Una cuenta desactivada no recibe enlace"""
         self.user.is_active = False
         self.user.save()
-        
-        token = default_token_generator.make_token(self.user)
-        
-        data = {
-            'token': token,
-            'new_password': 'newpass789',
-            'confirm_password': 'newpass789'
-        }
-        
-        response = self.client.post(self.reset_confirm_url, data, format='json')
-        
-        # El token no es válido para usuarios desactivados
+
+        response = self.client.post(self.reset_url, {'email': 'user@test.com'}, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_request_email_follows_request_language(self):
+        """El correo sale en el idioma de la petición"""
+        self.client.post(
+            self.reset_url, {'email': 'user@test.com'}, format='json', HTTP_ACCEPT_LANGUAGE='en'
+        )
+        self.client.post(
+            self.reset_url, {'email': 'user@test.com'}, format='json', HTTP_ACCEPT_LANGUAGE='es'
+        )
+
+        self.assertEqual(mail.outbox[0].subject, 'Reset your FindMyWorker password')
+        self.assertEqual(mail.outbox[1].subject, 'Restablece tu contraseña de FindMyWorker')
+
+    def test_request_delivery_error_is_not_exposed(self):
+        """Si el proveedor de correo falla, la respuesta no cambia"""
+        with patch('users.views.auth_views.send_password_reset_email', side_effect=OSError('smtp caído')):
+            response = self.client.post(self.reset_url, {'email': 'user@test.com'}, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(set(response.data.keys()), {'detail'})
+
+    def test_request_password_reset_no_email(self):
+        """Falla si no se proporciona email"""
+        response = self.client.post(self.reset_url, {}, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('email', response.data)
+
+    def test_request_is_throttled(self):
+        """Más de 5 solicitudes por hora desde la misma IP devuelven 429"""
+        for _ in range(5):
+            self.client.post(self.reset_url, {'email': 'nobody@test.com'}, format='json')
+
+        response = self.client.post(self.reset_url, {'email': 'nobody@test.com'}, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+
+    # --- Confirmación --------------------------------------------------------
+
+    def test_confirm_password_reset_with_valid_link(self):
+        """Con uid y token válidos se cambia la contraseña"""
+        response = self.client.post(self.reset_confirm_url, self._confirm_payload(), format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIn('restablecida exitosamente', response.data['detail'])
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password('newpass789'))
+
+    def test_confirm_password_reset_with_invalid_token(self):
+        """Falla con token inválido"""
+        payload = self._confirm_payload(token='invalid-token-123')
+
+        response = self.client.post(self.reset_confirm_url, payload, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('inválido', response.data['detail'])
+
+    def test_confirm_password_reset_with_invalid_uid(self):
+        """Falla con un uid que no decodifica a ningún usuario"""
+        payload = self._confirm_payload(uid='no-es-un-uid')
+
+        response = self.client.post(self.reset_confirm_url, payload, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('inválido', response.data['detail'])
+
+    def test_confirm_token_of_another_user_fails(self):
+        """El token de un usuario no sirve para la cuenta de otro"""
+        other = User.objects.create_user(email='other@test.com', password='otherpass123')
+        payload = self._confirm_payload(uid=self._uid(other))
+
+        response = self.client.post(self.reset_confirm_url, payload, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        other.refresh_from_db()
+        self.assertTrue(other.check_password('otherpass123'))
+
+    def test_confirm_requires_uid(self):
+        """El uid es obligatorio"""
+        payload = self._confirm_payload()
+        payload.pop('uid')
+
+        response = self.client.post(self.reset_confirm_url, payload, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('uid', response.data)
+
+    def test_confirm_password_reset_password_mismatch(self):
+        """Falla si las contraseñas no coinciden"""
+        payload = self._confirm_payload(confirm_password='differentpass')
+
+        response = self.client.post(self.reset_confirm_url, payload, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('confirm_password', response.data)
+
+    def test_confirm_password_reset_too_short(self):
+        """Falla si la contraseña es muy corta"""
+        payload = self._confirm_payload(new_password='short', confirm_password='short')
+
+        response = self.client.post(self.reset_confirm_url, payload, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('new_password', response.data)
+
+    def test_confirm_rejects_common_password(self):
+        """Aplica los validadores de contraseña de Django"""
+        payload = self._confirm_payload(new_password='password', confirm_password='password')
+
+        response = self.client.post(self.reset_confirm_url, payload, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('new_password', response.data)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password('oldpass123'))
+
+    def test_token_only_works_once(self):
+        """Token solo puede usarse una vez"""
+        payload = self._confirm_payload()
+
+        # Primera vez: éxito
+        response1 = self.client.post(self.reset_confirm_url, payload, format='json')
+        self.assertEqual(response1.status_code, status.HTTP_200_OK)
+
+        # Segunda vez: falla (el token se invalida al cambiar la contraseña)
+        payload['new_password'] = 'anotherpass42'
+        payload['confirm_password'] = 'anotherpass42'
+        response2 = self.client.post(self.reset_confirm_url, payload, format='json')
+        self.assertEqual(response2.status_code, status.HTTP_400_BAD_REQUEST)
+
+    @override_settings(PASSWORD_RESET_TIMEOUT=60)
+    def test_expired_token_fails(self):
+        """El enlace vence pasado PASSWORD_RESET_TIMEOUT"""
+        payload = self._confirm_payload()
+        later = datetime.now() + timedelta(seconds=120)
+
+        with patch.object(PasswordResetTokenGenerator, '_now', return_value=later):
+            response = self.client.post(self.reset_confirm_url, payload, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password('oldpass123'))
+
+    def test_deactivated_user_cannot_reset_password(self):
+        """Usuario desactivado no puede resetear contraseña"""
+        payload = self._confirm_payload()
+        self.user.is_active = False
+        self.user.save()
+
+        response = self.client.post(self.reset_confirm_url, payload, format='json')
+
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
 
@@ -544,27 +647,33 @@ class ProfileManagementIntegrationTests(APITestCase):
     def test_complete_password_reset_flow(self):
         """Test completo de reset de contraseña"""
         
+        cache.clear()
+
         # 1. Crear usuario
-        user = User.objects.create_user(
+        User.objects.create_user(
             email='resettest@test.com',
             password='oldpass123'
         )
-        
-        # 2. Solicitar reset
+
+        # 2. Solicitar reset: el enlace llega por email
         reset_request = self.client.post(
             '/api/auth/password-reset/',
             {'email': 'resettest@test.com'},
             format='json'
         )
         self.assertEqual(reset_request.status_code, status.HTTP_200_OK)
-        
-        token = reset_request.data['dev_token']
-        
-        # 3. Confirmar reset con token
+        self.assertEqual(len(mail.outbox), 1)
+
+        match = re.search(r'/reset-password\?(\S+)', mail.outbox[0].body)
+        self.assertIsNotNone(match)
+        params = parse_qs(match.group(1))
+
+        # 3. Confirmar reset con el uid y el token del enlace
         reset_confirm = self.client.post(
             '/api/auth/password-reset-confirm/',
             {
-                'token': token,
+                'uid': params['uid'][0],
+                'token': params['token'][0],
                 'new_password': 'resetpass456',
                 'confirm_password': 'resetpass456'
             },

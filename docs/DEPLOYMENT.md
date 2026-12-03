@@ -46,13 +46,55 @@ usando Supabase para Postgres/PostGIS y AWS S3 para media.
    USE_S3=True python manage.py check_s3
    ```
 
-## 4. Render
+## 4. Email transaccional
+
+La recuperación de contraseña envía un enlace por correo. Con `DEBUG=True` el correo se
+imprime en la consola del servidor; en producción sale por la API HTTPS del proveedor o
+por SMTP.
+
+El plan gratuito de Render bloquea la salida por los puertos de SMTP (25, 465 y 587; ver
+<https://render.com/docs/free>). En ese plan el correo tiene que salir por la API del
+proveedor, y para eso el backend usa [Anymail](https://anymail.dev/en/stable/).
+
+1. Crea una cuenta en un proveedor que Anymail soporte y verifica el remitente o el
+   dominio. Brevo, Resend y Mailjet tienen plan gratuito; revisa sus límites al crear
+   la cuenta.
+2. Crea una clave de API y configura estas variables:
+
+   | Proveedor | `EMAIL_BACKEND` | Clave |
+   |-----------|-----------------|-------|
+   | Brevo | `anymail.backends.brevo.EmailBackend` | `ANYMAIL_BREVO_API_KEY` |
+   | Resend | `anymail.backends.resend.EmailBackend` | `ANYMAIL_RESEND_API_KEY` |
+   | Mailjet | `anymail.backends.mailjet.EmailBackend` | `ANYMAIL_MAILJET_API_KEY` y `ANYMAIL_MAILJET_SECRET_KEY` |
+
+   Para otro proveedor de Anymail, añade su clave a `ANYMAIL` en `core/settings.py`.
+3. Pon en `DEFAULT_FROM_EMAIL` el remitente verificado, por ejemplo
+   `FindMyWorker <no-reply@tu-dominio.com>`.
+
+   Con Resend y sin dominio verificado, el remitente es
+   `FindMyWorker <onboarding@resend.dev>` y solo llegan los correos dirigidos al email
+   de la cuenta de Resend: a cualquier otro destinatario la API responde 403 y el
+   backend lo deja en el log. Para enviar a todos los usuarios hay que verificar un
+   dominio propio en Resend (ver <https://resend.com/docs/api-reference/errors>). Su
+   plan gratuito incluía 3.000 correos al mes y 100 al día (consultado el 2026-12-03).
+4. Pon en `FRONTEND_URL` la URL pública del frontend, sin barra final. El enlace del
+   correo queda como `{FRONTEND_URL}/reset-password?uid=...&token=...` y vence en una
+   hora (`PASSWORD_RESET_TIMEOUT`).
+
+En un plan de pago, o con un proveedor que acepte SMTP en un puerto que no esté
+bloqueado, también sirve SMTP: deja `EMAIL_BACKEND` sin definir y rellena `EMAIL_HOST`,
+`EMAIL_PORT`, `EMAIL_HOST_USER` y `EMAIL_HOST_PASSWORD`.
+
+Si el envío falla, la API responde igual (no revela si el email existe) y deja el error
+en el log. La espera máxima por el proveedor es `EMAIL_TIMEOUT` (10 segundos por defecto).
+
+## 5. Render
 
 ### Con Blueprint (recomendado)
 1. Sube el repo a GitHub.
 2. En Render: **New → Blueprint**, apunta al repo. Detecta `render.yaml`.
 3. Completa las variables `sync: false`: `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`,
-   `CORS_ALLOWED_ORIGINS`, `DATABASE_URL`, y las de AWS.
+   `CORS_ALLOWED_ORIGINS`, `DATABASE_URL`, `FRONTEND_URL`, las de email y las de AWS.
    - `ALLOWED_HOSTS`: el host de Render, p.ej. `findmyworker-backend.onrender.com`
    - `CSRF_TRUSTED_ORIGINS`: `https://findmyworker-backend.onrender.com`
    - `CORS_ALLOWED_ORIGINS`: el dominio del frontend.
@@ -63,7 +105,7 @@ usando Supabase para Postgres/PostGIS y AWS S3 para media.
 Crea un Web Service tipo **Docker**, deja el `Dockerfile` por defecto y añade las mismas
 variables de entorno manualmente.
 
-## 5. Post-deploy
+## 6. Post-deploy
 
 ```bash
 # Crear superusuario (Render Shell del servicio)
@@ -90,6 +132,10 @@ AWS_ACCESS_KEY_ID=...
 AWS_SECRET_ACCESS_KEY=...
 AWS_STORAGE_BUCKET_NAME=...
 AWS_S3_REGION_NAME=...
+FRONTEND_URL=https://tu-frontend.com
+EMAIL_BACKEND=anymail.backends.resend.EmailBackend  # API del proveedor (sección 4)
+ANYMAIL_RESEND_API_KEY=...
+DEFAULT_FROM_EMAIL=FindMyWorker <onboarding@resend.dev>  # sin dominio verificado (sección 4)
 ```
 
 ## Notas

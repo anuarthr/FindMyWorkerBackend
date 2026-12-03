@@ -32,6 +32,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'django.contrib.gis',
     'django_filters',
+    'anymail',
     'users',
     'orders',
     'corsheaders',
@@ -271,6 +272,10 @@ REST_FRAMEWORK = {
         'recommendation_search_anon': '20/min',  # Búsquedas anónimas
         'recommendation_analytics': '30/min',    # Analytics/métricas
         'recommendation_health': '10/min',       # Health checks
+        # Recuperación de contraseña: limita el envío de correos y los intentos
+        # de confirmación por IP.
+        'password_reset': '5/hour',
+        'password_reset_confirm': '20/hour',
     }
 }
 
@@ -380,6 +385,51 @@ CORS_ALLOW_HEADERS = [
     'x-csrftoken',
     'x-requested-with',
 ]
+
+# ============================================================================
+# EMAIL (recuperación de contraseña)
+# ============================================================================
+# En local (DEBUG=True) los correos se imprimen en la consola del servidor.
+# En producción salen por la API HTTPS del proveedor (Anymail) o por SMTP.
+# Render free bloquea la salida por los puertos de SMTP (25, 465 y 587), así que
+# allí hace falta la API: EMAIL_BACKEND=anymail.backends.<proveedor>.EmailBackend
+# y su clave en ANYMAIL_<PROVEEDOR>_API_KEY (ver docs/DEPLOYMENT.md, sección 4).
+# Las credenciales van en variables de entorno, nunca en el código.
+EMAIL_BACKEND = config(
+    'EMAIL_BACKEND',
+    default=(
+        'django.core.mail.backends.console.EmailBackend'
+        if DEBUG
+        else 'django.core.mail.backends.smtp.EmailBackend'
+    ),
+)
+EMAIL_HOST = config('EMAIL_HOST', default='localhost')
+EMAIL_PORT = config('EMAIL_PORT', default=587, cast=int)
+EMAIL_HOST_USER = config('EMAIL_HOST_USER', default='')
+EMAIL_HOST_PASSWORD = config('EMAIL_HOST_PASSWORD', default='')
+EMAIL_USE_TLS = config('EMAIL_USE_TLS', default=True, cast=bool)
+EMAIL_USE_SSL = config('EMAIL_USE_SSL', default=False, cast=bool)
+EMAIL_TIMEOUT = config('EMAIL_TIMEOUT', default=10, cast=int)
+DEFAULT_FROM_EMAIL = config(
+    'DEFAULT_FROM_EMAIL',
+    default='FindMyWorker <no-reply@findmyworker.local>',
+)
+
+# Anymail: misma espera máxima que SMTP, y las claves de los proveedores que se
+# usan (variables ANYMAIL_<PROVEEDOR>_<AJUSTE>). Solo entran las que tienen valor:
+# si falta la del proveedor elegido, el envío falla con un error de configuración
+# claro en vez de un rechazo del proveedor.
+ANYMAIL = {'REQUESTS_TIMEOUT': EMAIL_TIMEOUT}
+for _name in ('BREVO_API_KEY', 'RESEND_API_KEY', 'MAILJET_API_KEY', 'MAILJET_SECRET_KEY'):
+    if _value := config(f'ANYMAIL_{_name}', default=''):
+        ANYMAIL[_name] = _value
+
+# URL pública del frontend. Los enlaces de los correos apuntan aquí
+# (por ejemplo, {FRONTEND_URL}/reset-password?uid=...&token=...).
+FRONTEND_URL = config('FRONTEND_URL', default='http://localhost:5173').rstrip('/')
+
+# Vigencia del enlace de recuperación, en segundos (Django trae 3 días por defecto).
+PASSWORD_RESET_TIMEOUT = config('PASSWORD_RESET_TIMEOUT', default=60 * 60, cast=int)
 
 # Configuración de logging para producción y debugging
 LOGGING = {

@@ -677,34 +677,30 @@ class ChangePasswordSerializer(serializers.Serializer):
 class PasswordResetRequestSerializer(serializers.Serializer):
     """
     Serializer para solicitar reset de contraseña.
-    
-    Genera un token de reset y envía email al usuario (cuando se implemente).
+
+    Solo valida el formato del email: la vista responde igual exista o no la
+    cuenta, para no revelar qué emails están registrados.
     """
     email = serializers.EmailField(
         required=True,
         help_text="Email del usuario que solicita reset de contraseña"
     )
-    
-    def validate_email(self, value):
-        """Validar que el email exista en el sistema."""
-        try:
-            User.objects.get(email=value)
-        except User.DoesNotExist:
-            # Por seguridad, no revelamos si el email existe o no
-            # Retornamos el mismo mensaje de éxito
-            pass
-        return value
 
 
 class PasswordResetConfirmSerializer(serializers.Serializer):
     """
-    Serializer para confirmar reset de contraseña con token.
-    
-    Valida el token y establece la nueva contraseña.
+    Serializer para confirmar reset de contraseña.
+
+    Recibe el uid y el token del enlace enviado por email, más la contraseña
+    nueva. La vista comprueba el token contra el usuario del uid.
     """
+    uid = serializers.CharField(
+        required=True,
+        help_text="Identificador del usuario codificado, recibido en el enlace del email"
+    )
     token = serializers.CharField(
         required=True,
-        help_text="Token de reset recibido por email"
+        help_text="Token de reset recibido en el enlace del email"
     )
     new_password = serializers.CharField(
         required=True,
