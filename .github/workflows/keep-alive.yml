@@ -1,0 +1,35 @@
+name: Keep the demo awake
+
+# Supabase pausa los proyectos gratuitos tras una semana con poca actividad, y el plan
+# gratuito de Render duerme el backend tras 15 minutos sin tráfico. Este ping, dos veces
+# al día, despierta el backend y consulta la base con GET /api/health/, así el proyecto
+# no llega a pausarse.
+#
+# - La URL sale de la variable de repositorio BACKEND_URL (Settings > Secrets and
+#   variables > Actions > Variables) o, si no existe, del valor por defecto de abajo.
+# - Los workflows programados solo corren desde la rama principal del repositorio.
+# - En un repositorio público, GitHub desactiva los workflows programados tras 60 días
+#   sin actividad en el repositorio. Si pasa, reactívalo en la pestaña Actions.
+
+on:
+  schedule:
+    - cron: "17 11,23 * * *"  # 06:17 y 18:17 en Colombia (UTC-5)
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      BACKEND_URL: ${{ vars.BACKEND_URL || 'https://findmyworker-backend.onrender.com' }}
+    steps:
+      - name: Wake the backend and check the database
+        run: |
+          # La primera petición puede tardar alrededor de un minuto mientras Render
+          # arranca el servicio; los reintentos cubren ese arranque.
+          curl --fail --silent --show-error \
+               --max-time 120 --retry 5 --retry-delay 20 --retry-all-errors \
+               --write-out '\nHTTP %{http_code} en %{time_total} s\n' \
+               "${BACKEND_URL%/}/api/health/"

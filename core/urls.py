@@ -15,6 +15,7 @@ from users.views import (
 )
 from users.views_public import WorkerDiscoveryViewSet
 from orders.views import list_reviews
+from core.health import health
 
 router = DefaultRouter()
 router.register(r'api/workers', WorkerDiscoveryViewSet, basename='worker-discovery')
@@ -23,6 +24,8 @@ admin_router.register(r'api/admin/workers', WorkerAdminViewSet, basename='worker
 
 urlpatterns = [
     path('admin/', admin.site.urls),
+    # Public health check (process + database); used by the keep-alive ping
+    path('api/health/', health, name='health'),
     # Authentication
     path('api/auth/register/', RegisterView.as_view(), name='register'),
     path('api/auth/login/', CustomTokenObtainPairView.as_view(), name='token_obtain_pair'),
