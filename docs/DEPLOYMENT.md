@@ -8,7 +8,7 @@ usando Supabase para Postgres/PostGIS y AWS S3 para media.
 | Componente | Servicio | Notas |
 |------------|----------|-------|
 | API + WebSockets | Render (Docker, uvicorn ASGI) | Sirve HTTP y `ws://` en el mismo proceso |
-| Base de datos | Supabase Postgres + PostGIS | Conexión **directa** (puerto 5432) |
+| Base de datos | Supabase Postgres + PostGIS | **Session pooler** (puerto 5432) |
 | Redis | Render Key Value (o Upstash) | Channels transport + cache TF-IDF |
 | Media (avatars/portfolio) | AWS S3 | `USE_S3=True` |
 | Static (admin) | S3 o WhiteNoise | Según `USE_S3` |
@@ -20,10 +20,20 @@ usando Supabase para Postgres/PostGIS y AWS S3 para media.
    ```sql
    create extension if not exists postgis;
    ```
-3. Copia la cadena de conexión **directa** (Settings → Database → Connection string → URI,
-   puerto **5432**, no el pooler 6543). El pooler en modo *transaction* puede romper
-   migraciones y consultas GIS.
+3. Copia la cadena del **Session pooler**: en el panel del proyecto, **Connect → Session
+   pooler**. El host es `aws-<n>-<región>.pooler.supabase.com`, el puerto **5432** y el
+   usuario `postgres.<ref-del-proyecto>`. Cambia `[YOUR-PASSWORD]` por la contraseña de la
+   base; si lleva `@`, `#`, `/`, `:` o `?`, codifícalos en la URL (`@` se escribe `%40`).
+   - No uses la conexión directa (`db.<ref-del-proyecto>.supabase.co`): solo tiene IPv6,
+     salvo con el complemento IPv4 de pago de Supabase, y desde Render no sirve.
+   - El pooler en modo *transaction* (puerto 6543) está pensado para conexiones cortas,
+     como las de funciones serverless. Este backend mantiene sus conexiones abiertas
+     (`DB_CONN_MAX_AGE`), así que usa el modo sesión.
 4. Úsala como `DATABASE_URL`.
+5. Si Render reinicia la instancia una y otra vez y el log muestra
+   `FATAL: (EAUTHQUERY) authentication query failed: connection to database not available`,
+   el pooler no logró conectarse a la base (por ejemplo, con el proyecto pausado o
+   reiniciándose). Comprueba en Supabase que el proyecto esté activo y vuelve a desplegar.
 
 ## 2. Redis
 
@@ -135,7 +145,7 @@ DEBUG=False
 ALLOWED_HOSTS=tu-app.onrender.com
 CSRF_TRUSTED_ORIGINS=https://tu-app.onrender.com
 CORS_ALLOWED_ORIGINS=https://tu-frontend.com
-DATABASE_URL=postgresql://...:5432/postgres
+DATABASE_URL=postgresql://postgres.<ref>:...@aws-<n>-<región>.pooler.supabase.com:5432/postgres  # Session pooler (sección 1)
 REDIS_URL=redis://...     # o inyectado por Render
 USE_S3=True
 AWS_ACCESS_KEY_ID=...
