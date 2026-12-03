@@ -896,7 +896,8 @@ function PortfolioUploadModal() {
 **Storage:**
 
 - **Desarrollo:** Archivos en `/media/portfolio/worker_{id}/`
-- **Producción:** S3 bucket configurado en `settings.py`
+- **Producción:** bucket de Supabase Storage (API compatible con S3). La API devuelve URLs
+  absolutas, `https://<ref>.supabase.co/storage/v1/object/public/<bucket>/media/...`
 
 **Permisos:**
 

@@ -1,5 +1,6 @@
 from decouple import config, Csv
 from pathlib import Path
+from urllib.parse import urlparse
 from django.core.exceptions import ImproperlyConfigured
 from django.utils.translation import gettext_lazy as _
 
@@ -53,7 +54,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
-    # WhiteNoise serves collected static files in production (no-op when USE_S3).
+    # WhiteNoise serves the collected static files (admin CSS and JS) in production.
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.locale.LocaleMiddleware',
@@ -158,85 +159,109 @@ STATICFILES_DIRS = [
     BASE_DIR / 'static',
 ] if (BASE_DIR / 'static').exists() else []
 
+# Static files (admin CSS and JS) always stay in the container, served by
+# WhiteNoise, also when media goes to a bucket: the boot runs collectstatic and
+# must not depend on the bucket being reachable. DEBUG uses the plain backend to
+# avoid manifest lookups during runserver.
+_STATIC_BACKEND = (
+    "django.contrib.staticfiles.storage.StaticFilesStorage"
+    if DEBUG
+    else "whitenoise.storage.CompressedManifestStaticFilesStorage"
+)
+
 # ============================================================================
-# MEDIA FILES & AWS S3 CONFIGURATION (HU4)
+# MEDIA FILES: S3-COMPATIBLE BUCKET (HU4)
 # ============================================================================
 
-# Toggle between S3 and local storage. Use decouple (not os.getenv) so the
-# value is actually read from .env in local dev — os.getenv only sees real OS
-# env vars, not python-decouple's .env loader.
+# Uploads (avatars, portfolio) go to an S3-compatible bucket when USE_S3 is on:
+# Supabase Storage in production (docs/DEPLOYMENT.md, section 3), or AWS S3 when
+# AWS_S3_ENDPOINT_URL is empty. Otherwise they stay on the local disk, which
+# Render wipes on every deploy. Read with decouple (not os.getenv) so local
+# development picks the value up from .env.
 USE_S3 = config('USE_S3', default=False, cast=bool)
 
+
+def _public_media_domain(custom_domain, endpoint_url, bucket, region):
+    """Host (and path) that serves the bucket's files to browsers, without the scheme."""
+    if custom_domain:  # e.g. a CDN in front of the bucket
+        return custom_domain.split('://', 1)[-1].rstrip('/')
+    endpoint_host = urlparse(endpoint_url or '').hostname or ''
+    if endpoint_host.endswith('.supabase.co'):
+        # Supabase serves public buckets from the project URL, not from the S3 endpoint.
+        project_ref = endpoint_host.split('.')[0]
+        return f"{project_ref}.supabase.co/storage/v1/object/public/{bucket}"
+    if endpoint_url:
+        raise ImproperlyConfigured(
+            "AWS_S3_ENDPOINT_URL is not a Supabase endpoint "
+            "(https://<project-ref>.storage.supabase.co/storage/v1/s3). For another "
+            "provider, set AWS_S3_CUSTOM_DOMAIN to the public host (and path) of the bucket."
+        )
+    # AWS virtual-hosted URL with the region: the legacy
+    # "{bucket}.s3.amazonaws.com" only resolves for us-east-1.
+    return f"{bucket}.s3.{region}.amazonaws.com"
+
+
 if USE_S3:
-    # AWS S3 Configuration
+    from botocore.config import Config as BotoConfig
+
     AWS_ACCESS_KEY_ID = config('AWS_ACCESS_KEY_ID', default='')
     AWS_SECRET_ACCESS_KEY = config('AWS_SECRET_ACCESS_KEY', default='')
     AWS_STORAGE_BUCKET_NAME = config('AWS_STORAGE_BUCKET_NAME', default='')
     AWS_S3_REGION_NAME = config('AWS_S3_REGION_NAME', default='us-east-1')
-    AWS_S3_SIGNATURE_VERSION = "s3v4"
+    # S3 API of another provider. Supabase shows it on its Storage S3 page:
+    # https://<project-ref>.storage.supabase.co/storage/v1/s3
+    AWS_S3_ENDPOINT_URL = config('AWS_S3_ENDPOINT_URL', default='').rstrip('/') or None
+    AWS_S3_CUSTOM_DOMAIN = _public_media_domain(
+        config('AWS_S3_CUSTOM_DOMAIN', default=''),
+        AWS_S3_ENDPOINT_URL,
+        AWS_STORAGE_BUCKET_NAME,
+        AWS_S3_REGION_NAME,
+    )
     AWS_S3_FILE_OVERWRITE = False
     AWS_QUERYSTRING_AUTH = False  # Public URLs without query string tokens
-    # Modern virtual-hosted style endpoint. The legacy "{bucket}.s3.amazonaws.com"
-    # only resolves for us-east-1; include the region so every bucket works.
-    # Allow override (e.g. CloudFront) via AWS_S3_CUSTOM_DOMAIN.
-    AWS_S3_CUSTOM_DOMAIN = config(
-        'AWS_S3_CUSTOM_DOMAIN',
-        default=f"{AWS_STORAGE_BUCKET_NAME}.s3.{AWS_S3_REGION_NAME}.amazonaws.com",
-    )
-    # Browser cache for static/media served from S3 (1 day).
+    # Browser cache for the uploaded images (1 day).
     AWS_S3_OBJECT_PARAMETERS = {"CacheControl": "max-age=86400"}
-
-    # Django 4.2+ STORAGES configuration.
-    # media -> user uploads (avatars, portfolio); static -> collectstatic output.
-    # Separate `location` prefixes keep them from colliding in the same bucket.
-    STORAGES = {
-        "default": {
-            "BACKEND": "storages.backends.s3.S3Storage",
-            "OPTIONS": {
-                "bucket_name": AWS_STORAGE_BUCKET_NAME,
-                "region_name": AWS_S3_REGION_NAME,
-                "custom_domain": AWS_S3_CUSTOM_DOMAIN,
-                "file_overwrite": AWS_S3_FILE_OVERWRITE,
-                "querystring_auth": AWS_QUERYSTRING_AUTH,
-                "location": "media",
-            },
-        },
-        "staticfiles": {
-            "BACKEND": "storages.backends.s3.S3StaticStorage",
-            "OPTIONS": {
-                "bucket_name": AWS_STORAGE_BUCKET_NAME,
-                "region_name": AWS_S3_REGION_NAME,
-                "custom_domain": AWS_S3_CUSTOM_DOMAIN,
-                "file_overwrite": True,  # collectstatic overwrites existing assets
-                "location": "static",
-            },
-        },
-    }
-
-    # Public base URLs (include the location prefix)
-    MEDIA_URL = f"https://{AWS_S3_CUSTOM_DOMAIN}/media/"
-    STATIC_URL = f"https://{AWS_S3_CUSTOM_DOMAIN}/static/"
-else:
-    # Local filesystem media + WhiteNoise for static.
-    # Static uses the plain backend in DEBUG (avoids manifest lookups during
-    # runserver) and the compressed manifest backend in production.
-    _static_backend = (
-        "django.contrib.staticfiles.storage.StaticFilesStorage"
-        if DEBUG
-        else "whitenoise.storage.CompressedManifestStaticFilesStorage"
+    AWS_S3_CLIENT_CONFIG = BotoConfig(
+        signature_version="s3v4",
+        # Other providers expose the bucket as a path of the endpoint, not as a
+        # subdomain (Supabase's samples use forcePathStyle).
+        s3={"addressing_style": "path" if AWS_S3_ENDPOINT_URL else "auto"},
+        # boto3 1.36+ adds checksum headers to every upload, and Supabase does not
+        # list them as supported for PutObject. Send them only when an operation
+        # requires them, as boto3 did before.
+        request_checksum_calculation="when_required",
+        response_checksum_validation="when_required",
+        # Give up quickly on an unreachable bucket instead of holding a request
+        # (or the boot check) for minutes.
+        connect_timeout=5,
+        read_timeout=30,
     )
-    STORAGES = {
-        "default": {
-            "BACKEND": "django.core.files.storage.FileSystemStorage",
-        },
-        "staticfiles": {
-            "BACKEND": _static_backend,
+
+    _MEDIA_STORAGE = {
+        "BACKEND": "storages.backends.s3.S3Storage",
+        "OPTIONS": {
+            "bucket_name": AWS_STORAGE_BUCKET_NAME,
+            "region_name": AWS_S3_REGION_NAME,
+            "endpoint_url": AWS_S3_ENDPOINT_URL,
+            "client_config": AWS_S3_CLIENT_CONFIG,
+            "custom_domain": AWS_S3_CUSTOM_DOMAIN,
+            "file_overwrite": AWS_S3_FILE_OVERWRITE,
+            "querystring_auth": AWS_QUERYSTRING_AUTH,
+            "object_parameters": AWS_S3_OBJECT_PARAMETERS,
+            "location": "media",  # files live under media/ in the bucket
         },
     }
-
-    # Media files configuration (local)
+    # Public base URL (includes the location prefix)
+    MEDIA_URL = f"https://{AWS_S3_CUSTOM_DOMAIN}/media/"
+else:
+    _MEDIA_STORAGE = {"BACKEND": "django.core.files.storage.FileSystemStorage"}
     MEDIA_URL = "/media/"
     MEDIA_ROOT = BASE_DIR / "media"
+
+STORAGES = {
+    "default": _MEDIA_STORAGE,
+    "staticfiles": {"BACKEND": _STATIC_BACKEND},
+}
 
 # ============================================================================
 # DJANGO CONFIGURATION

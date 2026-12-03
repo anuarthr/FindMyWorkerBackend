@@ -24,7 +24,7 @@ Sistema de recomendación inteligente basado en IA para conectar clientes con tr
 - NLTK 3.8.1+ (NLP español)
 - joblib 1.3.2+ (Model caching)
 - Pillow 12.0.0+ (Image processing)
-- boto3 + django-storages (S3 storage)
+- boto3 + django-storages (bucket compatible con S3: Supabase Storage en producción)
 
 ## Instalación
 
@@ -361,7 +361,7 @@ curl -X POST http://localhost:8000/api/users/workers/portfolio/ \
 - ✅ **Compresión automática:** Imágenes >1600px se redimensionan manteniendo aspect ratio
 - ✅ **Optimización de calidad:** JPEG 80%, WebP 80%, PNG optimizado
 - ✅ **Validaciones robustas:** Tamaño máximo 5MB, formatos permitidos (JPG, PNG, WEBP)
-- ✅ **Storage flexible:** Desarrollo local + producción S3
+- ✅ **Storage flexible:** Desarrollo local + producción en Supabase Storage (API compatible con S3)
 - ✅ **Permisos granulares:** Solo WORKER puede crear, lectura pública para todos
 
 ### 3. Ver Portfolio Público
@@ -415,15 +415,17 @@ MEDIA_ROOT = BASE_DIR / 'media'
 MEDIA_URL = '/media/'
 ```
 
-**Producción (S3):**
+**Producción (Supabase Storage, con su API compatible con S3; ver `docs/DEPLOYMENT.md`, sección 3):**
 ```env
-# .env
 USE_S3=True
-AWS_ACCESS_KEY_ID=your-access-key
-AWS_SECRET_ACCESS_KEY=your-secret-key
-AWS_STORAGE_BUCKET_NAME=findmyworker-media
-AWS_S3_REGION_NAME=us-east-1
+AWS_ACCESS_KEY_ID=supabase-s3-access-key-id
+AWS_SECRET_ACCESS_KEY=supabase-s3-secret-access-key
+AWS_STORAGE_BUCKET_NAME=findmyworker
+AWS_S3_REGION_NAME=us-east-2
+AWS_S3_ENDPOINT_URL=https://<project-ref>.storage.supabase.co/storage/v1/s3
 ```
+
+Los estáticos del admin los sirve WhiteNoise desde el contenedor en los dos casos.
 
 ### 6. Testing
 

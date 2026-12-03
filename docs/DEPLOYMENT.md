@@ -1,7 +1,7 @@
-# Despliegue - FindMyWorker Backend (Render + Supabase + S3)
+# Despliegue - FindMyWorker Backend (Render + Supabase)
 
 Guía para desplegar el backend (Django + GeoDjango + Channels) con Docker en Render,
-usando Supabase para Postgres/PostGIS y AWS S3 para media.
+usando Supabase para Postgres/PostGIS y para la media (Supabase Storage).
 
 ## Arquitectura de producción
 
@@ -10,8 +10,8 @@ usando Supabase para Postgres/PostGIS y AWS S3 para media.
 | API + WebSockets | Render (Docker, daphne ASGI) | Sirve HTTP y `ws://` en el mismo proceso |
 | Base de datos | Supabase Postgres + PostGIS | **Session pooler** (puerto 5432) |
 | Redis | Render Key Value (o Upstash) | Channels transport + cache TF-IDF |
-| Media (avatars/portfolio) | AWS S3 | `USE_S3=True` |
-| Static (admin) | S3 o WhiteNoise | Según `USE_S3` |
+| Media (avatars/portfolio) | Supabase Storage (API compatible con S3) | `USE_S3=True` (sección 3) |
+| Static (admin) | WhiteNoise, desde el contenedor | Siempre: el arranque no depende del bucket |
 
 ## 1. Base de datos (Supabase)
 
@@ -42,19 +42,58 @@ usando Supabase para Postgres/PostGIS y AWS S3 para media.
 - **Opción B (Upstash):** crea una base Redis, copia la URL `rediss://...` y ponla
   manualmente en `REDIS_URL` (borra el servicio `keyvalue` del blueprint).
 
-## 3. AWS S3
+## 3. Media (Supabase Storage)
 
-1. Crea un bucket (capa gratuita) en tu región.
-2. Desbloquea acceso público de lectura para los objetos servidos (o usa CloudFront
-   y define `AWS_S3_CUSTOM_DOMAIN`).
-3. Crea un usuario IAM con permisos `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject`
-   y `s3:ListBucket` sobre ese bucket.
-4. Variables: `USE_S3=True`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`,
-   `AWS_STORAGE_BUCKET_NAME`, `AWS_S3_REGION_NAME`.
-5. Verifica la conexión (en local o en una shell del contenedor):
-   ```bash
-   USE_S3=True python manage.py check_s3
-   ```
+Los avatares y las fotos del portafolio se guardan en un bucket de Supabase Storage a
+través de su API compatible con S3, con la misma librería (django-storages) que servía
+para AWS S3. Los estáticos del admin no van al bucket: los sirve WhiteNoise desde el
+contenedor, así que el arranque no depende de él.
+
+1. En el panel de Supabase, en **Storage**, crea un bucket (por ejemplo `findmyworker`)
+   y márcalo como público. Los buckets son privados por defecto, y con uno privado el
+   navegador no puede cargar las imágenes.
+2. En la página de configuración S3 de Storage
+   (`https://supabase.com/dashboard/project/<ref-del-proyecto>/storage/s3`):
+   - activa la conexión por el protocolo S3 si está apagada;
+   - copia el **endpoint** (`https://<ref-del-proyecto>.storage.supabase.co/storage/v1/s3`)
+     y la **región**;
+   - genera un par de claves de acceso (Access Key ID y Secret Access Key). Dan acceso
+     completo a todos los buckets y se saltan las políticas RLS: van solo en las
+     variables de Render, nunca en el frontend ni en el repositorio.
+3. Variables:
+
+   | Variable | Valor |
+   |----------|-------|
+   | `USE_S3` | `True` |
+   | `AWS_ACCESS_KEY_ID` | Access Key ID de Supabase |
+   | `AWS_SECRET_ACCESS_KEY` | Secret Access Key de Supabase |
+   | `AWS_STORAGE_BUCKET_NAME` | nombre del bucket |
+   | `AWS_S3_REGION_NAME` | región de la página S3 |
+   | `AWS_S3_ENDPOINT_URL` | endpoint de la página S3 |
+
+   La URL pública de cada imagen se deduce del endpoint:
+   `https://<ref-del-proyecto>.supabase.co/storage/v1/object/public/<bucket>/media/...`.
+   `AWS_S3_CUSTOM_DOMAIN` solo hace falta con otro proveedor o con una CDN delante. Si
+   el endpoint no es de Supabase y falta esa variable, el servidor no arranca y el log
+   dice qué poner.
+4. Cada arranque comprueba el bucket con `python manage.py check_s3`: sube un fichero
+   pequeño, lo lee, lo pide por su URL pública sin credenciales (como el navegador) y
+   lo borra. En el log de Render, busca `==> Checking media storage`: termina en
+   `Storage is working` o en el error; `Is the bucket public?` indica un bucket privado.
+   Si la comprobación falla, el arranque sigue, pero las subidas o las imágenes no
+   funcionarán. En local: `USE_S3=True python manage.py check_s3`.
+5. Las fotos de la demo se crean junto con los trabajadores de la demo. Si las anteriores
+   estaban en otro sitio, reinicia la demo con `SEED_DEMO_RESET` (ver Notas) para que
+   se vuelvan a crear en el bucket.
+
+En el plan gratuito de Supabase cada fichero puede pesar hasta 50 MB (consultado el
+2026-12-03); el backend ya limita las fotos del portafolio a 5 MB
+(`users/constants.py`).
+
+**Con AWS S3:** deja `AWS_S3_ENDPOINT_URL` vacío. El bucket necesita lectura pública de
+los objetos y un usuario IAM con `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject` y
+`s3:ListBucket`. La URL pública es `<bucket>.s3.<región>.amazonaws.com`, o la de
+`AWS_S3_CUSTOM_DOMAIN` si pones CloudFront delante.
 
 ## 4. Email transaccional
 
@@ -104,13 +143,14 @@ en el log. La espera máxima por el proveedor es `EMAIL_TIMEOUT` (10 segundos po
 1. Sube el repo a GitHub.
 2. En Render: **New → Blueprint**, apunta al repo. Detecta `render.yaml`.
 3. Completa las variables `sync: false`: `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`,
-   `CORS_ALLOWED_ORIGINS`, `DATABASE_URL`, `FRONTEND_URL`, las de email y las de AWS.
+   `CORS_ALLOWED_ORIGINS`, `DATABASE_URL`, `FRONTEND_URL`, las de email y las de la
+   media (sección 3).
    - `ALLOWED_HOSTS`: el host de Render, p.ej. `findmyworker-backend.onrender.com`
    - `CSRF_TRUSTED_ORIGINS`: `https://findmyworker-backend.onrender.com`
    - `CORS_ALLOWED_ORIGINS`: el dominio del frontend.
-4. Deploy. El `entrypoint.sh` corre `migrate` y `collectstatic`, crea el superusuario si
-   defines sus variables, siembra la demo, entrena el modelo, borra los refresh tokens
-   caducados y arranca daphne.
+4. Deploy. El `entrypoint.sh` corre `migrate` y `collectstatic`, comprueba la media
+   (`check_s3`), crea el superusuario si defines sus variables, siembra la demo, entrena
+   el modelo, borra los refresh tokens caducados y arranca daphne.
 
 ### Sin Blueprint
 Crea un Web Service tipo **Docker**, deja el `Dockerfile` por defecto y añade las mismas
@@ -148,11 +188,12 @@ CSRF_TRUSTED_ORIGINS=https://tu-app.onrender.com
 CORS_ALLOWED_ORIGINS=https://tu-frontend.com
 DATABASE_URL=postgresql://postgres.<ref>:...@aws-<n>-<región>.pooler.supabase.com:5432/postgres  # Session pooler (sección 1)
 REDIS_URL=redis://...     # o inyectado por Render
-USE_S3=True
-AWS_ACCESS_KEY_ID=...
+USE_S3=True               # media en Supabase Storage (sección 3)
+AWS_ACCESS_KEY_ID=...     # claves S3 de Supabase Storage
 AWS_SECRET_ACCESS_KEY=...
-AWS_STORAGE_BUCKET_NAME=...
-AWS_S3_REGION_NAME=...
+AWS_STORAGE_BUCKET_NAME=findmyworker
+AWS_S3_REGION_NAME=...    # región de la página S3 de Supabase
+AWS_S3_ENDPOINT_URL=https://<ref>.storage.supabase.co/storage/v1/s3
 FRONTEND_URL=https://tu-frontend.com
 EMAIL_BACKEND=anymail.backends.resend.EmailBackend  # API del proveedor (sección 4)
 ANYMAIL_RESEND_API_KEY=...

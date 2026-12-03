@@ -12,6 +12,12 @@ python manage.py migrate --noinput
 echo "==> Collecting static files"
 python manage.py collectstatic --noinput
 
+# Render's free plan has no shell, so the boot log is where the media storage
+# check shows up: it writes a small file, reads it back, fetches its public URL
+# and deletes it.
+echo "==> Checking media storage (best-effort)"
+python manage.py check_s3 || echo "WARN: media storage check failed, uploads or images may not work"
+
 # Best-effort model warm-up. Fails harmlessly on an empty DB (no workers yet)
 # or if Redis is briefly unavailable; the app boots either way.
 # Create superuser if DJANGO_SUPERUSER_EMAIL is set (one-time bootstrap)
