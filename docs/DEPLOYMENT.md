@@ -70,6 +70,13 @@ proveedor, y para eso el backend usa [Anymail](https://anymail.dev/en/stable/).
    Para otro proveedor de Anymail, añade su clave a `ANYMAIL` en `core/settings.py`.
 3. Pon en `DEFAULT_FROM_EMAIL` el remitente verificado, por ejemplo
    `FindMyWorker <no-reply@tu-dominio.com>`.
+
+   Con Resend y sin dominio verificado, el remitente es
+   `FindMyWorker <onboarding@resend.dev>` y solo llegan los correos dirigidos al email
+   de la cuenta de Resend: a cualquier otro destinatario la API responde 403 y el
+   backend lo deja en el log. Para enviar a todos los usuarios hay que verificar un
+   dominio propio en Resend (ver <https://resend.com/docs/api-reference/errors>). Su
+   plan gratuito incluía 3.000 correos al mes y 100 al día (consultado el 2026-12-03).
 4. Pon en `FRONTEND_URL` la URL pública del frontend, sin barra final. El enlace del
    correo queda como `{FRONTEND_URL}/reset-password?uid=...&token=...` y vence en una
    hora (`PASSWORD_RESET_TIMEOUT`).
@@ -126,9 +133,9 @@ AWS_SECRET_ACCESS_KEY=...
 AWS_STORAGE_BUCKET_NAME=...
 AWS_S3_REGION_NAME=...
 FRONTEND_URL=https://tu-frontend.com
-EMAIL_BACKEND=anymail.backends.brevo.EmailBackend   # API del proveedor (sección 4)
-ANYMAIL_BREVO_API_KEY=...
-DEFAULT_FROM_EMAIL=FindMyWorker <no-reply@tu-dominio.com>
+EMAIL_BACKEND=anymail.backends.resend.EmailBackend  # API del proveedor (sección 4)
+ANYMAIL_RESEND_API_KEY=...
+DEFAULT_FROM_EMAIL=FindMyWorker <onboarding@resend.dev>  # sin dominio verificado (sección 4)
 ```
 
 ## Notas
