@@ -38,14 +38,15 @@ services:
       # Frontend público: los enlaces de los correos (reset de contraseña) apuntan aquí
       - key: FRONTEND_URL
         sync: false
-      # --- Email transaccional (SMTP del proveedor elegido) ---
-      - key: EMAIL_HOST
+      # --- Email transaccional ---
+      # Render free bloquea la salida por los puertos de SMTP (25, 465 y 587): el correo
+      # sale por la API HTTPS del proveedor con Anymail. EMAIL_BACKEND es, por ejemplo,
+      # anymail.backends.brevo.EmailBackend y la clave va en ANYMAIL_BREVO_API_KEY
+      # (o ANYMAIL_RESEND_API_KEY, o ANYMAIL_MAILJET_API_KEY y ANYMAIL_MAILJET_SECRET_KEY).
+      # Ver docs/DEPLOYMENT.md, sección 4.
+      - key: EMAIL_BACKEND
         sync: false
-      - key: EMAIL_PORT
-        value: "587"
-      - key: EMAIL_HOST_USER
-        sync: false
-      - key: EMAIL_HOST_PASSWORD
+      - key: ANYMAIL_BREVO_API_KEY
         sync: false
       - key: DEFAULT_FROM_EMAIL
         sync: false

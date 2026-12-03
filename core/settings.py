@@ -32,6 +32,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'django.contrib.gis',
     'django_filters',
+    'anymail',
     'users',
     'orders',
     'corsheaders',
@@ -389,8 +390,11 @@ CORS_ALLOW_HEADERS = [
 # EMAIL (recuperación de contraseña)
 # ============================================================================
 # En local (DEBUG=True) los correos se imprimen en la consola del servidor.
-# En producción salen por SMTP con el proveedor que configures; las credenciales
-# van en variables de entorno, nunca en el código.
+# En producción salen por la API HTTPS del proveedor (Anymail) o por SMTP.
+# Render free bloquea la salida por los puertos de SMTP (25, 465 y 587), así que
+# allí hace falta la API: EMAIL_BACKEND=anymail.backends.<proveedor>.EmailBackend
+# y su clave en ANYMAIL_<PROVEEDOR>_API_KEY (ver docs/DEPLOYMENT.md, sección 4).
+# Las credenciales van en variables de entorno, nunca en el código.
 EMAIL_BACKEND = config(
     'EMAIL_BACKEND',
     default=(
@@ -410,6 +414,15 @@ DEFAULT_FROM_EMAIL = config(
     'DEFAULT_FROM_EMAIL',
     default='FindMyWorker <no-reply@findmyworker.local>',
 )
+
+# Anymail: misma espera máxima que SMTP, y las claves de los proveedores que se
+# usan (variables ANYMAIL_<PROVEEDOR>_<AJUSTE>). Solo entran las que tienen valor:
+# si falta la del proveedor elegido, el envío falla con un error de configuración
+# claro en vez de un rechazo del proveedor.
+ANYMAIL = {'REQUESTS_TIMEOUT': EMAIL_TIMEOUT}
+for _name in ('BREVO_API_KEY', 'RESEND_API_KEY', 'MAILJET_API_KEY', 'MAILJET_SECRET_KEY'):
+    if _value := config(f'ANYMAIL_{_name}', default=''):
+        ANYMAIL[_name] = _value
 
 # URL pública del frontend. Los enlaces de los correos apuntan aquí
 # (por ejemplo, {FRONTEND_URL}/reset-password?uid=...&token=...).

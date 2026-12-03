@@ -32,6 +32,9 @@ s3transfer==0.16.0
 # Auth & Security
 PyJWT==2.10.1
 
+# Email: sent through the provider's HTTPS API (Render's free plan blocks the SMTP ports)
+django-anymail==15.2
+
 # Utilities
 python-decouple==3.8
 python-dateutil==2.9.0.post0

@@ -49,18 +49,37 @@ usando Supabase para Postgres/PostGIS y AWS S3 para media.
 ## 4. Email transaccional
 
 La recuperación de contraseña envía un enlace por correo. Con `DEBUG=True` el correo se
-imprime en la consola del servidor; en producción sale por SMTP.
+imprime en la consola del servidor; en producción sale por la API HTTPS del proveedor o
+por SMTP.
 
-1. Crea una cuenta en un proveedor de correo transaccional con plan gratuito y verifica
-   el remitente (o el dominio).
-2. Copia sus datos SMTP en las variables `EMAIL_HOST`, `EMAIL_PORT` (normalmente 587),
-   `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` y `DEFAULT_FROM_EMAIL`.
-3. Pon en `FRONTEND_URL` la URL pública del frontend, sin barra final. El enlace del
+El plan gratuito de Render bloquea la salida por los puertos de SMTP (25, 465 y 587; ver
+<https://render.com/docs/free>). En ese plan el correo tiene que salir por la API del
+proveedor, y para eso el backend usa [Anymail](https://anymail.dev/en/stable/).
+
+1. Crea una cuenta en un proveedor que Anymail soporte y verifica el remitente o el
+   dominio. Brevo, Resend y Mailjet tienen plan gratuito; revisa sus límites al crear
+   la cuenta.
+2. Crea una clave de API y configura estas variables:
+
+   | Proveedor | `EMAIL_BACKEND` | Clave |
+   |-----------|-----------------|-------|
+   | Brevo | `anymail.backends.brevo.EmailBackend` | `ANYMAIL_BREVO_API_KEY` |
+   | Resend | `anymail.backends.resend.EmailBackend` | `ANYMAIL_RESEND_API_KEY` |
+   | Mailjet | `anymail.backends.mailjet.EmailBackend` | `ANYMAIL_MAILJET_API_KEY` y `ANYMAIL_MAILJET_SECRET_KEY` |
+
+   Para otro proveedor de Anymail, añade su clave a `ANYMAIL` en `core/settings.py`.
+3. Pon en `DEFAULT_FROM_EMAIL` el remitente verificado, por ejemplo
+   `FindMyWorker <no-reply@tu-dominio.com>`.
+4. Pon en `FRONTEND_URL` la URL pública del frontend, sin barra final. El enlace del
    correo queda como `{FRONTEND_URL}/reset-password?uid=...&token=...` y vence en una
    hora (`PASSWORD_RESET_TIMEOUT`).
 
+En un plan de pago, o con un proveedor que acepte SMTP en un puerto que no esté
+bloqueado, también sirve SMTP: deja `EMAIL_BACKEND` sin definir y rellena `EMAIL_HOST`,
+`EMAIL_PORT`, `EMAIL_HOST_USER` y `EMAIL_HOST_PASSWORD`.
+
 Si el envío falla, la API responde igual (no revela si el email existe) y deja el error
-en el log.
+en el log. La espera máxima por el proveedor es `EMAIL_TIMEOUT` (10 segundos por defecto).
 
 ## 5. Render
 
@@ -107,10 +126,8 @@ AWS_SECRET_ACCESS_KEY=...
 AWS_STORAGE_BUCKET_NAME=...
 AWS_S3_REGION_NAME=...
 FRONTEND_URL=https://tu-frontend.com
-EMAIL_HOST=...            # SMTP del proveedor de correo
-EMAIL_PORT=587
-EMAIL_HOST_USER=...
-EMAIL_HOST_PASSWORD=...
+EMAIL_BACKEND=anymail.backends.brevo.EmailBackend   # API del proveedor (sección 4)
+ANYMAIL_BREVO_API_KEY=...
 DEFAULT_FROM_EMAIL=FindMyWorker <no-reply@tu-dominio.com>
 ```
 
