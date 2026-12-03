@@ -1,11 +1,20 @@
 from rest_framework import serializers
 from django.contrib.auth import get_user_model
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from .models import WorkerProfile, RecommendationLog
 from django.contrib.gis.geos import Point
 from django.utils.translation import gettext_lazy as _
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
 User = get_user_model()
+
+# Roles que cualquiera puede elegir al registrarse. ADMIN solo se asigna desde
+# el admin o con createsuperuser; COMPANY no tiene perfil ni panel todavía.
+SELF_REGISTRATION_ROLES = (
+    (User.Role.CLIENT, User.Role.CLIENT.label),
+    (User.Role.WORKER, User.Role.WORKER.label),
+)
 
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
@@ -16,19 +25,52 @@ class UserSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ['id', 'role', 'email']
 
+
+class CurrentUserSerializer(UserSerializer):
+    """
+    Perfil del usuario autenticado (/api/users/me/).
+
+    Añade ``is_staff`` (solo lectura) para que el frontend muestre el panel de
+    administración solo a cuentas staff, no a quien tenga el rol ADMIN.
+    """
+    class Meta(UserSerializer.Meta):
+        fields = UserSerializer.Meta.fields + ['is_staff']
+        read_only_fields = UserSerializer.Meta.read_only_fields + ['is_staff']
+
 class UserRegistrationSerializer(serializers.ModelSerializer):
-    password = serializers.CharField(write_only=True)
+    password = serializers.CharField(write_only=True, style={'input_type': 'password'})
+    role = serializers.ChoiceField(choices=SELF_REGISTRATION_ROLES, default=User.Role.CLIENT)
     worker_profile = serializers.SerializerMethodField()
 
     class Meta:
         model = User
-        fields = ['email', 'password', 'first_name', 'last_name', 'role', 'worker_profile'] 
+        fields = ['email', 'password', 'first_name', 'last_name', 'role', 'worker_profile']
 
     def get_worker_profile(self, obj):
         """Retorna el ID del worker profile si el usuario es WORKER"""
         if obj.role == 'WORKER' and hasattr(obj, 'worker_profile'):
             return obj.worker_profile.id
         return None
+
+    def validate_email(self, value):
+        """Email en minúsculas y único sin distinguir mayúsculas."""
+        email = User.objects.normalize_email(value)
+        if User.objects.filter(email__iexact=email).exists():
+            raise serializers.ValidationError(_("Ya existe una cuenta con este email."))
+        return email
+
+    def validate(self, attrs):
+        """Aplica los validadores de contraseña de Django (AUTH_PASSWORD_VALIDATORS)."""
+        candidate = User(
+            email=attrs.get('email', ''),
+            first_name=attrs.get('first_name', ''),
+            last_name=attrs.get('last_name', ''),
+        )
+        try:
+            validate_password(attrs.get('password'), user=candidate)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError({'password': list(exc.messages)})
+        return attrs
 
     def create(self, validated_data):
         user = User.objects.create_user(

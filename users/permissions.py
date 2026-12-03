@@ -8,14 +8,24 @@ Sigue el principio Open/Closed: fácil de extender sin modificar.
 from rest_framework.permissions import BasePermission, SAFE_METHODS
 
 
+def is_platform_admin(user) -> bool:
+    """
+    Administrador de la plataforma: cuenta staff o superusuario.
+
+    No se usa el campo ``role``: es un dato de perfil, no un permiso, y una
+    cuenta no debe ganar privilegios por el rol con que se registró.
+    """
+    return bool(user and user.is_authenticated and (user.is_staff or user.is_superuser))
+
+
 class IsWorkerAndOwnerOrReadOnly(BasePermission):
     """
     Permiso para items de portfolio.
-    
+
     Reglas:
     - GET/HEAD/OPTIONS: Cualquiera autenticado (lectura pública)
     - POST: Solo usuarios con rol WORKER
-    - PATCH/PUT/DELETE: Solo owner WORKER o ADMIN
+    - PATCH/PUT/DELETE: Solo owner WORKER o administrador (staff)
     """
     
     def has_permission(self, request, view):
@@ -37,13 +47,13 @@ class IsWorkerAndOwnerOrReadOnly(BasePermission):
             return True
         
         user = request.user
-        
-        if user.role == "ADMIN" or user.is_superuser:
+
+        if is_platform_admin(user):
             return True
-        
+
         if user.role == "WORKER":
             return obj.worker.user_id == user.id
-        
+
         return False
 
 
@@ -64,8 +74,8 @@ class IsWorkerOwner(BasePermission):
     def has_object_permission(self, request, view, obj):
         """Verifica si el usuario es el propietario del perfil."""
         user = request.user
-        
-        if user.role == "ADMIN" or user.is_superuser:
+
+        if is_platform_admin(user):
             return True
-        
+
         return obj.worker.user_id == user.id
