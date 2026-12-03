@@ -1364,49 +1364,54 @@ POST /api/orders/{order_id}/work-hours/{id}/approve/
 ### 8.1 Listar Mensajes de Orden
 
 ```http
-GET /api/orders/{order_id}/messages/
+GET /api/orders/{order_id}/messages/?limit=50&before={message_id}
 ```
 
 **Headers:** `Authorization: Bearer {token}`
 
-**Response (200 OK):**
+Solo para el cliente y el trabajador de la orden (403 para el resto).
+
+**Query params:**
+
+- `limit`: tamaño de página (por defecto 50, máximo 200)
+- `before`: solo mensajes anteriores a ese id. Para cargar la página anterior, pasa el
+  `next_before` de la respuesta.
+
+**Response (200 OK):** los mensajes más recientes, ordenados del más antiguo al más nuevo.
 
 ```json
-[
-  {
-    "id": 1,
-    "order": 42,
-    "sender": {
-      "id": 1,
-      "first_name": "Juan",
-      "last_name": "Pérez"
-    },
-    "content": "Hola, ¿cuándo puedes venir?",
-    "timestamp": "2026-01-28T10:35:00Z",
-    "is_read": true
-  }
-]
+{
+  "order_id": 42,
+  "total_messages": 73,
+  "limit_applied": 50,
+  "has_more": true,
+  "next_before": 24,
+  "messages": [
+    {
+      "id": 24,
+      "service_order": 42,
+      "sender": 1,
+      "sender_name": "Juan Pérez",
+      "sender_email": "juan@example.com",
+      "sender_role": "CLIENT",
+      "content": "Hola, ¿cuándo puedes venir?",
+      "is_read": true,
+      "timestamp": "2026-01-28T10:35:00Z"
+    }
+  ]
+}
 ```
+
+- `has_more`: hay mensajes más antiguos que esta página.
+- `next_before`: id para pedir la página anterior (`null` si no hay más).
+- Un `before` que no es un número responde 400.
 
 ---
 
 ### 8.2 Enviar Mensaje
 
-```http
-POST /api/orders/{order_id}/messages/
-```
-
-**Headers:** `Authorization: Bearer {token}`
-
-**Request Body:**
-
-```json
-{
-  "content": "Puedo ir mañana a las 10am"
-}
-```
-
-**Nota:** Para chat en tiempo real, usa WebSockets (ver sección 9)
+No hay endpoint REST para enviar: los mensajes se envían por el WebSocket del chat
+(ver sección 10), que los guarda y los reenvía a los dos participantes.
 
 ---
 

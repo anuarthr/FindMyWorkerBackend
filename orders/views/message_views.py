@@ -21,15 +21,24 @@ logger = logging.getLogger(__name__)
 @permission_classes([permissions.IsAuthenticated])
 def order_messages(request, pk):
     """
-    GET /api/orders/{id}/messages/?limit=50
-    
-    Returns message history for a specific order.
+    GET /api/orders/{id}/messages/?limit=50&before=<message_id>
+
+    Returns the most recent messages of an order, ordered oldest first, so
+    the chat opens on the latest message. It used to return the *first*
+    messages, which hid the newest ones once a chat passed the limit.
     Only accessible by the client or worker of the order.
-    
+
     Query params:
-    - limit: Maximum number of messages to return (default: 50, max: 200)
-    
-    Returns messages ordered by timestamp ascending (oldest first).
+    - limit: Page size (default: 50, max: 200)
+    - before: Only messages older than this message id (load older pages
+      by passing the previous response's next_before)
+
+    Response:
+    - messages: the page, oldest first
+    - has_more: whether older messages exist before this page
+    - next_before: id to pass as `before` for the previous page (null at the start)
+    - total_messages: messages in the whole order
+    - limit_applied: page size used
     """
     order = get_object_or_404(
         ServiceOrder.objects.select_related('client', 'worker', 'worker__user'),
@@ -54,22 +63,39 @@ def order_messages(request, pk):
     except (ValueError, TypeError):
         limit = 50
     
-    # Get messages optimized with select_related
-    messages = Message.objects.filter(
-        service_order=order
-    ).select_related('sender').order_by('timestamp')[:limit]
-    
-    serializer = MessageSerializer(messages, many=True)
-    
+    order_messages_qs = Message.objects.filter(service_order=order)
+    total_messages = order_messages_qs.count()
+
+    # Cursor for older pages: message ids grow with time.
+    before = request.query_params.get('before')
+    if before not in (None, ''):
+        try:
+            order_messages_qs = order_messages_qs.filter(id__lt=int(before))
+        except (ValueError, TypeError):
+            return Response(
+                {'detail': _('The "before" parameter must be a message id.')},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+    # Newest first to cut the page, one extra row to know if older ones remain
+    page = list(order_messages_qs.select_related('sender').order_by('-id')[:limit + 1])
+    has_more = len(page) > limit
+    page = page[:limit]
+    page.reverse()  # oldest first, as the chat renders them
+
+    serializer = MessageSerializer(page, many=True)
+
     logger.debug(
-        f"Retrieved {len(messages)} messages for order {pk} "
+        f"Retrieved {len(page)} messages for order {pk} "
         f"by {request.user.email}"
     )
-    
+
     return Response({
         'order_id': order.id,
-        'total_messages': messages.count(),
+        'total_messages': total_messages,
         'limit_applied': limit,
+        'has_more': has_more,
+        'next_before': page[0].id if has_more and page else None,
         'messages': serializer.data
     }, status=status.HTTP_200_OK)
 
