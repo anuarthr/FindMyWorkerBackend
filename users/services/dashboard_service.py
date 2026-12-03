@@ -79,7 +79,8 @@ class DashboardService:
             list: Top 10 profesiones con su conteo de trabajadores
         """
         return list(
-            WorkerProfile.objects.values("profession")
+            WorkerProfile.objects.filter(user__role="WORKER")
+            .values("profession")
             .annotate(worker_count=Count("id"))
             .order_by("-worker_count")[:10]
         )
