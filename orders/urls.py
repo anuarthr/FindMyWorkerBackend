@@ -12,10 +12,9 @@ from .views import (
     order_messages,
     chat_unread,
     mark_chat_read,
-    CreateReviewView,
+    OrderReviewView,
     worker_reviews,
     list_reviews,
-    get_order_review
 )
 
 router = routers.SimpleRouter()
@@ -41,7 +40,8 @@ urlpatterns = [
     path('list/', ServiceOrderListView.as_view(), name='order-list'),
     path('<int:pk>/', ServiceOrderDetailView.as_view(), name='order-detail'),
     path('<int:pk>/status/', ServiceOrderStatusUpdateView.as_view(), name='order-status-update'),
-    path('<int:order_id>/review/', get_order_review, name='order-review'),
+    # Reviews: GET (participants) and POST (client) on the same view
+    path('<int:order_id>/review/', OrderReviewView.as_view(), name='order-review'),
     path('workers/me/metrics/', worker_metrics, name='worker-metrics'),
     path('workers/me/completed-without-portfolio/', completed_orders_without_portfolio, name='completed-orders-without-portfolio'),
     path('<int:order_pk>/work-hours/', work_hours_list, name='order-work-hours-list'),
@@ -51,7 +51,5 @@ urlpatterns = [
     path('<int:pk>/messages/', order_messages, name='order-messages'),
     path('chat/unread/', chat_unread, name='chat-unread'),
     path('<int:pk>/chat/mark-read/', mark_chat_read, name='chat-mark-read'),
-    # Reviews
-    path('<int:order_id>/review/', CreateReviewView.as_view(), name='order-create-review'),
     path('workers/<int:worker_id>/reviews/', worker_reviews, name='worker-reviews'),
 ] + router.urls
