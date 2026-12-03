@@ -14,14 +14,22 @@ Usage:
     python manage.py seed_demo
     python manage.py seed_demo --reset            # Delete demo data and seed it again
     python manage.py seed_demo --reset-passwords  # Restore the shared demo password
+    python manage.py seed_demo --reset-on YYYY-MM-DD  # Reset only if that date is today
+
+The entrypoint passes SEED_DEMO_RESET to --reset-on, so hosts without a shell
+(Render's free plan) can trigger a one-off reset: set it to today's date and
+redeploy. On any other day the value is ignored, so a forgotten variable does
+not wipe the demo on every boot.
 """
 
 import io
+from datetime import date
 from decimal import Decimal
 
 from django.contrib.gis.geos import Point
 from django.core.files.base import ContentFile
 from django.core.management.base import BaseCommand
+from django.utils import timezone
 from PIL import Image, ImageDraw, ImageFont
 
 from orders.models import Message, Review, ServiceOrder
@@ -218,9 +226,15 @@ class Command(BaseCommand):
             action="store_true",
             help="Restore the shared demo password on every demo account",
         )
+        parser.add_argument(
+            "--reset-on",
+            metavar="YYYY-MM-DD",
+            default="",
+            help="Reset only if this date is today (TIME_ZONE); otherwise it is ignored",
+        )
 
     def handle(self, *args, **options):
-        if options["reset"]:
+        if options["reset"] or self._reset_requested_today(options["reset_on"]):
             self._reset()
 
         client = self._get_or_create_client()
@@ -241,6 +255,23 @@ class Command(BaseCommand):
             "  Workers      : carlos, lucia, miguel @findmyworker.com / Demo1234!\n"
             f"  Admin (demo) : {DEMO_ADMIN_EMAIL} / {DEMO_PASSWORD} (staff, not superuser)\n"
         ))
+
+    def _reset_requested_today(self, value: str) -> bool:
+        """True when --reset-on names today's date. Empty, past or bad values say no."""
+        value = (value or "").strip()
+        if not value:
+            return False
+        try:
+            requested = date.fromisoformat(value)
+        except ValueError:
+            self.stderr.write(self.style.WARNING(
+                f"Ignoring --reset-on={value!r}: use YYYY-MM-DD. Demo data kept."
+            ))
+            return False
+        if requested != timezone.localdate():
+            self.stdout.write(f"--reset-on={value} is not today; demo data kept.")
+            return False
+        return True
 
     def _reset(self):
         deleted, _ = User.objects.filter(email__in=demo_emails()).delete()

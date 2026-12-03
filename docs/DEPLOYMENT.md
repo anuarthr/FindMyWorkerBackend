@@ -101,3 +101,9 @@ AWS_S3_REGION_NAME=...
   librerías manualmente en Debian bookworm.
 - **WebSockets:** uvicorn sirve `ws://.../ws/chat/{order_id}/?token=<jwt>` en el mismo
   puerto que la API.
+- **Plan gratuito de Render, sin Shell:** el arranque (`entrypoint.sh`) ya crea el
+  superusuario si defines `DJANGO_SUPERUSER_EMAIL` y `DJANGO_SUPERUSER_PASSWORD`, siembra
+  la demo y entrena el modelo. Para reiniciar los datos de la demo, pon en
+  `SEED_DEMO_RESET` la fecha de hoy (`AAAA-MM-DD`, hora de Colombia) y vuelve a
+  desplegar. Solo se reinicia en los arranques de ese día: si olvidas quitar la
+  variable, no vuelve a borrar nada.

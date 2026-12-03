@@ -9,10 +9,13 @@ Cubre:
 - seed_demo crea un admin demo staff que no es superusuario y marca todo como demo
 - seed_demo --reset-passwords restaura la contraseña compartida
 - La demo vive en Santa Marta (Colombia) y restaura lo que editen los visitantes
+- seed_demo --reset-on (SEED_DEMO_RESET en el arranque) reinicia la demo solo el día indicado
 """
 import shutil
 import tempfile
+from datetime import date
 from io import StringIO
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.contrib.gis.geos import Point
@@ -231,6 +234,45 @@ class SeedDemoTests(TestCase):
         self._seed()
 
         self.assertFalse(ServiceOrder.objects.filter(worker__user__email=worker_email).exists())
+
+    def _demo_worker_pk(self):
+        return User.objects.get(email=WORKERS[0]['email']).pk
+
+    def _seed_on(self, today, *args, stderr=None):
+        with patch('django.utils.timezone.localdate', return_value=today):
+            call_command('seed_demo', *args, stdout=StringIO(), stderr=stderr or StringIO())
+
+    def test_reset_on_today_resets_the_demo(self):
+        """Con la fecha de hoy, borra la demo y la vuelve a crear completa"""
+        self._seed()
+        before = self._demo_worker_pk()
+        ServiceOrder.objects.filter(worker__user__email=WORKERS[0]['email']).delete()
+
+        self._seed_on(date(2026, 12, 5), '--reset-on', '2026-12-05')
+
+        self.assertNotEqual(self._demo_worker_pk(), before)
+        self.assertTrue(ServiceOrder.objects.filter(worker__user__email=WORKERS[0]['email']).exists())
+
+    def test_reset_on_another_day_keeps_the_demo(self):
+        """Pasado ese día se ignora: olvidar la variable no borra la demo en cada arranque"""
+        self._seed()
+        before = self._demo_worker_pk()
+
+        self._seed_on(date(2026, 12, 6), '--reset-on', '2026-12-05')
+
+        self.assertEqual(self._demo_worker_pk(), before)
+
+    def test_reset_on_empty_or_invalid_value_keeps_the_demo(self):
+        """Sin variable, o con un valor que no es fecha, no se borra nada"""
+        self._seed()
+        before = self._demo_worker_pk()
+        stderr = StringIO()
+
+        self._seed_on(date(2026, 12, 5), '--reset-on', '')
+        self._seed_on(date(2026, 12, 5), '--reset-on', 'mañana', stderr=stderr)
+
+        self.assertEqual(self._demo_worker_pk(), before)
+        self.assertIn('YYYY-MM-DD', stderr.getvalue())
 
     def test_new_users_default_to_colombia(self):
         user = User.objects.create_user(email='nueva@test.com', password='ClaveSegura123')
