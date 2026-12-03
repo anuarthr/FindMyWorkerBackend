@@ -79,10 +79,9 @@ python manage.py train_recommendation_model
   con `DEBUG=False`. En local, pon `DEBUG=True` en tu `.env`.
 - Los refresh tokens quedan registrados en las tablas de `token_blacklist` (cada login
   crea uno; cada refresh, logout o cambio de contraseña los revoca). Para que no crezcan
-  sin límite, limpia de vez en cuando los ya caducados:
-  ```bash
-  python manage.py flushexpiredtokens
-  ```
+  sin límite, el arranque (`entrypoint.sh`) borra los ya caducados con
+  `python manage.py flushexpiredtokens`. En el plan gratuito de Render no hay Shell para
+  lanzarlo a mano; en un plan con Shell también puedes hacerlo.
 
 ## Variables de entorno
 
