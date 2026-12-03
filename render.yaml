@@ -3,7 +3,11 @@
 #
 # Database: external Supabase Postgres. Create the PostGIS extension once:
 #   create extension if not exists postgis;
-# Then set DATABASE_URL to the Supabase DIRECT connection (port 5432).
+# Then set DATABASE_URL to the Supabase Session pooler string (Connect > Session
+# pooler: host aws-<n>-<region>.pooler.supabase.com, port 5432, user
+# postgres.<project-ref>). The direct host db.<project-ref>.supabase.co is
+# IPv6-only unless Supabase's paid IPv4 add-on is enabled, so Render cannot use it.
+# See docs/DEPLOYMENT.md, section 1.
 #
 # Redis: a Render Key Value instance is provisioned below and wired into
 # REDIS_URL automatically. To use Upstash instead, delete the keyvalue service
@@ -50,7 +54,7 @@ services:
         sync: false
       - key: DEFAULT_FROM_EMAIL
         sync: false
-      # External Supabase Postgres (direct connection, port 5432)
+      # External Supabase Postgres through the Session pooler (port 5432, see the header)
       - key: DATABASE_URL
         sync: false
       # Wired automatically from the keyvalue service above

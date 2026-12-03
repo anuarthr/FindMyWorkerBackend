@@ -7,8 +7,8 @@ usando Supabase para Postgres/PostGIS y AWS S3 para media.
 
 | Componente | Servicio | Notas |
 |------------|----------|-------|
-| API + WebSockets | Render (Docker, uvicorn ASGI) | Sirve HTTP y `ws://` en el mismo proceso |
-| Base de datos | Supabase Postgres + PostGIS | Conexión **directa** (puerto 5432) |
+| API + WebSockets | Render (Docker, daphne ASGI) | Sirve HTTP y `ws://` en el mismo proceso |
+| Base de datos | Supabase Postgres + PostGIS | **Session pooler** (puerto 5432) |
 | Redis | Render Key Value (o Upstash) | Channels transport + cache TF-IDF |
 | Media (avatars/portfolio) | AWS S3 | `USE_S3=True` |
 | Static (admin) | S3 o WhiteNoise | Según `USE_S3` |
@@ -20,10 +20,20 @@ usando Supabase para Postgres/PostGIS y AWS S3 para media.
    ```sql
    create extension if not exists postgis;
    ```
-3. Copia la cadena de conexión **directa** (Settings → Database → Connection string → URI,
-   puerto **5432**, no el pooler 6543). El pooler en modo *transaction* puede romper
-   migraciones y consultas GIS.
+3. Copia la cadena del **Session pooler**: en el panel del proyecto, **Connect → Session
+   pooler**. El host es `aws-<n>-<región>.pooler.supabase.com`, el puerto **5432** y el
+   usuario `postgres.<ref-del-proyecto>`. Cambia `[YOUR-PASSWORD]` por la contraseña de la
+   base; si lleva `@`, `#`, `/`, `:` o `?`, codifícalos en la URL (`@` se escribe `%40`).
+   - No uses la conexión directa (`db.<ref-del-proyecto>.supabase.co`): solo tiene IPv6,
+     salvo con el complemento IPv4 de pago de Supabase, y desde Render no sirve.
+   - El pooler en modo *transaction* (puerto 6543) está pensado para conexiones cortas,
+     como las de funciones serverless. Este backend mantiene sus conexiones abiertas
+     (`DB_CONN_MAX_AGE`), así que usa el modo sesión.
 4. Úsala como `DATABASE_URL`.
+5. Si Render reinicia la instancia una y otra vez y el log muestra
+   `FATAL: (EAUTHQUERY) authentication query failed: connection to database not available`,
+   el pooler no logró conectarse a la base (por ejemplo, con el proyecto pausado o
+   reiniciándose). Comprueba en Supabase que el proyecto esté activo y vuelve a desplegar.
 
 ## 2. Redis
 
@@ -98,8 +108,9 @@ en el log. La espera máxima por el proveedor es `EMAIL_TIMEOUT` (10 segundos po
    - `ALLOWED_HOSTS`: el host de Render, p.ej. `findmyworker-backend.onrender.com`
    - `CSRF_TRUSTED_ORIGINS`: `https://findmyworker-backend.onrender.com`
    - `CORS_ALLOWED_ORIGINS`: el dominio del frontend.
-4. Deploy. El `entrypoint.sh` corre `migrate` + `collectstatic` + warm-up del modelo
-   y arranca uvicorn.
+4. Deploy. El `entrypoint.sh` corre `migrate` y `collectstatic`, crea el superusuario si
+   defines sus variables, siembra la demo, entrena el modelo, borra los refresh tokens
+   caducados y arranca daphne.
 
 ### Sin Blueprint
 Crea un Web Service tipo **Docker**, deja el `Dockerfile` por defecto y añade las mismas
@@ -108,7 +119,7 @@ variables de entorno manualmente.
 ## 6. Post-deploy
 
 ```bash
-# Crear superusuario (Render Shell del servicio)
+# Crear superusuario (en un plan con Shell; en el gratuito lo hace el arranque, ver Notas)
 python manage.py createsuperuser
 
 # (Opcional) Cargar datos de prueba y entrenar el modelo
@@ -135,7 +146,7 @@ DEBUG=False
 ALLOWED_HOSTS=tu-app.onrender.com
 CSRF_TRUSTED_ORIGINS=https://tu-app.onrender.com
 CORS_ALLOWED_ORIGINS=https://tu-frontend.com
-DATABASE_URL=postgresql://...:5432/postgres
+DATABASE_URL=postgresql://postgres.<ref>:...@aws-<n>-<región>.pooler.supabase.com:5432/postgres  # Session pooler (sección 1)
 REDIS_URL=redis://...     # o inyectado por Render
 USE_S3=True
 AWS_ACCESS_KEY_ID=...
@@ -155,7 +166,7 @@ DEFAULT_FROM_EMAIL=FindMyWorker <onboarding@resend.dev>  # sin dominio verificad
   pon `SECURE_SSL_REDIRECT=False`.
 - **GeoDjango:** la imagen instala GDAL/GEOS/PROJ; no necesitas configurar rutas de
   librerías manualmente en Debian bookworm.
-- **WebSockets:** uvicorn sirve `ws://.../ws/chat/{order_id}/?token=<jwt>` en el mismo
+- **WebSockets:** daphne sirve `ws://.../ws/chat/{order_id}/?token=<jwt>` en el mismo
   puerto que la API.
 - **Plan gratuito de Render, sin Shell:** el arranque (`entrypoint.sh`) ya crea el
   superusuario si defines `DJANGO_SUPERUSER_EMAIL` y `DJANGO_SUPERUSER_PASSWORD`, siembra
