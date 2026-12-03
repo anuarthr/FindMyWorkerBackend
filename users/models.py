@@ -25,11 +25,14 @@ class User(AbstractBaseUser, PermissionsMixin):
     address = models.CharField(_("Address"), max_length=255, blank=True)
     city = models.CharField(_("City"), max_length=100, blank=True)
     state = models.CharField(_("State/Province"), max_length=100, blank=True)
-    country = models.CharField(_("Country"), max_length=100, blank=True, default="México")
+    country = models.CharField(_("Country"), max_length=100, blank=True, default="Colombia")
     postal_code = models.CharField(_("Postal Code"), max_length=10, blank=True)
 
     is_staff = models.BooleanField(default=False)
     is_active = models.BooleanField(default=True)
+    # Cuentas de la demo pública, con credenciales visibles en el login. No pueden
+    # cambiar su contraseña ni entrar al admin de Django (las crea seed_demo).
+    is_demo = models.BooleanField(_("Demo account"), default=False)
     date_joined = models.DateTimeField(auto_now_add=True)
 
     USERNAME_FIELD = 'email'

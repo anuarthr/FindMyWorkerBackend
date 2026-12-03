@@ -3,16 +3,29 @@ from django.utils.html import format_html
 from .models import User, WorkerProfile, RecommendationLog, PortfolioItem
 
 
+# Las cuentas demo publican su contraseña en el login del frontend. Aunque la
+# cuenta de admin demo sea staff (lo exige el panel de métricas del API), el
+# admin de Django queda cerrado para cualquier cuenta demo.
+_default_has_permission = admin.site.has_permission
+
+
+def _has_permission_without_demo(request):
+    return _default_has_permission(request) and not getattr(request.user, 'is_demo', False)
+
+
+admin.site.has_permission = _has_permission_without_demo
+
+
 @admin.register(User)
 class UserAdmin(admin.ModelAdmin):
     """Admin interface for User model."""
-    
-    list_display = ['id', 'email', 'role', 'is_active', 'is_staff', 'date_joined']
-    list_filter = ['role', 'is_active', 'is_staff', 'date_joined']
+
+    list_display = ['id', 'email', 'role', 'is_active', 'is_staff', 'is_demo', 'date_joined']
+    list_filter = ['role', 'is_active', 'is_staff', 'is_demo', 'date_joined']
     search_fields = ['email', 'first_name', 'last_name']
     readonly_fields = ['date_joined']
     ordering = ['-date_joined']
-    
+
     fieldsets = (
         ('Account Info', {
             'fields': ('email', 'password', 'role')
@@ -21,7 +34,7 @@ class UserAdmin(admin.ModelAdmin):
             'fields': ('first_name', 'last_name', 'avatar')
         }),
         ('Permissions', {
-            'fields': ('is_active', 'is_staff', 'is_superuser')
+            'fields': ('is_active', 'is_staff', 'is_superuser', 'is_demo')
         }),
         ('Timestamps', {
             'fields': ('date_joined',)

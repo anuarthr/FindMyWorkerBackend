@@ -1,73 +1,103 @@
 """
 Management command to seed demo data for portfolio showcase.
 
-Creates realistic demo users (1 client + 3 verified workers) with orders,
-reviews, and portfolio items so the app looks populated on first visit.
+Creates realistic demo users in Santa Marta, Colombia (1 client, 3 verified
+workers and a staff demo admin) with orders, reviews and portfolio items so
+the app looks populated on first visit. Prices are in Colombian pesos (COP).
+
+Every run restores the demo accounts (names, contact data, worker profiles,
+is_demo flag). Orders, reviews, chats and portfolio photos are created only
+together with a new demo worker, so running it on every boot never
+duplicates content.
 
 Usage:
     python manage.py seed_demo
-    python manage.py seed_demo --reset   # Deletes existing demo data first
+    python manage.py seed_demo --reset            # Delete demo data and seed it again
+    python manage.py seed_demo --reset-passwords  # Restore the shared demo password
+    python manage.py seed_demo --reset-on YYYY-MM-DD  # Reset only if that date is today
+
+The entrypoint passes SEED_DEMO_RESET to --reset-on, so hosts without a shell
+(Render's free plan) can trigger a one-off reset: set it to today's date and
+redeploy. On any other day the value is ignored, so a forgotten variable does
+not wipe the demo on every boot.
 """
 
 import io
+from datetime import date
 from decimal import Decimal
 
 from django.contrib.gis.geos import Point
 from django.core.files.base import ContentFile
 from django.core.management.base import BaseCommand
+from django.utils import timezone
 from PIL import Image, ImageDraw, ImageFont
 
 from orders.models import Message, Review, ServiceOrder
 from users.models import PortfolioItem, User, WorkerProfile
 
 DEMO_CLIENT_EMAIL = "demo_cliente@findmyworker.com"
+DEMO_ADMIN_EMAIL = "demo_admin@findmyworker.com"
 DEMO_PASSWORD = "Demo1234!"
+
+# Contact data shared by every demo account (placeholder phone numbers).
+DEMO_LOCATION_FIELDS = {
+    "city": "Santa Marta",
+    "state": "Magdalena",
+    "country": "Colombia",
+}
+
+DEMO_CLIENT = {
+    "first_name": "Ana",
+    "last_name": "González",
+    "phone_number": "+57 300 000 0001",
+}
 
 WORKERS = [
     {
         "email": "carlos.plomero@findmyworker.com",
         "first_name": "Carlos",
         "last_name": "Ramírez",
+        "phone_number": "+57 300 000 0002",
         "profession": "PLUMBER",
         "bio": (
-            "Plomero profesional con 8 años de experiencia en instalaciones "
-            "residenciales y comerciales. Especializado en detección de fugas, "
+            "Plomero con 8 años de experiencia en instalaciones residenciales "
+            "y comerciales en Santa Marta. Especializado en detección de fugas, "
             "instalación de tuberías y reparación de calentadores de agua."
         ),
         "years_experience": 8,
-        "hourly_rate": Decimal("350.00"),
-        "city": "Ciudad de México",
-        "average_rating": Decimal("4.80"),
+        "hourly_rate": Decimal("35000.00"),
+        # (longitude, latitude), a few blocks from the city centre
+        "location": (-74.2005, 11.2435),
         "color": (41, 128, 185),
         "portfolio": [
             {
                 "title": "Reparación de fuga en cocina",
-                "description": "Detección y reparación de fuga oculta bajo el fregadero. Se reemplazaron las conexiones y se verificó la presión del sistema.",
+                "description": "Detección y reparación de fuga oculta bajo el lavaplatos. Se reemplazaron las conexiones y se verificó la presión del sistema.",
             },
             {
                 "title": "Instalación de calentador solar",
-                "description": "Instalación completa de calentador solar de 200L, incluyendo tuberías de cobre y conexión al sistema existente.",
+                "description": "Instalación completa de calentador solar de 200 L, incluyendo tuberías de cobre y conexión al sistema existente.",
             },
         ],
         "orders": [
             {
-                "description": "Fuga de agua en el baño principal, gotea del tubo bajo el lavabo.",
+                "description": "Fuga de agua en el baño principal, gotea del tubo bajo el lavamanos.",
                 "status": "COMPLETED",
-                "agreed_price": Decimal("800.00"),
+                "agreed_price": Decimal("80000.00"),
                 "review_rating": 5,
                 "review_comment": "Excelente trabajo, llegó a tiempo y resolvió el problema rápidamente. Muy recomendado.",
             },
             {
                 "description": "Cambio de llave de paso y revisión general de tuberías.",
                 "status": "COMPLETED",
-                "agreed_price": Decimal("600.00"),
+                "agreed_price": Decimal("60000.00"),
                 "review_rating": 5,
                 "review_comment": "Muy profesional y honesto con el precio. El trabajo quedó perfecto.",
             },
             {
-                "description": "Instalación de regadera nueva en el baño de visitas.",
+                "description": "Instalación de ducha nueva en el baño de visitas.",
                 "status": "ACCEPTED",
-                "agreed_price": Decimal("1200.00"),
+                "agreed_price": Decimal("120000.00"),
             },
         ],
     },
@@ -75,6 +105,7 @@ WORKERS = [
         "email": "lucia.electricista@findmyworker.com",
         "first_name": "Lucía",
         "last_name": "Mendoza",
+        "phone_number": "+57 300 000 0003",
         "profession": "ELECTRICIAN",
         "bio": (
             "Electricista certificada con 6 años de experiencia. "
@@ -82,39 +113,38 @@ WORKERS = [
             "iluminación LED y automatización del hogar. Trabajo con garantía."
         ),
         "years_experience": 6,
-        "hourly_rate": Decimal("400.00"),
-        "city": "Guadalajara",
-        "average_rating": Decimal("4.90"),
+        "hourly_rate": Decimal("40000.00"),
+        "location": (-74.1880, 11.2290),
         "color": (231, 76, 60),
         "portfolio": [
             {
                 "title": "Instalación de panel solar doméstico",
-                "description": "Instalación eléctrica completa para sistema fotovoltaico de 3kW. Incluye tablero de distribución y medidor bidireccional.",
+                "description": "Instalación eléctrica completa para sistema fotovoltaico de 3 kW. Incluye tablero de distribución y medidor bidireccional.",
             },
             {
                 "title": "Automatización de iluminación",
-                "description": "Instalación de sistema de iluminación inteligente con control por app en sala, cocina y recámaras.",
+                "description": "Instalación de sistema de iluminación inteligente con control por app en sala, cocina y habitaciones.",
             },
         ],
         "orders": [
             {
-                "description": "Cortocircuito en la cocina, se van los fusibles cuando se enciende el horno.",
+                "description": "Corto en la cocina: se disparan los breakers cuando se enciende el horno.",
                 "status": "COMPLETED",
-                "agreed_price": Decimal("1500.00"),
+                "agreed_price": Decimal("150000.00"),
                 "review_rating": 5,
                 "review_comment": "Lucía identificó el problema en minutos. Trabajo limpio y precio justo. 100% recomendada.",
             },
             {
-                "description": "Instalación de 4 contactos adicionales en la sala de trabajo.",
+                "description": "Instalación de 4 tomacorrientes adicionales en el estudio.",
                 "status": "COMPLETED",
-                "agreed_price": Decimal("900.00"),
+                "agreed_price": Decimal("90000.00"),
                 "review_rating": 4,
-                "review_comment": "Buen trabajo, muy puntual. Los contactos quedaron perfectamente instalados.",
+                "review_comment": "Buen trabajo, muy puntual. Los tomacorrientes quedaron perfectamente instalados.",
             },
             {
-                "description": "Revisión del tablero eléctrico y cambio de pastillas que se botan.",
+                "description": "Revisión del tablero eléctrico y cambio de breakers que se disparan.",
                 "status": "IN_ESCROW",
-                "agreed_price": Decimal("1100.00"),
+                "agreed_price": Decimal("110000.00"),
             },
         ],
     },
@@ -122,6 +152,7 @@ WORKERS = [
         "email": "miguel.pintor@findmyworker.com",
         "first_name": "Miguel",
         "last_name": "Torres",
+        "phone_number": "+57 300 000 0004",
         "profession": "PAINTER",
         "bio": (
             "Pintor profesional con 12 años de experiencia en pintura "
@@ -129,36 +160,40 @@ WORKERS = [
             "texturizados, murales y pintura epóxica para pisos."
         ),
         "years_experience": 12,
-        "hourly_rate": Decimal("280.00"),
-        "city": "Monterrey",
-        "average_rating": Decimal("4.70"),
+        "hourly_rate": Decimal("30000.00"),
+        "location": (-74.2100, 11.2210),
         "color": (39, 174, 96),
         "portfolio": [
             {
                 "title": "Remodelación de sala comedor",
-                "description": "Pintura completa de sala-comedor con técnica de esponjado y acento de color en pared principal. Área de 45m².",
+                "description": "Pintura completa de sala comedor con técnica de esponjado y acento de color en la pared principal. Área de 45 m².",
             },
             {
                 "title": "Fachada residencial",
-                "description": "Pintura exterior de casa de dos plantas. Preparación de superficie, sellador, dos manos de pintura elastomérica.",
+                "description": "Pintura exterior de casa de dos pisos. Preparación de superficie, sellador y dos manos de pintura elastomérica.",
             },
         ],
         "orders": [
             {
-                "description": "Pintar dos recámaras y el pasillo, paredes y techo. Aproximadamente 60m².",
+                "description": "Pintar dos habitaciones y el pasillo, paredes y techo. Aproximadamente 60 m².",
                 "status": "COMPLETED",
-                "agreed_price": Decimal("3500.00"),
+                "agreed_price": Decimal("350000.00"),
                 "review_rating": 5,
                 "review_comment": "El resultado fue increíble, mejor de lo esperado. Miguel es muy detallista y dejó todo limpio al terminar.",
             },
             {
-                "description": "Pintar la fachada de la casa, dos plantas, color blanco hueso.",
+                "description": "Pintar la fachada de la casa, dos pisos, color blanco hueso.",
                 "status": "ACCEPTED",
-                "agreed_price": Decimal("4200.00"),
+                "agreed_price": Decimal("420000.00"),
             },
         ],
     },
 ]
+
+
+def demo_emails() -> list:
+    """Every account the demo seed owns."""
+    return [DEMO_CLIENT_EMAIL, DEMO_ADMIN_EMAIL] + [w["email"] for w in WORKERS]
 
 
 def _make_placeholder_image(label: str, color: tuple, size=(800, 600)) -> ContentFile:
@@ -186,75 +221,160 @@ class Command(BaseCommand):
             action="store_true",
             help="Delete existing demo users and their data before seeding",
         )
+        parser.add_argument(
+            "--reset-passwords",
+            action="store_true",
+            help="Restore the shared demo password on every demo account",
+        )
+        parser.add_argument(
+            "--reset-on",
+            metavar="YYYY-MM-DD",
+            default="",
+            help="Reset only if this date is today (TIME_ZONE); otherwise it is ignored",
+        )
 
     def handle(self, *args, **options):
-        if options["reset"]:
+        if options["reset"] or self._reset_requested_today(options["reset_on"]):
             self._reset()
 
         client = self._get_or_create_client()
         for worker_data in WORKERS:
             self._create_worker(client, worker_data)
+        self._get_or_create_demo_admin()
+
+        # Accounts seeded before is_demo existed get the flag here, so the
+        # demo guards also cover them.
+        User.objects.filter(email__in=demo_emails()).update(is_demo=True)
+
+        if options["reset_passwords"]:
+            self._reset_passwords()
 
         self.stdout.write(self.style.SUCCESS(
             "\nDemo seed complete.\n"
             f"  Client login : {DEMO_CLIENT_EMAIL} / {DEMO_PASSWORD}\n"
             "  Workers      : carlos, lucia, miguel @findmyworker.com / Demo1234!\n"
+            f"  Admin (demo) : {DEMO_ADMIN_EMAIL} / {DEMO_PASSWORD} (staff, not superuser)\n"
         ))
 
+    def _reset_requested_today(self, value: str) -> bool:
+        """True when --reset-on names today's date. Empty, past or bad values say no."""
+        value = (value or "").strip()
+        if not value:
+            return False
+        try:
+            requested = date.fromisoformat(value)
+        except ValueError:
+            self.stderr.write(self.style.WARNING(
+                f"Ignoring --reset-on={value!r}: use YYYY-MM-DD. Demo data kept."
+            ))
+            return False
+        if requested != timezone.localdate():
+            self.stdout.write(f"--reset-on={value} is not today; demo data kept.")
+            return False
+        return True
+
     def _reset(self):
-        emails = [DEMO_CLIENT_EMAIL] + [w["email"] for w in WORKERS]
-        deleted, _ = User.objects.filter(email__in=emails).delete()
+        deleted, _ = User.objects.filter(email__in=demo_emails()).delete()
         self.stdout.write(f"Deleted {deleted} existing demo records.")
+
+    def _reset_passwords(self):
+        for user in User.objects.filter(email__in=demo_emails()):
+            user.set_password(DEMO_PASSWORD)
+            user.save(update_fields=["password"])
+        self.stdout.write("Demo passwords restored.")
+
+    def _restore_account(self, user, **fields):
+        """Put the demo account's public data back: visitors can edit it."""
+        values = {**DEMO_LOCATION_FIELDS, **fields}
+        for name, value in values.items():
+            setattr(user, name, value)
+        user.save(update_fields=list(values))
 
     def _get_or_create_client(self):
         user, created = User.objects.get_or_create(
             email=DEMO_CLIENT_EMAIL,
             defaults={
-                "first_name": "Ana",
-                "last_name": "González",
                 "role": User.Role.CLIENT,
-                "phone_number": "+52 55 1234 5678",
-                "city": "Ciudad de México",
-                "country": "México",
                 "is_active": True,
+                "is_demo": True,
             },
         )
         if created:
             user.set_password(DEMO_PASSWORD)
             user.save()
             self.stdout.write(f"Created client: {user.email}")
+        self._restore_account(user, **DEMO_CLIENT)
+        return user
+
+    def _get_or_create_demo_admin(self):
+        """
+        Staff account for the public admin dashboard demo.
+
+        The API's admin endpoints require is_staff; it is never a superuser,
+        and the Django admin site rejects demo accounts (see users/admin.py).
+        """
+        user, created = User.objects.get_or_create(
+            email=DEMO_ADMIN_EMAIL,
+            defaults={
+                "role": User.Role.ADMIN,
+                "is_staff": True,
+                "is_superuser": False,
+                "is_active": True,
+                "is_demo": True,
+            },
+        )
+        if created:
+            user.set_password(DEMO_PASSWORD)
+            user.save()
+            self.stdout.write(f"Created demo admin: {user.email}")
+        elif user.is_superuser or not user.is_staff:
+            User.objects.filter(pk=user.pk).update(is_superuser=False, is_staff=True)
+        self._restore_account(user, first_name="Admin", last_name="Demo", phone_number="")
         return user
 
     def _create_worker(self, client: User, data: dict):
         user, created = User.objects.get_or_create(
             email=data["email"],
             defaults={
-                "first_name": data["first_name"],
-                "last_name": data["last_name"],
                 "role": User.Role.WORKER,
-                "phone_number": "+52 33 9876 5432",
-                "city": data["city"],
-                "country": "México",
                 "is_active": True,
+                "is_demo": True,
             },
         )
         if created:
             user.set_password(DEMO_PASSWORD)
             user.save()
-
-        profile, _ = WorkerProfile.objects.get_or_create(
-            user=user,
-            defaults={
-                "profession": data["profession"],
-                "bio": data["bio"],
-                "years_experience": data["years_experience"],
-                "hourly_rate": data["hourly_rate"],
-                "location": Point(-99.1332, 19.4326, srid=4326),
-                "is_verified": True,
-                "average_rating": data["average_rating"],
-            },
+        self._restore_account(
+            user,
+            first_name=data["first_name"],
+            last_name=data["last_name"],
+            phone_number=data["phone_number"],
         )
 
+        # Creating a WORKER fires a post_save signal that already makes an empty
+        # WorkerProfile, so get_or_create(defaults=...) used to skip the demo
+        # data and leave the profile unverified, without bio, rate or location.
+        # Apply the demo profile explicitly; the rating comes from the reviews.
+        profile, _ = WorkerProfile.objects.get_or_create(user=user)
+        profile.profession = data["profession"]
+        profile.bio = data["bio"]
+        profile.years_experience = data["years_experience"]
+        profile.hourly_rate = data["hourly_rate"]
+        profile.location = Point(*data["location"], srid=4326)
+        profile.is_verified = True
+        profile.save(update_fields=[
+            "profession", "bio", "years_experience", "hourly_rate", "location", "is_verified",
+        ])
+
+        # Content only comes with a new demo worker (or after --reset), so a
+        # change in this file never duplicates orders or photos on boot.
+        if created:
+            self._create_portfolio(user, profile, data)
+            self._create_orders(client, user, profile, data)
+
+        self.stdout.write(f"Seeded worker: {user.email}")
+
+    def _create_portfolio(self, user: User, profile: WorkerProfile, data: dict):
         for portfolio_data in data.get("portfolio", []):
             if not PortfolioItem.objects.filter(worker=profile, title=portfolio_data["title"]).exists():
                 item = PortfolioItem(
@@ -270,6 +390,7 @@ class Command(BaseCommand):
                     save=True,
                 )
 
+    def _create_orders(self, client: User, user: User, profile: WorkerProfile, data: dict):
         for order_data in data.get("orders", []):
             order, order_created = ServiceOrder.objects.get_or_create(
                 client=client,
@@ -303,5 +424,3 @@ class Command(BaseCommand):
                     sender=user,
                     content="Buenos días, puedo ir mañana en la mañana entre 9 y 11. ¿Le queda bien?",
                 )
-
-        self.stdout.write(f"Seeded worker: {user.email}")
