@@ -2,7 +2,7 @@ from django.contrib import admin
 from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
-from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
+from rest_framework_simplejwt.views import TokenBlacklistView, TokenRefreshView
 from rest_framework.routers import DefaultRouter
 from users.views import (
     RegisterView,
@@ -30,6 +30,8 @@ urlpatterns = [
     path('api/auth/register/', RegisterView.as_view(), name='register'),
     path('api/auth/login/', CustomTokenObtainPairView.as_view(), name='token_obtain_pair'),
     path('api/auth/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
+    # Logout: body {"refresh": "<token>"}; the refresh token goes to the blacklist
+    path('api/auth/logout/', TokenBlacklistView.as_view(), name='token_blacklist'),
     # Password Management
     path('api/auth/change-password/', ChangePasswordView.as_view(), name='change_password'),
     path('api/auth/password-reset/', PasswordResetRequestView.as_view(), name='password_reset'),

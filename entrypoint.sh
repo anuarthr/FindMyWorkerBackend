@@ -29,6 +29,10 @@ python manage.py seed_demo --reset-on "${SEED_DEMO_RESET:-}" || echo "WARN: demo
 echo "==> Training recommendation model (best-effort)"
 python manage.py train_recommendation_model || echo "WARN: model training skipped"
 
+# Render's free plan has no shell, so expired refresh tokens are cleaned up here.
+echo "==> Flushing expired refresh tokens (best-effort)"
+python manage.py flushexpiredtokens || echo "WARN: token cleanup skipped"
+
 PORT="${PORT:-8000}"
 # Daphne is the Channels reference ASGI server and serves HTTP *and* WebSocket.
 # (Plain uvicorn ships without a WebSocket implementation, so WS upgrades fall
