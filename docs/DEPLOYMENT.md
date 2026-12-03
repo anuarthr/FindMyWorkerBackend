@@ -7,7 +7,7 @@ usando Supabase para Postgres/PostGIS y AWS S3 para media.
 
 | Componente | Servicio | Notas |
 |------------|----------|-------|
-| API + WebSockets | Render (Docker, uvicorn ASGI) | Sirve HTTP y `ws://` en el mismo proceso |
+| API + WebSockets | Render (Docker, daphne ASGI) | Sirve HTTP y `ws://` en el mismo proceso |
 | Base de datos | Supabase Postgres + PostGIS | **Session pooler** (puerto 5432) |
 | Redis | Render Key Value (o Upstash) | Channels transport + cache TF-IDF |
 | Media (avatars/portfolio) | AWS S3 | `USE_S3=True` |
@@ -108,8 +108,9 @@ en el log. La espera máxima por el proveedor es `EMAIL_TIMEOUT` (10 segundos po
    - `ALLOWED_HOSTS`: el host de Render, p.ej. `findmyworker-backend.onrender.com`
    - `CSRF_TRUSTED_ORIGINS`: `https://findmyworker-backend.onrender.com`
    - `CORS_ALLOWED_ORIGINS`: el dominio del frontend.
-4. Deploy. El `entrypoint.sh` corre `migrate` + `collectstatic` + warm-up del modelo
-   y arranca uvicorn.
+4. Deploy. El `entrypoint.sh` corre `migrate` y `collectstatic`, crea el superusuario si
+   defines sus variables, siembra la demo, entrena el modelo, borra los refresh tokens
+   caducados y arranca daphne.
 
 ### Sin Blueprint
 Crea un Web Service tipo **Docker**, deja el `Dockerfile` por defecto y añade las mismas
@@ -118,7 +119,7 @@ variables de entorno manualmente.
 ## 6. Post-deploy
 
 ```bash
-# Crear superusuario (Render Shell del servicio)
+# Crear superusuario (en un plan con Shell; en el gratuito lo hace el arranque, ver Notas)
 python manage.py createsuperuser
 
 # (Opcional) Cargar datos de prueba y entrenar el modelo
@@ -165,7 +166,7 @@ DEFAULT_FROM_EMAIL=FindMyWorker <onboarding@resend.dev>  # sin dominio verificad
   pon `SECURE_SSL_REDIRECT=False`.
 - **GeoDjango:** la imagen instala GDAL/GEOS/PROJ; no necesitas configurar rutas de
   librerías manualmente en Debian bookworm.
-- **WebSockets:** uvicorn sirve `ws://.../ws/chat/{order_id}/?token=<jwt>` en el mismo
+- **WebSockets:** daphne sirve `ws://.../ws/chat/{order_id}/?token=<jwt>` en el mismo
   puerto que la API.
 - **Plan gratuito de Render, sin Shell:** el arranque (`entrypoint.sh`) ya crea el
   superusuario si defines `DJANGO_SUPERUSER_EMAIL` y `DJANGO_SUPERUSER_PASSWORD`, siembra
