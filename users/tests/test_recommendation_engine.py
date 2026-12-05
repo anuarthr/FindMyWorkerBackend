@@ -415,6 +415,48 @@ class RecommendationEngineTestCase(TestCase):
         self.assertIsNone(self.engine.tfidf_matrix)
         self.assertEqual(len(self.engine.worker_ids), 0)
 
+    def test_word_forms_match(self):
+        """
+        «nevera» encuentra a quien escribió «neveras», y la explicación muestra la
+        palabra, no su raíz («never»). Antes TF-IDF solo casaba palabras idénticas
+        y esta consulta no devolvía a nadie.
+        """
+        user = User.objects.create_user(email='neveras@test.com', password='test123', role='WORKER')
+        WorkerProfile.objects.update_or_create(
+            user=user,
+            defaults=dict(
+                is_verified=True,
+                profession='OTHER',
+                bio='Reparo neveras, lavadoras y aires acondicionados a domicilio.',
+                years_experience=6,
+                average_rating=Decimal('4.6'),
+                location=Point(-74.0721, 4.7110, srid=4326),
+            ),
+        )
+        self.engine.train_model(force_retrain=True)
+
+        results = self.engine.get_recommendations(query='la nevera no enfría', strategy='tfidf', top_n=3)
+
+        self.assertEqual([r['worker'].user.email for r in results], ['neveras@test.com'])
+        explanation = results[0]['explanation']
+        self.assertIn('nevera', explanation['matched_keywords'])
+        self.assertNotIn('never', explanation['matched_keywords'] + explanation['top_bio_terms'])
+
+    def test_trained_model_is_reused_from_the_cache(self):
+        """
+        El vectorizador lleva su propio tokenizador (index_tokens) y tiene que
+        sobrevivir al pickle de la caché: si no, cada búsqueda volvería a entrenar.
+        """
+        self.engine.train_model(force_retrain=True)
+        cached = RecommendationEngine()
+        self.assertIsNotNone(cached.vectorizer)
+
+        query = 'reparar fuga de agua'
+        self.assertEqual(
+            [r['worker'].pk for r in cached.get_recommendations(query=query, strategy='tfidf', top_n=3)],
+            [r['worker'].pk for r in self.engine.get_recommendations(query=query, strategy='tfidf', top_n=3)],
+        )
+
 
 class RecommendationEngineEdgeCasesTestCase(TestCase):
     """Tests de casos extremos y edge cases."""

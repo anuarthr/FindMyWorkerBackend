@@ -181,8 +181,10 @@ Query del Usuario
     - Remoción de puntuación
     - Expansión de sinónimos
     - Remoción de stopwords
+    - Singular de cada palabra (neveras → nevera)
     ↓
 [2. Vectorización TF-IDF]
+    - Raíz de cada palabra, sin tildes (instalación → instal)
     - Transformar a vector numérico
     - Aplicar pesos TF-IDF
     ↓
@@ -234,6 +236,43 @@ SYNONYMS = {
 ```
 
 **Recall:** ~25% mayor con expansión de sinónimos.
+
+### 4.4 Formas de las Palabras
+
+**Problema:** TF-IDF solo casa palabras idénticas. «nevera» no encontraba a quien escribió «neveras», ni «instalar» a quien ofrece «instalación de cerraduras».
+
+**Solución** (`users/services/text_normalization.py`):
+
+1. `preprocess_text` pasa cada palabra a singular con las reglas regulares del español: «neveras» → «nevera», «paredes» → «pared», «luces» → «luz». Las palabras siguen enteras, así que con ellas se sigue detectando el oficio.
+2. El vectorizador cuenta la raíz Snowball de cada palabra (de NLTK, que ya era dependencia): «instalar», «instalación» e «instalaciones» → «instal». Las tildes se quitan antes de sacar la raíz, para que «instalacion» o «tuberia» escritas sin tilde den lo mismo.
+3. La explicación (`matched_keywords`, `top_bio_terms`) muestra la palabra de la consulta o de la biografía, no la raíz.
+4. El modelo se guarda en caché con otra clave (`recommendation_model_data:v2`): un modelo entrenado con el preprocesado anterior no casaría con las consultas nuevas.
+
+**Cómo se eligió:** con las 60 consultas de desarrollo de la evaluación offline (`users/search_eval`), medido el 4 de diciembre de 2026 sobre `d282a49` con TF-IDF ya ordenado por similitud. NDCG@5:
+
+| Variante | TF-IDF | Híbrido |
+|---|---|---|
+| Sin cambios | 0.469 | 0.492 |
+| Solo singular | 0.641 | 0.672 |
+| Solo raíz Snowball | 0.686 | 0.709 |
+| Singular y raíz | 0.703 | 0.720 |
+| Singular y raíz, quitando las tildes antes (la elegida) | 0.696 | 0.724 |
+| N-gramas de letras (de 3 a 5) | 0.721 | 0.721 |
+
+Con las mismas consultas escritas sin tildes, «singular y raíz» baja a 0.697 y 0.713, y la elegida da lo mismo. Los n-gramas de letras puntúan parecido, pero sus términos son trozos de palabra («nev», «ever») que no sirven para explicar un resultado.
+
+**Resultado con las 100 consultas** (medido con PostGIS el 7 de diciembre de 2026 con la evaluación offline, top_n=10, sin ubicación; «antes» es el mismo código sin este cambio, medido ese día):
+
+| Estrategia | NDCG@5 | MRR@10 | Sin resultados |
+|---|---|---|---|
+| TF-IDF | 0.466 → 0.720 | 0.638 → 0.926 | 18% → 0% |
+| Híbrido | 0.488 → 0.738 | 0.653 → 0.932 | 18% → 0% |
+
+En las 40 consultas de prueba, que no se miraron para elegir, TF-IDF pasa de 0.460 a 0.756 y el híbrido de 0.480 a 0.760.
+
+Estas cifras cuentan con TF-IDF ordenado por similitud antes de recortar (commit `90a54be`). Sin ese arreglo, medido el mismo día, TF-IDF se queda en 0.502: ahora casan más trabajadores con cada consulta, y quedarse con los primeros en el orden de la base cuesta mucho más. El híbrido, que reordena a sus candidatos, da 0.739.
+
+**Lo que no resuelve:** sinónimos que no están en la lista («pasto» y «césped»), faltas de ortografía («electrisista»), algunas formas del verbo (Snowball da raíces distintas a «gotea» y a «gotean» o «goteando») y palabras con dos sentidos («llave» del lavamanos y de la puerta).
 
 ---
 
