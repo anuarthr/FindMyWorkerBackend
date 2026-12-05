@@ -10,7 +10,7 @@ Cubre:
     - Explicabilidad (XAI)
 """
 
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.contrib.auth import get_user_model
 from django.contrib.gis.geos import Point
 from users.models import WorkerProfile
@@ -537,3 +537,20 @@ class RecommendationEngineEdgeCasesTestCase(TestCase):
         except ValueError as e:
             # Error esperado: no hay trabajadores con bio
             self.assertIn('biografía', str(e).lower())
+
+
+class DetectProfessionWithoutAccentsTests(SimpleTestCase):
+    """El oficio se detecta aunque la consulta no lleve tildes. No usa base de datos."""
+
+    def test_keywords_typed_without_accents(self):
+        engine = RecommendationEngine()
+        cases = {
+            'se rompio la tuberia del lavaplatos': 'PLUMBER',
+            'busco albanil para levantar una pared': 'MASON',
+            'construccion de un muro': 'MASON',
+            'arreglo de carpinteria': 'CARPENTER',
+            'necesito un albañil': 'MASON',
+        }
+        for text, profession in cases.items():
+            with self.subTest(text=text):
+                self.assertEqual(engine._detect_profession(text), profession)

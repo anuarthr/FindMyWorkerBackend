@@ -5,7 +5,7 @@ from typing import List, Dict, Tuple, Optional
 from decimal import Decimal
 
 import numpy as np
-from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.feature_extraction.text import TfidfVectorizer, strip_accents_unicode
 from sklearn.metrics.pairwise import cosine_similarity
 from django.core.cache import cache
 from django.contrib.gis.geos import Point
@@ -177,6 +177,17 @@ class RecommendationEngine:
     
     # Combinar sinónimos de ambos idiomas
     SYNONYMS = {**SYNONYMS_ES, **SYNONYMS_EN}
+
+    # Palabras que delatan el oficio en una consulta («quiero pintar mi casa» ->
+    # PAINTER). _detect_profession las compara sin tildes: «tuberia» cuenta como
+    # «tubería».
+    PROFESSION_KEYWORDS = {
+        'PLUMBER': ['plomero', 'fontanero', 'gasfiter', 'tubería', 'fuga'],
+        'ELECTRICIAN': ['electricista', 'luz', 'electricidad', 'cableado'],
+        'MASON': ['albañil', 'construcción', 'mampostería', 'obra'],
+        'PAINTER': ['pintor', 'pintura', 'pintar', 'pintando', 'barniz'],
+        'CARPENTER': ['carpintero', 'carpintería', 'madera', 'mueble'],
+    }
     
     # Pesos para estrategia híbrida (deben sumar 1.0).
     # Cuando la query menciona un oficio, la coincidencia de categoría pesa fuerte
@@ -750,23 +761,16 @@ class RecommendationEngine:
     
     def _detect_profession(self, text: str) -> Optional[str]:
         """
-        Detecta la profesión mencionada en el texto.
+        Detecta la profesión mencionada en el texto, con tildes o sin ellas
+        (PROFESSION_KEYWORDS).
         
         Returns:
             Código de la profesión (ej: 'PLUMBER') o None
         """
-        profession_keywords = {
-            'PLUMBER': ['plomero', 'fontanero', 'gasfiter', 'tubería', 'fuga'],
-            'ELECTRICIAN': ['electricista', 'luz', 'electricidad', 'cableado'],
-            'MASON': ['albañil', 'construcción', 'mampostería', 'obra'],
-            'PAINTER': ['pintor', 'pintura', 'pintar', 'pintando', 'barniz'],
-            'CARPENTER': ['carpintero', 'carpintería', 'madera', 'mueble'],
-        }
+        plain_text = strip_accents_unicode(text.lower())
         
-        text_lower = text.lower()
-        
-        for profession, keywords in profession_keywords.items():
-            if any(keyword in text_lower for keyword in keywords):
+        for profession, keywords in self.PROFESSION_KEYWORDS.items():
+            if any(strip_accents_unicode(keyword) in plain_text for keyword in keywords):
                 return profession
         
         return None
