@@ -15,6 +15,7 @@ from django.urls import reverse
 from rest_framework.test import APIClient
 from rest_framework import status
 from users.models import WorkerProfile, RecommendationLog
+from users.services import RecommendationEngine
 from django.contrib.gis.geos import Point
 from decimal import Decimal
 
@@ -184,18 +185,33 @@ class RecommendationAPITestCase(TestCase):
         self.assertIn('corpus_health', response.data)
     
     def test_health_endpoint(self):
-        """Test del endpoint de health check."""
+        """Con el modelo entrenado, el health check responde 200 y ready."""
+        # En producción el modelo se entrena al arrancar (core/asgi.py). Aquí hay que
+        # entrenarlo: setUp actualiza los perfiles y la señal de users/signals.py borra
+        # el modelo de la caché.
+        RecommendationEngine().train_model(force_retrain=True)
         self.client.force_authenticate(user=self.user)
         url = reverse('recommendation-health')
         
         response = self.client.get(url)
         
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertIn('status', response.data)
-        self.assertIn('model_trained', response.data)
+        self.assertEqual(response.data['status'], 'ready')
+        self.assertTrue(response.data['model_trained'])
         self.assertIn('cache_status', response.data)
         self.assertIn('checked_at', response.data)
     
+    def test_health_endpoint_without_trained_model(self):
+        """Sin modelo en la caché, el health check responde 503 y not_trained."""
+        RecommendationEngine().invalidate_cache()
+        self.client.force_authenticate(user=self.user)
+
+        response = self.client.get(reverse('recommendation-health'))
+
+        self.assertEqual(response.status_code, status.HTTP_503_SERVICE_UNAVAILABLE)
+        self.assertEqual(response.data['status'], 'not_trained')
+        self.assertFalse(response.data['model_trained'])
+
     def test_health_endpoint_checks_corpus(self):
         """Test que health check verifica el corpus."""
         self.client.force_authenticate(user=self.user)

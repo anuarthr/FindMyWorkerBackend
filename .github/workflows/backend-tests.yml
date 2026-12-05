@@ -1,0 +1,86 @@
+name: Backend tests
+
+# Ejecuta la batería de pruebas de Django contra un PostGIS desechable en cada pull
+# request y en cada push a master. Nada sale a un servicio real: la base es un
+# contenedor de servicio que desaparece con el job, la media se queda en el disco del
+# runner (USE_S3=False), la caché y los canales viven en memoria (USE_REDIS=False) y
+# ningún correo sale (las pruebas usan el backend en memoria de Django y EMAIL_HOST
+# apunta a un dominio reservado que no existe).
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+# Un push nuevo al mismo pull request cancela la ejecución anterior, que ya no sirve.
+# Las de master no se cancelan.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: Django tests (PostGIS)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    services:
+      postgis:
+        image: postgis/postgis:15-3.3
+        env:
+          POSTGRES_USER: fmw_ci
+          POSTGRES_PASSWORD: fmw_ci_only
+          POSTGRES_DB: fmw_ci
+        ports:
+          - 5432:5432
+        # Sano solo cuando el servidor definitivo acepta TCP: mientras inicializa, la
+        # imagen arranca un servidor temporal que solo escucha en el socket Unix.
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U fmw_ci -d fmw_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    # Valores que no llevan a ningún sitio real (ver core/settings.py).
+    env:
+      DATABASE_URL: ""  # vacía, para que settings use las DB_* del servicio de arriba
+      DB_HOST: 127.0.0.1
+      DB_PORT: "5432"
+      DB_NAME: fmw_ci
+      DB_USER: fmw_ci
+      DB_PASSWORD: fmw_ci_only
+      USE_S3: "False"
+      USE_REDIS: "False"
+      DEBUG: "True"
+      SECRET_KEY: ci-only-not-a-real-secret
+      EMAIL_HOST: invalid.invalid
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      # GeoDjango carga GDAL, GEOS y PROJ como bibliotecas del sistema; gdal-bin trae
+      # libgdal y sus dependencias.
+      - name: Install GeoDjango system libraries (GDAL, GEOS, PROJ)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends binutils gdal-bin libgeos-dev libproj-dev
+
+      - name: Install Python dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Check that no migration is missing
+        run: python manage.py makemigrations --check --dry-run
+
+      - name: Run the test suite
+        run: python manage.py test --noinput
