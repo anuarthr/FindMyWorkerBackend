@@ -481,10 +481,16 @@ class RecommendationEngine:
         
         # Aplicar filtros
         workers = self._apply_filters(workers, filters)
-        
+
+        # La base devuelve los candidatos en cualquier orden: hay que ordenarlos
+        # por similitud (candidate_ids ya va de mayor a menor) antes de recortar,
+        # o el top_n sería un subconjunto arbitrario y desordenado.
+        by_id = {str(worker.id): worker for worker in workers}
+        ranked = [by_id[worker_id] for worker_id in candidate_ids if worker_id in by_id]
+
         # Construir resultados con explicabilidad
         results = []
-        for worker in workers[:top_n]:
+        for worker in ranked[:top_n]:
             idx = self.worker_ids.index(str(worker.id))
             similarity = float(similarities[idx])
             

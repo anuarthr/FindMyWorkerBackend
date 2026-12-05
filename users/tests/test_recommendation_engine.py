@@ -216,7 +216,44 @@ class RecommendationEngineTestCase(TestCase):
         # Score debe estar entre 0 y 1
         self.assertGreaterEqual(results[0]['score'], 0)
         self.assertLessEqual(results[0]['score'], 1)
-    
+
+    def test_tfidf_results_follow_similarity_order(self):
+        """
+        TF-IDF devuelve los resultados de mayor a menor similitud. Antes los
+        recortaba en el orden en que la base devolvía los candidatos, así que
+        un trabajador más parecido a la consulta pero creado después quedaba
+        por debajo o fuera del top_n.
+        """
+        user = User.objects.create_user(
+            email='fugas@test.com',
+            password='test123',
+            role='WORKER'
+        )
+        WorkerProfile.objects.update_or_create(
+            user=user,
+            defaults=dict(
+                is_verified=True,
+                profession='PLUMBER',
+                bio='Reparo fugas de agua en tuberías, lavamanos y sanitarios. '
+                    'Encuentro la fuga sin romper de más.',
+                years_experience=3,
+                average_rating=Decimal('4.0'),
+                location=Point(-74.0721, 4.7110, srid=4326),
+            ),
+        )
+        self.engine.train_model(force_retrain=True)
+
+        results = self.engine.get_recommendations(
+            query='fugas de agua en la tubería',
+            strategy='tfidf',
+            top_n=2
+        )
+
+        scores = [r['score'] for r in results]
+        self.assertEqual(len(results), 2)
+        self.assertEqual(scores, sorted(scores, reverse=True))
+        self.assertEqual(results[0]['worker'].user.email, 'fugas@test.com')
+
     def test_get_recommendations_fallback(self):
         """Test de la estrategia fallback (geo + rating)."""
         results = self.engine.get_recommendations(
