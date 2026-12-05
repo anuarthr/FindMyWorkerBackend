@@ -1,0 +1,11 @@
+{
+  "about": "NDCG@5 de referencia por estrategia sobre las 100 consultas, redondeado a 3 decimales. users/tests/test_search_quality.py falla si una estrategia baja más de 0,01 de estas cifras. Cuando un cambio las mejora, se suben a mano con la fecha y el commit nuevos (README.md, «Cómo subir la línea base»).",
+  "measured_on": "2026-12-04",
+  "commit": "d282a49f0a8c001f38a8dee31b4569394fc1c9a4",
+  "versions": {"python": "3.13.2", "scikit-learn": "1.8.0", "numpy": "2.4.1", "django": "6.0"},
+  "ndcg@5": {
+    "tfidf": 0.456,
+    "hybrid": 0.488,
+    "fallback": 0.286
+  }
+}
