@@ -1006,6 +1006,7 @@ POST /api/users/workers/recommend/
 ```json
 {
   "query": "necesito un plomero urgente para reparar fuga de agua",
+  "spelling_corrections": {},
   "processed_query": "necesito plomero urgente reparar fuga agua",
   "strategy_used": "hybrid",
   "total_results": 3,
@@ -1052,6 +1053,10 @@ POST /api/users/workers/recommend/
   "log_id": "550e8400-e29b-41d4-a716-446655440000"
 }
 ```
+
+`spelling_corrections` dice qué palabras de la consulta se corrigieron antes de buscar, por ejemplo `{"electrisista": "electricista"}`, y va vacío si no se corrigió ninguna.
+
+Sugerencia para la interfaz: si no va vacío, mostrar «Resultados para *electricista*». Una palabra bien escrita que no sale en ninguna biografía también puede cambiarse («soldar» → «solar»), y así quien busca lo ve.
 
 **Errores Comunes:**
 

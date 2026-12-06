@@ -153,6 +153,7 @@ curl -X POST http://localhost:8000/api/users/workers/recommend/ \
 ```json
 {
   "query": "Necesito plomero urgente para reparar fuga de agua",
+  "spelling_corrections": {},
   "processed_query": "necesito plomero urgente reparar fuga agua fontanero goteo",
   "strategy_used": "hybrid",
   "recommendations": [

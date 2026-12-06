@@ -35,6 +35,7 @@ FindMyWorker implementa un sistema de recomendación semántica **multiidioma** 
   - 🇬🇧 _"need plumber to fix urgent leak"_
 - ✅ **3 Estrategias de Ranking**: TF-IDF puro, Fallback geo-rating, Híbrido combinado
 - ✅ **Explicabilidad (XAI)**: Cada recomendación incluye justificación de por qué se sugirió
+- ✅ **Tolera faltas de ortografía**: «electrisista» encuentra electricistas y la respuesta dice qué se corrigió (§4.5)
 - ✅ **A/B Testing**: Framework para comparar efectividad de diferentes estrategias
 - ✅ **Production-Ready**: Caching, rate limiting, logging, métricas
 
@@ -177,6 +178,7 @@ Rango: [0, 1]
 Query del Usuario
     ↓
 [1. Preprocesamiento]
+    - Corrección de faltas de ortografía (electrisista → electricista)
     - Lowercasing
     - Remoción de puntuación
     - Expansión de sinónimos
@@ -272,7 +274,58 @@ En las 40 consultas de prueba, que no se miraron para elegir, TF-IDF pasa de 0.4
 
 Estas cifras cuentan con TF-IDF ordenado por similitud antes de recortar (commit `90a54be`). Sin ese arreglo, medido el mismo día, TF-IDF se queda en 0.502: ahora casan más trabajadores con cada consulta, y quedarse con los primeros en el orden de la base cuesta mucho más. El híbrido, que reordena a sus candidatos, da 0.739.
 
-**Lo que no resuelve:** sinónimos que no están en la lista («pasto» y «césped»), faltas de ortografía («electrisista»), algunas formas del verbo (Snowball da raíces distintas a «gotea» y a «gotean» o «goteando») y palabras con dos sentidos («llave» del lavamanos y de la puerta).
+**Lo que no resuelve:** sinónimos que no están en la lista («pasto» y «césped»), algunas formas del verbo (Snowball da raíces distintas a «gotea» y a «gotean» o «goteando») y palabras con dos sentidos («llave» del lavamanos y de la puerta). Las faltas de ortografía («electrisista») se tratan en §4.5.
+
+### 4.5 Faltas de Ortografía
+
+**Problema:** quien busca escribe deprisa y desde el teléfono: «electrisista», «labar el tanque», «cambiarr la llave». La palabra con la falta no está en el índice, así que la búsqueda se queda sin ella, que suele ser la importante.
+
+**Solución** (`users/services/spelling.py`): antes de preprocesar la consulta, cada palabra que el índice no conoce se cambia por la más parecida de las que sí conoce. El vocabulario es el del corpus de TF-IDF, más los sinónimos y las palabras de oficio, y se guarda en la caché con el modelo (clave `recommendation_model_data:v3`).
+
+1. No se tocan las palabras conocidas (tal cual o por su raíz: «instalar» si una biografía dice «instalación»), las stopwords ni las de menos de cuatro letras.
+2. Por cómo suena: una clave fonética del español junta c/s/z, b/v, ll/y, g/j, rr/r, la h muda y las tildes, así que «electrisista» da la misma clave que «electricista». Si varias palabras suenan igual, gana la que sale en más biografías.
+3. Por ediciones (una letra que sobra, falta o cambia, o dos traspuestas), desde cinco letras:
+   - palabras del vocabulario a una edición, o a dos desde nueve letras;
+   - formas a una edición cuya raíz está en el índice aunque la forma exacta no salga en ninguna biografía («labar» → «lavar», porque una dice «lavado»). Solo valen las que borran una letra, trasponen dos o no cambian cómo suena la palabra.
+
+   Gana la de menos ediciones, después la que suena igual y después la de la raíz más frecuente.
+
+La respuesta de la API trae las correcciones en `spelling_corrections`, para que la interfaz pueda decir qué se buscó. La detección del oficio del híbrido ya no depende de las tildes: «tuberia» cuenta como «tubería».
+
+**Cómo se eligió:** a cada consulta de la evaluación offline se le metió una falta, con reglas fijadas antes de medir: una fonética (c/s/z, b/v, ll/y, h muda, g/j, rr/r o una tilde que falta) y otra de tecleo (borrar, duplicar o trasponer una letra, o pulsar una tecla vecina). Salen 84 variantes fonéticas (en 16 consultas no hay dónde meterla) y 100 de tecleo. Los diseños se compararon con las 60 consultas de desarrollo el 5 de diciembre de 2026, sobre `afc7898`, con una réplica sin base de datos de las dos estrategias (TF-IDF ya ordenado por similitud, como en §4.4; sin corrección da las mismas cifras que PostGIS). NDCG@5 del híbrido, y cuántas de 32 consultas de otros temas («precio del dólar hoy», «tutor de química») reciben resultados:
+
+| Diseño | Sin faltas | Faltas fonéticas | Faltas de tecleo | Otros temas con resultados |
+|---|---|---|---|---|
+| Sin corrección | 0.724 | 0.637 | 0.581 | 9 |
+| Solo ediciones en el vocabulario | 0.725 | 0.663 | 0.704 | 10 |
+| Solo por cómo suena | 0.727 | 0.698 | 0.591 | 9 |
+| Sonido y ediciones en el vocabulario | 0.725 | 0.696 | 0.704 | 10 |
+| Lo anterior y formas con raíz conocida, con cualquier edición | 0.723 | 0.723 | 0.706 | 14 |
+| Lo anterior y formas con raíz conocida, solo ediciones seguras (la elegida) | 0.725 | 0.723 | 0.720 | 10 |
+
+Con cualquier edición salían palabras inventadas que compartían raíz con otra: 12 de las 60 consultas sin faltas cambiaban alguna palabra, como «mover» → «moher» (por «moho») o «abrir» → «airir» (por «aire»).
+
+**Resultado con las 40 consultas de prueba**, que no se miraron para elegir (mismo día y misma réplica, con el código del motor, que corrige igual que el prototipo medido en los 316 textos: consultas, variantes y otros temas):
+
+| Híbrido, NDCG@5 | Sin faltas | Faltas fonéticas | Faltas de tecleo |
+|---|---|---|---|
+| Sin corrección | 0.760 | 0.673 | 0.615 |
+| Con corrección | 0.758 | 0.741 | 0.752 |
+| Diferencia media por consulta (IC 95%) | -0.002 (de -0.006 a 0.000) | +0.068 (de +0.005 a +0.149) | +0.137 (de +0.054 a +0.234) |
+
+El intervalo sale de un bootstrap pareado con 10.000 remuestreos. En TF-IDF: 0.756 → 0.755 sin faltas, 0.658 → 0.739 con las fonéticas y 0.601 → 0.744 con las de tecleo.
+
+Con PostGIS y el motor real (el mismo día, con la evaluación, el arreglo del orden, las formas de las palabras y esta rama juntos), las 284 consultas (100 sin faltas, 84 y 100 con una falta) dan las mismas cifras por consulta que la réplica, con corrector y sin él, así que los intervalos son los mismos. El 7 de diciembre de 2026, con esta rama ya sobre master (`4281b1f`, que trae la evaluación, el arreglo del orden y las formas de las palabras), PostGIS volvió a dar las mismas 1.136 cifras por consulta, y el recuento de palabras cambiadas y de consultas de otros temas con resultados (abajo) salió igual.
+
+**Lo que cuesta:**
+
+- Sin un diccionario de español, una palabra bien escrita que no sale en ninguna biografía puede cambiarse por otra. De las 100 consultas sin faltas, 9 cambian alguna palabra: 2 son faltas de verdad («electrisista», «urjente») y 7 son palabras bien escritas («seguido» → «segundo», «soldar» → «solar», «noche» → «coche», «pasto» → «paso», «poner» → «power», «saltó» → «salo», «calienta» → «calenta»). Tres de esas consultas bajan (la que más, «los bombillos titilan y se funden seguido», de 0.372 a 0.234) y la de «electrisista» sube de 0.748 a 0.981.
+- Una consulta de otro tema pasa a dar resultados: «precio del dólar hoy» busca «solar».
+- Tiempo, medido tres veces el 7 de diciembre de 2026: de 1.7 a 1.8 ms de media por consulta y 8.2 ms como mucho (316 textos, en WSL, con el vocabulario de las 46 biografías de la evaluación: 506 palabras). Construir el corrector tarda de 2 a 3 ms y ocupa 29 KB en la caché. La búsqueda por ediciones recorre el vocabulario, así que con muchos más trabajadores tardará más.
+
+**Lo que no se confirmó en prueba:** las formas con raíz conocida subían el híbrido en desarrollo (de 0.696 a 0.723 con faltas fonéticas y de 0.704 a 0.720 con las de tecleo). En prueba el híbrido da lo mismo con ellas que sin ellas (0.741 y 0.752), y TF-IDF con faltas fonéticas baja de 0.741 a 0.739. Se dejan porque cubren un caso real, el verbo de la consulta frente al sustantivo de la biografía («labar» cuando la biografía dice «lavado»), y en prueba no empeoran el híbrido.
+
+**Lo que no resuelve:** las faltas que dan otra palabra que el índice conoce (para eso hace falta el contexto), las palabras de menos de cuatro letras y las palabras bien escritas que se corrigen sin necesidad, que pedirían un diccionario de español.
 
 ---
 
@@ -426,6 +479,7 @@ THROTTLE_RATES = {
 - [ ] **Query expansion con Word2Vec**: Mejorar recall con embeddings de sinónimos aprendidos
 - [ ] **Filtro colaborativo**: "Usuarios que contrataron X también contrataron Y"
 - [ ] **Personalización**: Historial del usuario para reranking
+- [ ] **Diccionario para el corrector**: una lista de palabras del español, con licencia compatible, para no cambiar palabras bien escritas que no salen en ninguna biografía (§4.5)
 
 ### 8.2 Mediano Plazo (3-6 meses)
 

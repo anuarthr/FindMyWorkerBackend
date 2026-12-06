@@ -457,6 +457,27 @@ class RecommendationEngineTestCase(TestCase):
             [r['worker'].pk for r in self.engine.get_recommendations(query=query, strategy='tfidf', top_n=3)],
         )
 
+    def test_query_with_a_spelling_mistake_finds_the_worker(self):
+        """
+        «electrisista» encuentra al electricista: la consulta se corrige con el
+        vocabulario del corpus antes de buscar, también con el modelo de la caché.
+        """
+        self.engine.train_model(force_retrain=True)
+
+        processed, corrections = self.engine.preprocess_query('Electrisista para el cableado')
+        self.assertEqual(corrections, {'electrisista': 'electricista'})
+        self.assertIn('electricista', processed.split())
+
+        results = RecommendationEngine().get_recommendations(
+            query='electrisista', strategy='tfidf', top_n=3
+        )
+        # Sin corregir, «electrisista» no casa con nada. Se mira el de mayor similitud
+        # y no el primero de la lista, para no depender del orden en que tfidf
+        # devuelve los resultados.
+        self.assertTrue(results)
+        best = max(results, key=lambda r: r['score'])
+        self.assertEqual(best['worker'].profession, 'ELECTRICIAN')
+
 
 class RecommendationEngineEdgeCasesTestCase(TestCase):
     """Tests de casos extremos y edge cases."""
