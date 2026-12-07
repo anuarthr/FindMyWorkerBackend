@@ -361,17 +361,17 @@ Avg latency = Σ(response_time_ms) / total_queries
 
 Las cifras que había aquí (P@5 entre 0.60 y 0.82, MRR entre 0.70 y 0.90, CTR y latencia) eran estimaciones: nunca se midieron. Ahora hay una evaluación offline reproducible en `users/search_eval/`, con 100 consultas y 46 trabajadores ficticios y relevancia graduada de 0 a 2. Su README explica los datos, la regla de relevancia y cómo repetir la medición.
 
-Medido el 7 de diciembre de 2026 sobre el commit `7ba0fd9` (100 consultas, top_n=10, sin ubicación del cliente):
+Medido el 7 de diciembre de 2026 sobre el commit `5f0b5b2` (100 consultas, top_n=10, sin ubicación del cliente):
 
 | Métrica | TF-IDF | Fallback | Híbrido |
 |---------|--------|----------|---------|
-| NDCG@5 | 0.466 | 0.286 | 0.488 |
-| MRR@10 | 0.638 | 0.503 | 0.653 |
-| P@5 | 0.338 | 0.344 | 0.350 |
-| Recall@10 | 0.393 | 0.404 | 0.389 |
-| Sin resultados | 18% | 0% | 18% |
+| NDCG@5 | 0.720 | 0.286 | 0.738 |
+| MRR@10 | 0.926 | 0.503 | 0.932 |
+| P@5 | 0.476 | 0.344 | 0.498 |
+| Recall@10 | 0.610 | 0.404 | 0.602 |
+| Sin resultados | 0% | 0% | 0% |
 
-La primera medición (4 de diciembre de 2026, sobre `d282a49`) encontró que TF-IDF devolvía los resultados en el orden de la base y no por similitud; el commit `90a54be` los ordena por similitud y su NDCG@5 pasó de 0.456 a 0.466. También encontró que el 18 % de las consultas no recibe nada porque TF-IDF solo casa palabras idénticas («nevera» no casa con «neveras»). El detalle está en `users/search_eval/README.md`.
+La primera medición (4 de diciembre de 2026, sobre `d282a49`) encontró que TF-IDF devolvía los resultados en el orden de la base y no por similitud; el commit `90a54be` los ordena por similitud y su NDCG@5 pasó de 0.456 a 0.466. También encontró que el 18 % de las consultas no recibía nada porque TF-IDF solo casaba palabras idénticas («nevera» no casaba con «neveras»); el commit `5f0b5b2` compara las formas de las palabras (sección 4.4), y con eso ninguna consulta se queda sin resultados y el NDCG@5 sube a 0.720 con TF-IDF y a 0.738 con el híbrido. El detalle está en `users/search_eval/README.md`.
 
 El CTR y la latencia no se miden offline. El CTR necesita registrar los clics: `RecommendationLog` tiene los campos, pero hoy ningún código los rellena.
 
