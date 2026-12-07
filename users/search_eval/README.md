@@ -1,0 +1,135 @@
+# Evaluación de la búsqueda
+
+Mide con cifras qué tan bien ordena el buscador de trabajadores (`users/services/recommendation_engine.py`), con un conjunto fijo de consultas y trabajadores ficticios. Sirve para comparar cualquier cambio del buscador (un arreglo, otro preprocesado, embeddings) siempre con la misma vara, en vez de a ojo.
+
+## Qué hay aquí
+
+| Fichero | Para qué sirve |
+|---|---|
+| `data/workers.json` | 46 trabajadores ficticios de Santa Marta en 11 oficios, con biografía, profesión, valoración y años de experiencia. |
+| `data/queries.json` | 100 consultas en español de Colombia, escritas como las escribiría un cliente. |
+| `dataset.py` | Carga los datos y aplica la regla de relevancia. |
+| `metrics.py` | NDCG, MRR, precisión y recall de una consulta. |
+| `runner.py` | Crea los trabajadores en la base de pruebas y pasa las consultas por el motor real. |
+| `report.py` | Promedios por partición, tablas e informe. |
+| `baseline.json` | NDCG@5 de referencia por estrategia. |
+
+Las pruebas están en `users/tests/`:
+
+- `test_search_eval_metrics.py`: las métricas, con valores calculados a mano.
+- `test_search_eval_dataset.py`: la integridad de los datos (oficios que existen, especialidades que algún trabajador tiene, consultas con al menos un trabajador relevante).
+- `test_search_quality.py`: la medición. Necesita base de datos y falla si el NDCG@5 de una estrategia baja más de 0,01 de `baseline.json`.
+
+## Los datos
+
+Trabajadores y consultas son ficticios y se escribieron para este proyecto: no son personas ni búsquedas reales.
+
+Trabajadores por oficio: plomería 7, electricidad 7, albañilería 7, pintura 6, carpintería 6, refrigeración 3, y 2 de cada uno de cerrajería, electrodomésticos, jardinería, herrería y vidriería. El motor solo lee la profesión y la biografía, y la base solo distingue cinco profesiones y «otro»: un cerrajero o un técnico de aires son `OTHER` para el motor.
+
+Las consultas imitan cómo escribe un cliente: casi siempre describen el problema («se me tapó el lavaplatos», «se saltó el taco») y no el oficio. Seis son solo el oficio («plomero urgente», «electricista») y las nueve últimas llevan faltas de ortografía, tildes que faltan u oficios confundidos.
+
+## Cómo se decide qué es relevante
+
+Etiquetar a mano cada par de consulta y trabajador (100 × 46) no escala. Por eso cada lado lleva sus propias etiquetas:
+
+- cada consulta dice qué oficio pide (`trade`), qué especialidades la resuelven (`skills`) y qué otros oficios también sirven si tienen una de esas especialidades (`also`);
+- cada trabajador tiene un oficio y las especialidades que se leen en su biografía.
+
+`dataset.grade` cruza las dos con la misma regla para todos los pares:
+
+- **2, muy relevante:** el oficio pedido y una de las especialidades.
+- **1, relevante:** el oficio pedido sin esas especialidades, u otro oficio de `also` con una de ellas.
+- **0:** lo demás.
+
+Ejemplo: «se me llueve la terraza» pide albañilería con impermeabilización o arreglo de goteras, y acepta pintura con impermeabilización. Un albañil que impermeabiliza vale 2, un albañil que solo pañeta y levanta muros vale 1 y un pintor que impermeabiliza fachadas vale 1.
+
+## Métricas
+
+Cada consulta pide 10 resultados, como el frontend (`src/api/recommendations.js` pide `Math.min(pageSize, 20)` con `pageSize` 10).
+
+| Métrica | Qué mide |
+|---|---|
+| NDCG@5 | Calidad del orden de los 5 primeros, de 0 a 1. Cada resultado suma (2^relevancia - 1) / log2(posición + 1), y el total se divide por el del mejor orden posible. Premia poner arriba a los de relevancia 2. |
+| MRR@10 | 1 / posición del primer resultado relevante (relevancia 1 o 2) entre los 10 primeros, o 0 si no hay ninguno. |
+| P@5 | Parte de los 5 primeros puestos ocupada por un resultado relevante. Un puesto vacío cuenta como fallo. |
+| Recall@10 | Parte de los trabajadores relevantes que aparece entre los 10 primeros. |
+| Sin resultados | Porcentaje de consultas a las que el motor no devuelve nada. |
+
+Todas son promedios sobre las consultas. Hay dos particiones: 60 consultas son `dev` y 40 son `test` (las de número acabado en 2, 4, 7 o 9). Al ajustar el buscador se mira `dev`; `test` solo se reporta, para no ajustar el buscador a las mismas consultas con las que se mide.
+
+## Cómo se ejecuta
+
+Las pruebas de métricas y de datos no usan base de datos:
+
+```bash
+python manage.py test users.tests.test_search_eval_metrics users.tests.test_search_eval_dataset
+```
+
+La medición necesita PostGIS, porque el motor lee los trabajadores de la base. Con la configuración de pruebas habitual del proyecto:
+
+```bash
+python manage.py test users.tests.test_search_quality
+```
+
+Para guardar además el informe (tablas en Markdown y, en un JSON al lado, el detalle por consulta: cada resultado con su relevancia y la puntuación que le dio el motor):
+
+```bash
+SEARCH_EVAL_REPORT=/ruta/informe.md python manage.py test users.tests.test_search_quality
+```
+
+`runner.py` se niega a ejecutarse si el nombre de la base no empieza por `test_`: los trabajadores ficticios solo se escriben en la base temporal que crea Django para las pruebas, nunca en una base real.
+
+## Resultados
+
+Medido el 7 de diciembre de 2026 sobre el commit `7ba0fd9` (Python 3.13.2, scikit-learn 1.8.0), sin ubicación del cliente. La primera medición, del 4 de diciembre sobre `d282a49`, es de antes de ordenar TF-IDF por similitud (punto 1 de «Lo que muestra la medición»).
+
+Todas (100 consultas):
+
+| Estrategia | NDCG@5 | MRR@10 | P@5 | Recall@10 | Sin resultados |
+|---|---|---|---|---|---|
+| tfidf | 0.466 | 0.638 | 0.338 | 0.393 | 18% |
+| hybrid | 0.488 | 0.653 | 0.350 | 0.389 | 18% |
+| fallback | 0.286 | 0.503 | 0.344 | 0.404 | 0% |
+
+dev (60 consultas):
+
+| Estrategia | NDCG@5 | MRR@10 | P@5 | Recall@10 | Sin resultados |
+|---|---|---|---|---|---|
+| tfidf | 0.469 | 0.657 | 0.290 | 0.354 | 15% |
+| hybrid | 0.492 | 0.682 | 0.300 | 0.349 | 15% |
+| fallback | 0.261 | 0.481 | 0.313 | 0.366 | 0% |
+
+test (40 consultas):
+
+| Estrategia | NDCG@5 | MRR@10 | P@5 | Recall@10 | Sin resultados |
+|---|---|---|---|---|---|
+| tfidf | 0.460 | 0.611 | 0.410 | 0.450 | 22% |
+| hybrid | 0.480 | 0.610 | 0.425 | 0.450 | 22% |
+| fallback | 0.323 | 0.536 | 0.390 | 0.461 | 0% |
+
+El frontend usa `tfidf` cuando el cliente no comparte su ubicación y `hybrid` cuando sí. Sin ubicación, la proximidad vale 0 para todos, así que esta medición no cubre esa parte del híbrido.
+
+## Lo que muestra la medición
+
+1. **TF-IDF devolvía los resultados desordenados (ya está arreglado).** En la primera medición (4 de diciembre de 2026, sobre `d282a49`), en 57 de las 82 consultas con resultados la puntuación no bajaba de un puesto al siguiente: `_strategy_tfidf` elegía los 30 trabajadores más parecidos a la consulta, pero se quedaba con los 10 primeros en el orden en que los devolvía la base, no por similitud. El commit `90a54be` los ordena por similitud antes de recortar, y ya no sale ninguna consulta desordenada. Medidos los dos motores el 7 de diciembre, el NDCG@5 de tfidf sube de 0.456 a 0.466 (22 consultas mejoran, 22 empeoran y 56 quedan igual) y su MRR@10 baja de 0.653 a 0.638: el orden casi no cambia la calidad, porque lo flojo es la similitud (punto 2). El híbrido toma sus candidatos de ese mismo recorte, pero en estas 100 consultas devuelve las mismas listas antes y después del arreglo.
+2. **El 18 % de las consultas no recibe nada** con TF-IDF ni con el híbrido. TF-IDF solo casa palabras idénticas, y el cliente escribe en singular lo que las biografías dicen en plural: «nevera» y «neveras», «puerta» y «puertas», «chapa» y «chapas», «breaker» y «breakers». También se pierden otras formas del verbo («gotea» y «gotean»), las faltas de ortografía («electrisista») y los sinónimos que no están en la lista («cortar el pasto del patio» frente a «corte de césped» y «patios»).
+3. **El tope del vocabulario todavía no recorta, pero está cerca.** `max_features=1000` cuenta también los pares de palabras. Con las 46 biografías y el oficio que el motor añade a cada una («Plomero», «Electricista»...), el vocabulario tiene 992 términos, así que no deja nada fuera. Con unos pocos trabajadores más empezaría a descartar palabras.
+4. **El fallback no lee la consulta cuando no reconoce el oficio.** Si `_detect_profession` no encuentra una de sus palabras clave, devuelve los trabajadores mejor valorados de cualquier oficio: la misma lista para «cambiar la chapa de la puerta» que para «cortar el pasto del patio». Por eso nunca se queda sin resultados, pero tiene el NDCG@5 más bajo.
+
+## Limitaciones
+
+- Los datos son sintéticos y los escribió la misma persona que diseñó la regla de relevancia. Las cifras dicen si el buscador coincide con esas etiquetas, no si un cliente real queda satisfecho. Para eso hacen falta los clics: `RecommendationLog` tiene los campos (`worker_clicked`, `click_position`, `worker_hired`), pero hoy ningún código de la aplicación los rellena.
+- 100 consultas y 46 trabajadores es poco: una diferencia de un par de centésimas entre dos versiones puede ser ruido.
+- La regla no distingue entre dos trabajadores con la misma relevancia (por ejemplo, por valoración), así que no premia ni castiga ese orden.
+- No mide la proximidad, porque las consultas no llevan ubicación.
+- Solo hay consultas en español, aunque el motor también acepta inglés.
+
+## Cómo subir la línea base
+
+Cuando un cambio mejora las cifras:
+
+1. Mide con `SEARCH_EVAL_REPORT` y compara las tablas con las de este README.
+2. Actualiza `baseline.json` con los NDCG@5 nuevos redondeados a 3 decimales, la fecha, el commit y las versiones.
+3. Actualiza la sección «Resultados» y explica la mejora en el PR.
+
+Si cambian los datos (más consultas, otros trabajadores), las cifras dejan de ser comparables con las anteriores: hay que volver a medir la versión de antes con los datos nuevos.
