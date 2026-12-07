@@ -10,13 +10,15 @@ import logging
 import time
 
 from ..serializers import (
+    RecommendationClickSerializer,
     RecommendationRequestSerializer,
     WorkerRecommendationSerializer,
 )
 from ..models import RecommendationLog
 from ..services import RecommendationEngine
+from ..services.recommendation_feedback import WorkerNotInResults, belongs_to, record_click
 from ..services.recommendation_presenter import RecommendationPresenter
-from ..throttles import RecommendationSearchThrottle
+from ..throttles import RecommendationFeedbackThrottle, RecommendationSearchThrottle
 
 logger = logging.getLogger(__name__)
 
@@ -211,4 +213,59 @@ class WorkerRecommendationView(APIView):
             cache_hit=cache_hit,
             user_latitude=filters.get('latitude'),
             user_longitude=filters.get('longitude'),
+        )
+
+
+class RecommendationClickView(APIView):
+    """
+    POST /api/users/workers/recommend/<log_id>/click/
+
+    Records that the client opened a worker from the results of a search
+    (`log_id` comes in the search response). The analytics endpoint turns
+    these clicks into the CTR and the MRR of real use.
+
+    A search keeps one click, the best-ranked one; a click lower in the list
+    changes nothing. The position comes from the results stored with the
+    search, not from the client.
+
+    Request Body:
+        {"worker_id": 12}
+
+    Response (200 OK), the click the search keeps:
+        {"log_id": "uuid", "worker_clicked": 12, "click_position": 0}
+
+    Errors:
+        400: the worker was not in the results of that search
+        404: unknown search, or a search made by another user
+    """
+
+    permission_classes = [permissions.AllowAny]
+    throttle_classes = [RecommendationFeedbackThrottle]
+
+    def post(self, request, log_id):
+        serializer = RecommendationClickSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        log = RecommendationLog.objects.filter(pk=log_id).first()
+        if log is None or not belongs_to(log, request.user):
+            return Response(
+                {'detail': 'Búsqueda no encontrada.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        try:
+            log = record_click(log, serializer.validated_data['worker_id'])
+        except WorkerNotInResults:
+            return Response(
+                {'worker_id': ['El trabajador no estaba en los resultados de esta búsqueda.']},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        return Response(
+            {
+                'log_id': str(log.pk),
+                'worker_clicked': log.worker_clicked_id,
+                'click_position': log.click_position,
+            },
+            status=status.HTTP_200_OK,
         )

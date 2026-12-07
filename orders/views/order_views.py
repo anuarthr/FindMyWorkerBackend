@@ -13,6 +13,7 @@ from django.utils.translation import gettext_lazy as _
 from django.utils import timezone
 
 from users.models import WorkerProfile
+from users.services.recommendation_feedback import record_hire
 from ..models import ServiceOrder, WorkHoursLog
 from ..serializers import (
     ServiceOrderSerializer,
@@ -49,11 +50,23 @@ class ServiceOrderCreateView(generics.CreateAPIView):
 
     def perform_create(self, serializer):
         """Automatically assign current client to the order."""
+        # Not a field of the order: it says which search the client came from.
+        recommendation_log_id = serializer.validated_data.pop('recommendation_log_id', None)
         order = serializer.save(client=self.request.user)
         logger.info(
             f"Order #{order.id} created by {self.request.user.email} "
             f"for worker {order.worker.user.email}"
         )
+        if recommendation_log_id:
+            self._record_hire(recommendation_log_id, order)
+
+    @staticmethod
+    def _record_hire(recommendation_log_id, order):
+        """Count the order as a hire of that search; never fail the order for it."""
+        try:
+            record_hire(recommendation_log_id, order)
+        except Exception:
+            logger.exception(f"Order #{order.id}: could not record the hire in the search log")
 
 
 class ServiceOrderListView(generics.ListAPIView):

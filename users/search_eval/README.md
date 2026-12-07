@@ -119,7 +119,7 @@ El frontend usa `tfidf` cuando el cliente no comparte su ubicación y `hybrid` c
 
 ## Limitaciones
 
-- Los datos son sintéticos y los escribió la misma persona que diseñó la regla de relevancia. Las cifras dicen si el buscador coincide con esas etiquetas, no si un cliente real queda satisfecho. Para eso hacen falta los clics: `RecommendationLog` tiene los campos (`worker_clicked`, `click_position`, `worker_hired`), pero hoy ningún código de la aplicación los rellena.
+- Los datos son sintéticos y los escribió la misma persona que diseñó la regla de relevancia. Las cifras dicen si el buscador coincide con esas etiquetas, no si un cliente real queda satisfecho. Para eso están los clics y las contrataciones que la aplicación guarda en `RecommendationLog` (`worker_clicked`, `click_position`, `worker_hired`), descritos en la sección 6.2 de `docs/RECOMMENDATION_ARCHITECTURE.md`.
 - 100 consultas y 46 trabajadores es poco: una diferencia de un par de centésimas entre dos versiones puede ser ruido.
 - La regla no distingue entre dos trabajadores con la misma relevancia (por ejemplo, por valoración), así que no premia ni castiga ese orden.
 - No mide la proximidad, porque las consultas no llevan ubicación.

@@ -395,15 +395,29 @@ MRR = 1/1 = 1.0 (primer resultado correcto)
 
 ### 6.2 Métricas Online (A/B Testing)
 
+Salen de `RecommendationLog`, que guarda cada búsqueda con los trabajadores que devolvió, en orden (`top_worker_ids`). El frontend registra lo que el cliente hace con esa lista:
+
+- **Clic:** al abrir un perfil desde los resultados, `POST /api/users/workers/recommend/{log_id}/click/` guarda el trabajador (`worker_clicked`) y su posición (`click_position`, desde 0). La posición sale de `top_worker_ids`, no del cliente. Cada búsqueda guarda un solo clic, el mejor situado, porque el MRR cuenta el primer resultado útil de la lista.
+- **Contratación:** la orden que el cliente crea desde ese perfil lleva el `log_id` en `recommendation_log_id`, y la búsqueda guarda el trabajador en `worker_hired`. Cuenta la primera orden de cada búsqueda. Llegar al perfil desde los resultados también es un clic, así que la orden lo guarda si el clic no llegó. Si el `log_id` no vale (mal formado, de otro cliente o de una búsqueda donde no salía ese trabajador), la orden se crea igual y no se registra nada.
+
+El endpoint de analytics (`GET /api/users/workers/recommendation-analytics/`) lo agrega por periodo y por estrategia:
+
 **Click-Through Rate (CTR):**
 ```
-CTR = clicks / impresiones
+CTR = búsquedas con clic / búsquedas
 ```
 
-**Conversion Rate:**
+**Conversión:**
 ```
-Conversion = contrataciones / clicks
+Conversión = búsquedas con contratación / búsquedas
 ```
+
+**MRR de los clics:**
+```
+MRR = media de 1 / (click_position + 1) entre las búsquedas con clic
+```
+
+Las estrategias no se reparten al azar: el frontend pide `hybrid` cuando conoce la ubicación del cliente y `tfidf` cuando no. La comparación por estrategia mezcla el efecto de la estrategia con el de tener ubicación.
 
 **Response Time:**
 ```
@@ -426,7 +440,7 @@ Medido el 7 de diciembre de 2026 sobre el commit `e092cbc` (100 consultas, top_n
 
 La primera medición (4 de diciembre de 2026, sobre `d282a49`) encontró que TF-IDF devolvía los resultados en el orden de la base y no por similitud; el commit `90a54be` los ordena por similitud y su NDCG@5 pasó de 0.456 a 0.466. También encontró que el 18 % de las consultas no recibía nada porque TF-IDF solo casaba palabras idénticas («nevera» no casaba con «neveras»); el commit `5f0b5b2` compara las formas de las palabras (sección 4.4), y con eso ninguna consulta se queda sin resultados y el NDCG@5 sube a 0.720 con TF-IDF y a 0.738 con el híbrido. El corrector de ortografía (commit `e092cbc`, sección 4.5) apenas cambia estas consultas, que están bien escritas: el NDCG@5 se queda igual con TF-IDF y con el híbrido, y el del fallback sube de 0.286 a 0.291. El detalle está en `users/search_eval/README.md`.
 
-El CTR y la latencia no se miden offline. El CTR necesita registrar los clics: `RecommendationLog` tiene los campos, pero hoy ningún código los rellena.
+El CTR, la conversión y la latencia no se miden offline: salen del uso real, con el registro de la sección 6.2. Aquí todavía no hay cifras de uso real.
 
 ---
 

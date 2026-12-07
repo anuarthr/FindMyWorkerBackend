@@ -372,6 +372,20 @@ class RecommendationResponseSerializer(serializers.Serializer):
     log_id = serializers.UUIDField(help_text="ID del log de esta recomendación", required=False)
 
 
+class RecommendationClickSerializer(serializers.Serializer):
+    """
+    Body of POST /api/users/workers/recommend/<log_id>/click/.
+
+    Only the worker: the position comes from the results stored with the
+    search, so the client cannot report a position the list did not have.
+    """
+
+    worker_id = serializers.IntegerField(
+        min_value=1,
+        help_text="ID del perfil del trabajador que el cliente abrió desde los resultados",
+    )
+
+
 class RecommendationAnalyticsSerializer(serializers.Serializer):
     """
     Serializer para métricas y analytics del sistema de recomendación.

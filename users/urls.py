@@ -3,6 +3,7 @@ from .views import (
     ManageUserView,
     # Sistema de Recomendación (HU2)
     WorkerRecommendationView,
+    RecommendationClickView,
     RecommendationAnalyticsView,
     RecommendationHealthView,
     # Dashboard Administrativo (HU8)
@@ -26,6 +27,13 @@ urlpatterns = [
         'workers/recommend/',
         WorkerRecommendationView.as_view(),
         name='worker-recommend'
+    ),
+    
+    # Clic en un resultado de una búsqueda (CTR y MRR de uso real)
+    path(
+        'workers/recommend/<uuid:log_id>/click/',
+        RecommendationClickView.as_view(),
+        name='worker-recommend-click'
     ),
     
     # Analytics y métricas del sistema

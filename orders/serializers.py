@@ -30,6 +30,18 @@ class ServiceOrderSerializer(serializers.ModelSerializer):
         read_only=True
     )
 
+    # Búsqueda de la que sale la orden: el `log_id` de
+    # POST /api/users/workers/recommend/. Solo sirve para medir la conversión
+    # del buscador, así que si falta, está mal formado o no es del cliente,
+    # la orden se crea igual. La vista lo saca antes de guardar.
+    recommendation_log_id = serializers.CharField(
+        write_only=True,
+        required=False,
+        allow_null=True,
+        allow_blank=True,
+        max_length=64,
+    )
+
     class Meta:
         model = ServiceOrder
         fields = [
@@ -44,7 +56,8 @@ class ServiceOrderSerializer(serializers.ModelSerializer):
             'status_display',
             'agreed_price',
             'created_at',
-            'updated_at'
+            'updated_at',
+            'recommendation_log_id',
         ]
         read_only_fields = ['client', 'status', 'agreed_price', 'created_at', 'updated_at']
 

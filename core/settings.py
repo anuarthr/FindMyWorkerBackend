@@ -304,6 +304,7 @@ REST_FRAMEWORK = {
         # Throttling para sistema de recomendación (HU2)
         'recommendation_search': '60/min',       # Búsquedas de recomendación
         'recommendation_search_anon': '20/min',  # Búsquedas anónimas
+        'recommendation_feedback': '60/min',     # Clics en los resultados
         'recommendation_analytics': '30/min',    # Analytics/métricas
         'recommendation_health': '10/min',       # Health checks
         # Recuperación de contraseña: limita el envío de correos y los intentos
