@@ -479,6 +479,8 @@ Para detalles de arquitectura, decisiones técnicas y fundamentos teóricos:
 
 📖 [TECHNICAL_DECISIONS.md](docs/TECHNICAL_DECISIONS.md) - Decisiones técnicas y patrones aplicados
 
+📖 [MCP_SERVER.md](docs/MCP_SERVER.md) - Servidor MCP: buscar trabajadores y pedir servicios desde un asistente de IA
+
 ---
 
 ## 👥 Contribuidores

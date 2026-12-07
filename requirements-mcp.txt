@@ -1,0 +1,9 @@
+# MCP server (mcp_server/, docs/MCP_SERVER.md).
+# Apart from requirements.txt on purpose: Render installs requirements.txt to deploy the
+# backend, and the MCP server does not run there. CI installs both files.
+# It needs Python 3.11 or newer, and nothing from requirements.txt to run (no Django, no GDAL):
+# it only talks to the backend over HTTP. Its tests run inside the Django test suite.
+mcp==2.3.0
+# httpx2 is also a dependency of mcp; pinned because mcp_server/api.py uses it directly.
+# 2.18.0 (2026-12-04) and not 2.18.1, published the day this file was written (2026-12-07).
+httpx2==2.18.0

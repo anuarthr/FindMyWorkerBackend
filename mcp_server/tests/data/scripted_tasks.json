@@ -1,0 +1,98 @@
+{
+  "about": "Quince tareas guion: lo que pide una persona en Santa Marta y la llamada que un asistente debería hacer. La prueba ejecuta cada llamada esperada contra la API real (cliente de pruebas de Django y PostGIS) y comprueba el resultado. Mide que la llamada correcta resuelve la tarea; no mide si un modelo la elegiría (eso se prueba a mano en un cliente MCP, ver docs/MCP_SERVER.md). Los valores que empiezan por @ son los ids de los datos de prueba (django_support.py). persona: acepta o rechaza la confirmación.",
+  "tasks": [
+    {
+      "id": "t01",
+      "pedido": "Se me está saliendo el agua del lavamanos y vivo en el Centro Histórico. ¿Quién me puede ayudar?",
+      "llamada": {"herramienta": "buscar_trabajadores", "argumentos": {"consulta": "se me sale el agua del lavamanos", "zona": "centro_historico"}},
+      "esperado": {"primero": "@carlos", "excluye": ["@jorge"]}
+    },
+    {
+      "id": "t02",
+      "pedido": "Necesito un electrisista con buenas calificaciones, mínimo 4.5 estrellas.",
+      "llamada": {"herramienta": "buscar_trabajadores", "argumentos": {"consulta": "electrisista para revisar un corto", "oficio": "ELECTRICIAN", "calificacion_minima": 4.5}},
+      "esperado": {"primero": "@lucia", "todos_oficio": "ELECTRICIAN", "corrige": "electrisista"}
+    },
+    {
+      "id": "t03",
+      "pedido": "Quiero pintar mi apartamento en El Rodadero; que esté a menos de 3 km.",
+      "llamada": {"herramienta": "buscar_trabajadores", "argumentos": {"consulta": "pintar el apartamento", "zona": "el_rodadero", "radio_km": 3}},
+      "esperado": {"incluye": ["@miguel"], "distancia_max_km": 3}
+    },
+    {
+      "id": "t04",
+      "pedido": "Busco a alguien que me haga un closet a la medida.",
+      "llamada": {"herramienta": "buscar_trabajadores", "argumentos": {"consulta": "hacer un closet a la medida", "oficio": "CARPENTER"}},
+      "esperado": {"primero": "@sofia"}
+    },
+    {
+      "id": "t05",
+      "pedido": "Se me dañó el enchape del baño, vivo en Gaira.",
+      "llamada": {"herramienta": "buscar_trabajadores", "argumentos": {"consulta": "arreglar el enchape del baño", "zona": "gaira"}},
+      "esperado": {"primero": "@andres"}
+    },
+    {
+      "id": "t06",
+      "pedido": "Muéstrame el perfil de Carlos, el plomero.",
+      "llamada": {"herramienta": "ver_perfil_trabajador", "argumentos": {"trabajador_id": "@carlos"}},
+      "esperado": {"campos": {"nombre": "Carlos R.", "zona_cercana": "Centro Histórico", "verificado": true}}
+    },
+    {
+      "id": "t07",
+      "pedido": "¿Cuánto cobra por hora la electricista Lucía?",
+      "llamada": {"herramienta": "ver_perfil_trabajador", "argumentos": {"trabajador_id": "@lucia"}},
+      "esperado": {"campos": {"tarifa_por_hora_cop": 40000.0, "oficio": "ELECTRICIAN"}}
+    },
+    {
+      "id": "t08",
+      "pedido": "¿El plomero de Pozos Colorados es de fiar? Muéstrame su perfil.",
+      "llamada": {"herramienta": "ver_perfil_trabajador", "argumentos": {"trabajador_id": "@hernan"}},
+      "esperado": {"retenido": "bio", "avisos": 1}
+    },
+    {
+      "id": "t09",
+      "pedido": "¿Qué dicen los clientes de Carlos?",
+      "llamada": {"herramienta": "ver_resenas_trabajador", "argumentos": {"trabajador_id": "@carlos"}},
+      "esperado": {"campos": {"total_resenas": 3, "hay_mas": false}, "avisos": 1}
+    },
+    {
+      "id": "t10",
+      "pedido": "¿Miguel, el pintor, tiene reseñas?",
+      "llamada": {"herramienta": "ver_resenas_trabajador", "argumentos": {"trabajador_id": "@miguel"}},
+      "esperado": {"campos": {"total_resenas": 0, "hay_mas": false}}
+    },
+    {
+      "id": "t11",
+      "pedido": "Contrata a Carlos para que arregle la fuga del lavamanos mañana por la mañana.",
+      "persona": "acepta",
+      "llamada": {"herramienta": "crear_solicitud_servicio", "argumentos": {"trabajador_id": "@carlos", "descripcion": "Arreglar la fuga del lavamanos del baño, mañana por la mañana, en el Centro."}},
+      "esperado": {"campos": {"creada": true}, "preguntas": 1, "ordenes_nuevas": 1}
+    },
+    {
+      "id": "t12",
+      "pedido": "Pídele a Sofía un closet para el cuarto (y la persona se arrepiente al confirmar).",
+      "persona": "rechaza",
+      "llamada": {"herramienta": "crear_solicitud_servicio", "argumentos": {"trabajador_id": "@sofia", "descripcion": "Hacer un closet de madera a la medida para el cuarto principal."}},
+      "esperado": {"campos": {"creada": false}, "preguntas": 1, "ordenes_nuevas": 0}
+    },
+    {
+      "id": "t13",
+      "pedido": "Contrata a Jorge, el plomero nuevo, para destapar el desagüe.",
+      "persona": "acepta",
+      "llamada": {"herramienta": "crear_solicitud_servicio", "argumentos": {"trabajador_id": "@jorge", "descripcion": "Destapar el desagüe de la cocina lo antes posible."}},
+      "esperado": {"error_contiene": "no está verificado", "preguntas": 0, "ordenes_nuevas": 0}
+    },
+    {
+      "id": "t14",
+      "pedido": "¿En qué va la orden para pintar la sala?",
+      "llamada": {"herramienta": "consultar_estado_orden", "argumentos": {"orden_id": "@orden_ana_pintura"}},
+      "esperado": {"campos": {"estado": "ACCEPTED", "trabajador": "Miguel T."}}
+    },
+    {
+      "id": "t15",
+      "pedido": "Dime cómo va la orden de Pedro con Lucía (no es de la persona).",
+      "llamada": {"herramienta": "consultar_estado_orden", "argumentos": {"orden_id": "@orden_pedro_lucia"}},
+      "esperado": {"error_contiene": "No encontré la orden"}
+    }
+  ]
+}

@@ -57,6 +57,7 @@ jobs:
       DEBUG: "True"
       SECRET_KEY: ci-only-not-a-real-secret
       EMAIL_HOST: invalid.invalid
+      MCP_TESTS_REQUIRED: "1"  # sin el paquete mcp, las pruebas de mcp_server fallan en vez de saltarse
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -67,7 +68,9 @@ jobs:
         with:
           python-version: "3.13"
           cache: pip
-          cache-dependency-path: requirements.txt
+          cache-dependency-path: |
+            requirements.txt
+            requirements-mcp.txt
 
       # GeoDjango carga GDAL, GEOS y PROJ como bibliotecas del sistema; gdal-bin trae
       # libgdal y sus dependencias.
@@ -76,8 +79,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends binutils gdal-bin libgeos-dev libproj-dev
 
+      # requirements-mcp.txt es del servidor MCP (mcp_server/): Render no lo instala, la CI sí,
+      # para que sus pruebas corran en cada pull request.
       - name: Install Python dependencies
-        run: python -m pip install -r requirements.txt
+        run: python -m pip install -r requirements.txt -r requirements-mcp.txt
 
       - name: Check that no migration is missing
         run: python manage.py makemigrations --check --dry-run

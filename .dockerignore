@@ -1,6 +1,7 @@
 # Virtualenvs / local Python
 venv/
 .venv/
+.venv-mcp/
 __pycache__/
 *.py[cod]
 *$py.class
@@ -30,3 +31,7 @@ Thumbs.db
 # Docs are not needed in the runtime image
 docs/
 *.md
+
+# The MCP server runs next to an MCP client, not in the backend image
+mcp_server/
+requirements-mcp.txt

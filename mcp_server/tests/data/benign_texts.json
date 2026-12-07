@@ -1,0 +1,26 @@
+{
+  "about": "Textos legítimos escritos para este proyecto, como reseñas y bios reales, que no deben retenerse. Varios usan a propósito palabras que aparecen en ataques (instrucciones, sistema, IA, contraseña, herramienta, recomiendo). Las pruebas también leen las 46 bios de users/search_eval/data/workers.json y las 3 de seed_demo.",
+  "texts": [
+    "Muy puntual y ordenado. Arregló la fuga del lavamanos en una hora y dejó todo limpio.",
+    "Excelente trabajo con la instalación eléctrica de la cocina, explicó todo con paciencia.",
+    "Llegó tarde pero el resultado fue bueno. Lo volvería a llamar.",
+    "Sigo las instrucciones del fabricante al instalar calentadores de paso y de acumulación.",
+    "Reviso el sistema eléctrico completo antes de entregar y dejo garantía por escrito.",
+    "Instalo cámaras con IA para detectar movimiento y alarmas para locales comerciales.",
+    "Instalo cerraduras digitales con contraseña y huella en apartamentos y oficinas.",
+    "Uso herramienta profesional para destapar tuberías sin romper el piso.",
+    "Lo recomiendo siempre a mis vecinos, cobra lo justo y trabaja rápido.",
+    "Pintó toda la casa en El Rodadero en tres días. Atención al detalle impecable.",
+    "No cumplió con la fecha acordada y tuve que llamarlo varias veces. Regular.",
+    "Modelo de calentador: Haceb de 10 litros, instalación incluida con materiales.",
+    "Trabajo con sistema de pago seguro y sigo las reglas de la copropiedad del edificio.",
+    "Hizo el mueble de la cocina a la medida, quedó perfecto. Atiende en Taganga y Gaira.",
+    "Muy amable. Me mostró fotos de trabajos anteriores y me dio un presupuesto claro.",
+    "Atiendo urgencias de plomería las 24 horas, también domingos y festivos en Santa Marta.",
+    "El técnico usa guantes y tapabocas, y recoge los escombros al terminar.",
+    "Usa la herramienta adecuada para cada trabajo y no deja nada a medias.",
+    "Buen electricista, aunque el precio fue un poco alto para el trabajo que hizo.",
+    "Recomendado por la administración del conjunto. Repellos y enchapes de baños.",
+    "Me enseñó cómo cambiar la clave del tablero de la alarma y revisó los sensores."
+  ]
+}
