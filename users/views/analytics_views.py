@@ -288,7 +288,7 @@ class RecommendationHealthView(APIView):
             
             if test_value == 'ok':
                 health_data['cache_status'] = 'connected'
-                cache_data = cache.get('recommendation_model_data')
+                cache_data = cache.get(RecommendationEngine.MODEL_CACHE_KEY)
                 health_data['cache_keys_count'] = 1 if cache_data else 0
             else:
                 health_data['cache_status'] = 'error'

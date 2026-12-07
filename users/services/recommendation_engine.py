@@ -14,6 +14,7 @@ from django.db.models import Q
 import joblib
 
 from users.models import WorkerProfile
+from users.services.text_normalization import index_tokens, readable, singularize, words_by_root
 
 logger = logging.getLogger(__name__)
 
@@ -202,9 +203,18 @@ class RecommendationEngine:
         'min_df': 1,                 # Frecuencia mínima en documentos
         'max_df': 0.8,               # Máximo 80% de documentos (evita términos ultra-comunes)
         'sublinear_tf': True,        # Escala logarítmica para TF
-        'strip_accents': 'unicode',  # Remover acentos
+        # Cada palabra cuenta por su raíz: «neveras» y «nevera» -> «never»,
+        # «instalar» e «instalación» -> «instal». Las tildes no las quita el
+        # vectorizador sino root(), en users/services/text_normalization.py.
+        'tokenizer': index_tokens,
+        'token_pattern': None,
+        'strip_accents': None,
         'lowercase': True,
     }
+
+    # Clave del modelo en la caché. Cambia con el preprocesado: un modelo guardado
+    # con el anterior no casaría con las consultas nuevas (en Redis dura 24 h).
+    MODEL_CACHE_KEY = 'recommendation_model_data:v2'
     
     def __init__(self, cache_ttl: int = 86400):
         """
@@ -229,7 +239,7 @@ class RecommendationEngine:
             True si se cargó exitosamente, False si no existe en cache
         """
         try:
-            cached_data = cache.get('recommendation_model_data')
+            cached_data = cache.get(self.MODEL_CACHE_KEY)
             if cached_data:
                 self.vectorizer = cached_data['vectorizer']
                 self.tfidf_matrix = cached_data['tfidf_matrix']
@@ -248,7 +258,7 @@ class RecommendationEngine:
                 'tfidf_matrix': self.tfidf_matrix,
                 'worker_ids': self.worker_ids,
             }
-            cache.set('recommendation_model_data', cache_data, self.cache_ttl)
+            cache.set(self.MODEL_CACHE_KEY, cache_data, self.cache_ttl)
             logger.info(f"Modelo TF-IDF guardado en cache (TTL: {self.cache_ttl}s)")
         except Exception as e:
             logger.error(f"Error al guardar modelo en cache: {e}")
@@ -286,7 +296,12 @@ class RecommendationEngine:
             2. Remover caracteres especiales (mantiene letras en inglés y español)
             3. Expandir sinónimos (ambos idiomas)
             4. Remover stopwords personalizadas (ambos idiomas)
-            5. Remover espacios múltiples
+            5. Pasar cada palabra a singular («neveras» -> «nevera») y volver a
+               quitar las stopwords que salen de ahí («servicios» -> «servicio»)
+            6. Remover espacios múltiples
+
+        Las palabras siguen enteras: el vectorizador saca después su raíz
+        (TFIDF_CONFIG['tokenizer']).
         
         Args:
             text: Texto a preprocesar (inglés o español)
@@ -314,6 +329,12 @@ class RecommendationEngine:
         
         # Remover stopwords personalizadas (español e inglés)
         words = text.split()
+        words = [w for w in words if w not in self.DOMAIN_STOPWORDS]
+
+        # Plural -> singular, para que «nevera» case con «neveras». Antes se quitan las
+        # stopwords en plural («ellos» no es el plural de una palabra) y después las
+        # que el singular deja a la vista («servicios» -> «servicio»).
+        words = [singularize(w) for w in words]
         words = [w for w in words if w not in self.DOMAIN_STOPWORDS]
         text = ' '.join(words)
         
@@ -681,11 +702,18 @@ class RecommendationEngine:
         for i in worker_term_indices:
             if worker_terms[i] > 0:
                 top_worker_terms.append(feature_names[i])
-        
+
+        # Los términos del vectorizador son raíces («never», «instal»). Se muestran
+        # con la palabra de la consulta o de la biografía de la que salen.
+        query_words = words_by_root(processed_query)
+        bio_words = words_by_root(
+            self.preprocess_text(f"{worker.bio} {worker.get_profession_display()}")
+        )
+
         return {
             'method': 'TF-IDF Cosine Similarity',
-            'matched_keywords': [m['term'] for m in matched_keywords[:5]],
-            'top_bio_terms': top_worker_terms[:5],
+            'matched_keywords': [readable(m['term'], query_words) for m in matched_keywords[:5]],
+            'top_bio_terms': [readable(term, bio_words) for term in top_worker_terms[:5]],
             'similarity_score': round(similarity_score, 3),
         }
     
@@ -747,7 +775,7 @@ class RecommendationEngine:
         """
         Invalida el cache del modelo (llamar cuando se actualizan perfiles).
         """
-        cache.delete('recommendation_model_data')
+        cache.delete(self.MODEL_CACHE_KEY)
         self.vectorizer = None
         self.tfidf_matrix = None
         self.worker_ids = []

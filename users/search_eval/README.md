@@ -81,30 +81,30 @@ SEARCH_EVAL_REPORT=/ruta/informe.md python manage.py test users.tests.test_searc
 
 ## Resultados
 
-Medido el 7 de diciembre de 2026 sobre el commit `7ba0fd9` (Python 3.13.2, scikit-learn 1.8.0), sin ubicación del cliente. La primera medición, del 4 de diciembre sobre `d282a49`, es de antes de ordenar TF-IDF por similitud (punto 1 de «Lo que muestra la medición»).
+Medido el 7 de diciembre de 2026 sobre el commit `5f0b5b2` (Python 3.13.2, scikit-learn 1.8.0), sin ubicación del cliente. Las mediciones anteriores son de antes de dos arreglos: la del 4 de diciembre sobre `d282a49`, de antes de ordenar TF-IDF por similitud (punto 1 de «Lo que muestra la medición»), y la del 7 de diciembre sobre `7ba0fd9`, de antes de comparar las formas de las palabras (punto 2).
 
 Todas (100 consultas):
 
 | Estrategia | NDCG@5 | MRR@10 | P@5 | Recall@10 | Sin resultados |
 |---|---|---|---|---|---|
-| tfidf | 0.466 | 0.638 | 0.338 | 0.393 | 18% |
-| hybrid | 0.488 | 0.653 | 0.350 | 0.389 | 18% |
+| tfidf | 0.720 | 0.926 | 0.476 | 0.610 | 0% |
+| hybrid | 0.738 | 0.932 | 0.498 | 0.602 | 0% |
 | fallback | 0.286 | 0.503 | 0.344 | 0.404 | 0% |
 
 dev (60 consultas):
 
 | Estrategia | NDCG@5 | MRR@10 | P@5 | Recall@10 | Sin resultados |
 |---|---|---|---|---|---|
-| tfidf | 0.469 | 0.657 | 0.290 | 0.354 | 15% |
-| hybrid | 0.492 | 0.682 | 0.300 | 0.349 | 15% |
+| tfidf | 0.696 | 0.896 | 0.440 | 0.593 | 0% |
+| hybrid | 0.724 | 0.922 | 0.463 | 0.578 | 0% |
 | fallback | 0.261 | 0.481 | 0.313 | 0.366 | 0% |
 
 test (40 consultas):
 
 | Estrategia | NDCG@5 | MRR@10 | P@5 | Recall@10 | Sin resultados |
 |---|---|---|---|---|---|
-| tfidf | 0.460 | 0.611 | 0.410 | 0.450 | 22% |
-| hybrid | 0.480 | 0.610 | 0.425 | 0.450 | 22% |
+| tfidf | 0.756 | 0.971 | 0.530 | 0.636 | 0% |
+| hybrid | 0.760 | 0.946 | 0.550 | 0.639 | 0% |
 | fallback | 0.323 | 0.536 | 0.390 | 0.461 | 0% |
 
 El frontend usa `tfidf` cuando el cliente no comparte su ubicación y `hybrid` cuando sí. Sin ubicación, la proximidad vale 0 para todos, así que esta medición no cubre esa parte del híbrido.
@@ -112,8 +112,8 @@ El frontend usa `tfidf` cuando el cliente no comparte su ubicación y `hybrid` c
 ## Lo que muestra la medición
 
 1. **TF-IDF devolvía los resultados desordenados (ya está arreglado).** En la primera medición (4 de diciembre de 2026, sobre `d282a49`), en 57 de las 82 consultas con resultados la puntuación no bajaba de un puesto al siguiente: `_strategy_tfidf` elegía los 30 trabajadores más parecidos a la consulta, pero se quedaba con los 10 primeros en el orden en que los devolvía la base, no por similitud. El commit `90a54be` los ordena por similitud antes de recortar, y ya no sale ninguna consulta desordenada. Medidos los dos motores el 7 de diciembre, el NDCG@5 de tfidf sube de 0.456 a 0.466 (22 consultas mejoran, 22 empeoran y 56 quedan igual) y su MRR@10 baja de 0.653 a 0.638: el orden casi no cambia la calidad, porque lo flojo es la similitud (punto 2). El híbrido toma sus candidatos de ese mismo recorte, pero en estas 100 consultas devuelve las mismas listas antes y después del arreglo.
-2. **El 18 % de las consultas no recibe nada** con TF-IDF ni con el híbrido. TF-IDF solo casa palabras idénticas, y el cliente escribe en singular lo que las biografías dicen en plural: «nevera» y «neveras», «puerta» y «puertas», «chapa» y «chapas», «breaker» y «breakers». También se pierden otras formas del verbo («gotea» y «gotean»), las faltas de ortografía («electrisista») y los sinónimos que no están en la lista («cortar el pasto del patio» frente a «corte de césped» y «patios»).
-3. **El tope del vocabulario todavía no recorta, pero está cerca.** `max_features=1000` cuenta también los pares de palabras. Con las 46 biografías y el oficio que el motor añade a cada una («Plomero», «Electricista»...), el vocabulario tiene 992 términos, así que no deja nada fuera. Con unos pocos trabajadores más empezaría a descartar palabras.
+2. **El 18 % de las consultas no recibía nada; ahora todas reciben algo.** TF-IDF solo casaba palabras idénticas, y el cliente escribe en singular lo que las biografías dicen en plural: «nevera» y «neveras», «puerta» y «puertas», «chapa» y «chapas», «breaker» y «breakers». El commit `5f0b5b2` pasa cada palabra a singular y compara raíces (sección 4.4 de `docs/RECOMMENDATION_ARCHITECTURE.md`). Medido el 7 de diciembre, ninguna consulta se queda sin resultados y el NDCG@5 sube de 0.466 a 0.720 con tfidf (62 consultas mejoran y 11 empeoran) y de 0.488 a 0.738 con el híbrido. Siguen sin casar algunas formas del verbo («gotea» con «gotean» o «goteando»), las faltas de ortografía («electrisista») y los sinónimos que no están en la lista («cortar el pasto del patio» frente a «corte de césped» y «patios»).
+3. **El tope del vocabulario todavía no recorta, pero está cerca.** `max_features=1000` cuenta también los pares de palabras. Con las 46 biografías y el oficio que el motor añade a cada una («Plomero», «Electricista»...), el vocabulario tiene 951 términos (992 antes de comparar raíces; contados el 7 de diciembre), así que no deja nada fuera. Con unos pocos trabajadores más empezaría a descartar palabras.
 4. **El fallback no lee la consulta cuando no reconoce el oficio.** Si `_detect_profession` no encuentra una de sus palabras clave, devuelve los trabajadores mejor valorados de cualquier oficio: la misma lista para «cambiar la chapa de la puerta» que para «cortar el pasto del patio». Por eso nunca se queda sin resultados, pero tiene el NDCG@5 más bajo.
 
 ## Limitaciones
