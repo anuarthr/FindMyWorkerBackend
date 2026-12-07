@@ -27,6 +27,7 @@ from .user_views import (
 # ML Recommendations
 from .recommendation_views import (
     WorkerRecommendationView,
+    RecommendationClickView,
 )
 
 # Analytics & Monitoring
@@ -53,6 +54,7 @@ __all__ = [
     'WorkerAdminViewSet',
     # Recommendations
     'WorkerRecommendationView',
+    'RecommendationClickView',
     # Analytics
     'RecommendationAnalyticsView',
     'RecommendationHealthView',

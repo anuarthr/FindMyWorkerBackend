@@ -37,6 +37,18 @@ class RecommendationSearchAnonThrottle(AnonRateThrottle):
     scope = 'recommendation_search_anon'
 
 
+class RecommendationFeedbackThrottle(UserRateThrottle):
+    """
+    Throttle para registrar clics en los resultados de una búsqueda.
+
+    Rate: 60 requests/minuto
+
+    Cada búsqueda guarda un solo clic, así que no hace falta más que para
+    buscar; el límite evita que alguien llene la base de peticiones.
+    """
+    scope = 'recommendation_feedback'
+
+
 class RecommendationAnalyticsThrottle(UserRateThrottle):
     """
     Throttle para el endpoint de analytics/métricas.

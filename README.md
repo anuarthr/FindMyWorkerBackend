@@ -109,6 +109,7 @@ POST /api/orders/{id}/work-hours/{log_id}/approve/
 ### Sistema de Recomendación (HU2)
 ```
 POST   /api/users/workers/recommend/                  # Búsqueda semántica
+POST   /api/users/workers/recommend/{log_id}/click/   # Clic en un resultado
 GET    /api/users/workers/recommendation-analytics/   # Métricas (admin)
 GET    /api/users/workers/recommendation-health/      # Health check
 ```

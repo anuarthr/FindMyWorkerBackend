@@ -1058,6 +1058,8 @@ POST /api/users/workers/recommend/
 
 Sugerencia para la interfaz: si no va vacío, mostrar «Resultados para *electricista*». Una palabra bien escrita que no sale en ninguna biografía también puede cambiarse («soldar» → «solar»), y así quien busca lo ve.
 
+`log_id` identifica la búsqueda. El frontend lo manda al registrar el clic en un resultado (5.4) y al crear la orden con ese trabajador (6.1); con eso el endpoint de analytics (5.3) calcula el CTR, el MRR y la conversión del uso real.
+
 **Errores Comunes:**
 
 **400 Bad Request - Query muy corto:**
@@ -1161,6 +1163,45 @@ GET /api/users/workers/recommendation-analytics/?days=30
 
 ---
 
+### 5.4 Registrar un Clic en un Resultado
+
+```http
+POST /api/users/workers/recommend/{log_id}/click/
+```
+
+**Headers:** `Authorization: Bearer {token}` si la búsqueda se hizo con sesión. Una búsqueda anónima acepta clics sin sesión: basta con su `log_id`.
+
+**Request Body:**
+
+```json
+{
+  "worker_id": 5
+}
+```
+
+`worker_id` es el `id` del trabajador en `recommendations`. La posición no se manda: el backend la saca de los resultados guardados con la búsqueda.
+
+**Response (200 OK):** el clic con el que se queda la búsqueda.
+
+```json
+{
+  "log_id": "550e8400-e29b-41d4-a716-446655440000",
+  "worker_clicked": 5,
+  "click_position": 0
+}
+```
+
+Cada búsqueda guarda un solo clic, el mejor situado (`click_position` empieza en 0), porque el MRR cuenta el primer resultado útil de la lista. Un clic más abajo que el guardado no cambia nada y la respuesta devuelve el que ya estaba.
+
+Sugerencia para la interfaz: mandarlo al abrir el perfil desde un resultado, sin esperar la respuesta y sin mostrar sus errores. Un clic que no llega solo resta una medición.
+
+**Errores:**
+
+- `400 Bad Request`: falta `worker_id`, o el trabajador no estaba en los resultados de esa búsqueda o ya no existe.
+- `404 Not Found`: la búsqueda no existe o la hizo otro usuario.
+
+---
+
 ## 6. Órdenes de Servicio
 
 ### 6.1 Crear Orden
@@ -1176,9 +1217,12 @@ POST /api/orders/
 ```json
 {
   "worker": 5,
-  "description": "Reparación de fuga en baño principal"
+  "description": "Reparación de fuga en baño principal",
+  "recommendation_log_id": "550e8400-e29b-41d4-a716-446655440000"
 }
 ```
+
+`recommendation_log_id` es opcional: el `log_id` de la búsqueda desde la que el cliente llegó al trabajador (5.1). La orden cuenta como contratación de esa búsqueda en el endpoint de analytics, y también como clic si el clic no llegó. Solo cuenta la primera orden de cada búsqueda. Si falta, está mal formado, es de otro cliente o el trabajador no estaba en los resultados, la orden se crea igual y no se registra nada. No vuelve en la respuesta.
 
 **Response (201 Created):**
 
