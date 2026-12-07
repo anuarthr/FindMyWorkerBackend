@@ -204,8 +204,8 @@ class RecommendationEngine:
         'max_df': 0.8,               # Máximo 80% de documentos (evita términos ultra-comunes)
         'sublinear_tf': True,        # Escala logarítmica para TF
         # Cada palabra cuenta por su raíz: «neveras» y «nevera» -> «never»,
-        # «instalar» e «instalación» -> «instal». index_tokens quita las tildes
-        # después de sacar la raíz, porque el stemmer las necesita.
+        # «instalar» e «instalación» -> «instal». Las tildes no las quita el
+        # vectorizador sino root(), en users/services/text_normalization.py.
         'tokenizer': index_tokens,
         'token_pattern': None,
         'strip_accents': None,
