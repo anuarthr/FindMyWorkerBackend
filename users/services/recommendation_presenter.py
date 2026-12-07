@@ -1,4 +1,4 @@
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional
 from decimal import Decimal
 
 
@@ -88,7 +88,8 @@ class RecommendationPresenter:
         recommendations_serialized: List[Dict],
         elapsed_ms: float,
         cache_hit: bool,
-        log_id: str
+        log_id: str,
+        spelling_corrections: Optional[Dict[str, str]] = None,
     ) -> Dict[str, Any]:
         """
         Build the final API response structure.
@@ -101,12 +102,15 @@ class RecommendationPresenter:
             elapsed_ms: Response time in milliseconds
             cache_hit: Whether result came from cache
             log_id: UUID of the recommendation log
+            spelling_corrections: Words of the query that were corrected
+                before searching ({"electrisista": "electricista"})
             
         Returns:
             Complete API response dict
         """
         return {
             'query': query,
+            'spelling_corrections': spelling_corrections or {},
             'processed_query': processed_query,
             'strategy_used': strategy,
             'total_results': len(recommendations_serialized),

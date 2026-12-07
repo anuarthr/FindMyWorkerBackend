@@ -5,7 +5,7 @@ from typing import List, Dict, Tuple, Optional
 from decimal import Decimal
 
 import numpy as np
-from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.feature_extraction.text import TfidfVectorizer, strip_accents_unicode
 from sklearn.metrics.pairwise import cosine_similarity
 from django.core.cache import cache
 from django.contrib.gis.geos import Point
@@ -14,6 +14,7 @@ from django.db.models import Q
 import joblib
 
 from users.models import WorkerProfile
+from users.services.spelling import SpellingCorrector
 from users.services.text_normalization import index_tokens, readable, singularize, words_by_root
 
 logger = logging.getLogger(__name__)
@@ -177,6 +178,17 @@ class RecommendationEngine:
     
     # Combinar sinónimos de ambos idiomas
     SYNONYMS = {**SYNONYMS_ES, **SYNONYMS_EN}
+
+    # Palabras que delatan el oficio en una consulta («quiero pintar mi casa» ->
+    # PAINTER). _detect_profession las compara sin tildes: «tuberia» cuenta como
+    # «tubería».
+    PROFESSION_KEYWORDS = {
+        'PLUMBER': ['plomero', 'fontanero', 'gasfiter', 'tubería', 'fuga'],
+        'ELECTRICIAN': ['electricista', 'luz', 'electricidad', 'cableado'],
+        'MASON': ['albañil', 'construcción', 'mampostería', 'obra'],
+        'PAINTER': ['pintor', 'pintura', 'pintar', 'pintando', 'barniz'],
+        'CARPENTER': ['carpintero', 'carpintería', 'madera', 'mueble'],
+    }
     
     # Pesos para estrategia híbrida (deben sumar 1.0).
     # Cuando la query menciona un oficio, la coincidencia de categoría pesa fuerte
@@ -212,9 +224,10 @@ class RecommendationEngine:
         'lowercase': True,
     }
 
-    # Clave del modelo en la caché. Cambia con el preprocesado: un modelo guardado
-    # con el anterior no casaría con las consultas nuevas (en Redis dura 24 h).
-    MODEL_CACHE_KEY = 'recommendation_model_data:v2'
+    # Clave del modelo en la caché. Cambia con el preprocesado o con lo que se
+    # guarda: un modelo guardado con el anterior no casaría con las consultas nuevas
+    # (en Redis dura 24 h). v3: el corrector de ortografía va con el modelo.
+    MODEL_CACHE_KEY = 'recommendation_model_data:v3'
     
     def __init__(self, cache_ttl: int = 86400):
         """
@@ -227,6 +240,7 @@ class RecommendationEngine:
         self.vectorizer = None
         self.tfidf_matrix = None
         self.worker_ids = []
+        self.spelling = None  # SpellingCorrector con el vocabulario del corpus
         
         # Intentar cargar modelo desde cache
         self._load_from_cache()
@@ -244,6 +258,7 @@ class RecommendationEngine:
                 self.vectorizer = cached_data['vectorizer']
                 self.tfidf_matrix = cached_data['tfidf_matrix']
                 self.worker_ids = cached_data['worker_ids']
+                self.spelling = cached_data.get('spelling')
                 logger.info("Modelo TF-IDF cargado desde cache exitosamente")
                 return True
         except Exception as e:
@@ -257,6 +272,7 @@ class RecommendationEngine:
                 'vectorizer': self.vectorizer,
                 'tfidf_matrix': self.tfidf_matrix,
                 'worker_ids': self.worker_ids,
+                'spelling': self.spelling,
             }
             cache.set(self.MODEL_CACHE_KEY, cache_data, self.cache_ttl)
             logger.info(f"Modelo TF-IDF guardado en cache (TTL: {self.cache_ttl}s)")
@@ -342,6 +358,36 @@ class RecommendationEngine:
         text = re.sub(r'\s+', ' ', text).strip()
         
         return text
+
+    def preprocess_query(self, query: str) -> Tuple[str, Dict[str, str]]:
+        """
+        Prepara una consulta para buscar: corrige sus faltas de ortografía con el
+        vocabulario del corpus (users/services/spelling.py) y la pasa por
+        preprocess_text. Sin modelo entrenado no corrige nada.
+
+        Returns:
+            (consulta preprocesada, {palabra escrita: corrección})
+
+        Examples:
+            >>> engine.preprocess_query("Electrisista urgente")
+            ("electricista urgente eléctrico luz cableado instalación eléctrica "
+             "emergencia rápido inmediato", {"electrisista": "electricista"})
+        """
+        corrections = {}
+        if self.spelling is not None:
+            query, corrections = self.spelling.correct(query)
+        return self.preprocess_text(query), corrections
+
+    def _spelling_vocabulary(self) -> set:
+        """Palabras del motor que el corrector conoce aunque no salgan en el corpus."""
+        words = set()
+        for word, synonyms in self.SYNONYMS.items():
+            words.add(word)
+            for synonym in synonyms:
+                words.update(synonym.split())
+        for keywords in self.PROFESSION_KEYWORDS.values():
+            words.update(keywords)
+        return words
     
     def train_model(self, force_retrain: bool = False) -> Dict[str, any]:
         """
@@ -404,6 +450,11 @@ class RecommendationEngine:
         self.vectorizer = TfidfVectorizer(**tfidf_config)
         self.tfidf_matrix = self.vectorizer.fit_transform(corpus)
         self.worker_ids = worker_ids
+        self.spelling = SpellingCorrector(
+            corpus,
+            extra_words=self._spelling_vocabulary(),
+            stopwords=self.DOMAIN_STOPWORDS,
+        )
         
         # Guardar en cache
         self._save_to_cache()
@@ -453,8 +504,8 @@ class RecommendationEngine:
             logger.warning("Modelo no entrenado, entrenando ahora...")
             self.train_model()
         
-        # Preprocesar query
-        processed_query = self.preprocess_text(query)
+        # Corregir faltas y preprocesar query
+        processed_query, _ = self.preprocess_query(query)
         if not processed_query:
             logger.warning(f"Query vacía después de preprocesamiento: '{query}'")
             return []
@@ -750,23 +801,16 @@ class RecommendationEngine:
     
     def _detect_profession(self, text: str) -> Optional[str]:
         """
-        Detecta la profesión mencionada en el texto.
+        Detecta la profesión mencionada en el texto, con tildes o sin ellas
+        (PROFESSION_KEYWORDS).
         
         Returns:
             Código de la profesión (ej: 'PLUMBER') o None
         """
-        profession_keywords = {
-            'PLUMBER': ['plomero', 'fontanero', 'gasfiter', 'tubería', 'fuga'],
-            'ELECTRICIAN': ['electricista', 'luz', 'electricidad', 'cableado'],
-            'MASON': ['albañil', 'construcción', 'mampostería', 'obra'],
-            'PAINTER': ['pintor', 'pintura', 'pintar', 'pintando', 'barniz'],
-            'CARPENTER': ['carpintero', 'carpintería', 'madera', 'mueble'],
-        }
+        plain_text = strip_accents_unicode(text.lower())
         
-        text_lower = text.lower()
-        
-        for profession, keywords in profession_keywords.items():
-            if any(keyword in text_lower for keyword in keywords):
+        for profession, keywords in self.PROFESSION_KEYWORDS.items():
+            if any(strip_accents_unicode(keyword) in plain_text for keyword in keywords):
                 return profession
         
         return None
@@ -779,4 +823,5 @@ class RecommendationEngine:
         self.vectorizer = None
         self.tfidf_matrix = None
         self.worker_ids = []
+        self.spelling = None
         logger.info("Cache del modelo TF-IDF invalidado")

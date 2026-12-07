@@ -10,7 +10,7 @@ Cubre:
     - Explicabilidad (XAI)
 """
 
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.contrib.auth import get_user_model
 from django.contrib.gis.geos import Point
 from users.models import WorkerProfile
@@ -457,6 +457,27 @@ class RecommendationEngineTestCase(TestCase):
             [r['worker'].pk for r in self.engine.get_recommendations(query=query, strategy='tfidf', top_n=3)],
         )
 
+    def test_query_with_a_spelling_mistake_finds_the_worker(self):
+        """
+        «electrisista» encuentra al electricista: la consulta se corrige con el
+        vocabulario del corpus antes de buscar, también con el modelo de la caché.
+        """
+        self.engine.train_model(force_retrain=True)
+
+        processed, corrections = self.engine.preprocess_query('Electrisista para el cableado')
+        self.assertEqual(corrections, {'electrisista': 'electricista'})
+        self.assertIn('electricista', processed.split())
+
+        results = RecommendationEngine().get_recommendations(
+            query='electrisista', strategy='tfidf', top_n=3
+        )
+        # Sin corregir, «electrisista» no casa con nada. Se mira el de mayor similitud
+        # y no el primero de la lista, para no depender del orden en que tfidf
+        # devuelve los resultados.
+        self.assertTrue(results)
+        best = max(results, key=lambda r: r['score'])
+        self.assertEqual(best['worker'].profession, 'ELECTRICIAN')
+
 
 class RecommendationEngineEdgeCasesTestCase(TestCase):
     """Tests de casos extremos y edge cases."""
@@ -537,3 +558,20 @@ class RecommendationEngineEdgeCasesTestCase(TestCase):
         except ValueError as e:
             # Error esperado: no hay trabajadores con bio
             self.assertIn('biografía', str(e).lower())
+
+
+class DetectProfessionWithoutAccentsTests(SimpleTestCase):
+    """El oficio se detecta aunque la consulta no lleve tildes. No usa base de datos."""
+
+    def test_keywords_typed_without_accents(self):
+        engine = RecommendationEngine()
+        cases = {
+            'se rompio la tuberia del lavaplatos': 'PLUMBER',
+            'busco albanil para levantar una pared': 'MASON',
+            'construccion de un muro': 'MASON',
+            'arreglo de carpinteria': 'CARPENTER',
+            'necesito un albañil': 'MASON',
+        }
+        for text, profession in cases.items():
+            with self.subTest(text=text):
+                self.assertEqual(engine._detect_profession(text), profession)

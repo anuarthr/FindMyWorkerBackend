@@ -49,6 +49,7 @@ class WorkerRecommendationView(APIView):
     Response (200 OK):
         {
             "query": "...",
+            "spelling_corrections": {"electrisista": "electricista"},  // corrected words of the query
             "strategy_used": "hybrid",
             "total_results": 5,
             "recommendations": [
@@ -99,7 +100,7 @@ class WorkerRecommendationView(APIView):
                 filters=filters
             )
             
-            processed_query = engine.preprocess_text(query)
+            processed_query, spelling_corrections = engine.preprocess_query(query)
             cache_hit = engine.vectorizer is not None and engine.tfidf_matrix is not None
             
             # 4. Prepare presentation data
@@ -134,7 +135,8 @@ class WorkerRecommendationView(APIView):
                 recommendations_serialized=workers_serializer.data,
                 elapsed_ms=elapsed_ms,
                 cache_hit=cache_hit,
-                log_id=str(log.id)
+                log_id=str(log.id),
+                spelling_corrections=spelling_corrections,
             )
             
             logger.info(

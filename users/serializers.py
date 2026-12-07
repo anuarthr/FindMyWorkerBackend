@@ -355,6 +355,10 @@ class RecommendationResponseSerializer(serializers.Serializer):
     """
     
     query = serializers.CharField(help_text="Query original del usuario")
+    spelling_corrections = serializers.DictField(
+        child=serializers.CharField(),
+        help_text="Palabras de la query corregidas antes de buscar: {escrita: corrección}",
+    )
     processed_query = serializers.CharField(help_text="Query después de preprocesamiento")
     strategy_used = serializers.CharField(help_text="Estrategia utilizada para ranking")
     total_results = serializers.IntegerField(help_text="Cantidad de resultados encontrados")

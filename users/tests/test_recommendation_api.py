@@ -88,6 +88,17 @@ class RecommendationAPITestCase(TestCase):
         self.assertIn('recommendations', response.data)
         self.assertIn('performance_ms', response.data)
         self.assertIn('log_id', response.data)
+
+    def test_recommend_returns_the_spelling_corrections(self):
+        """La respuesta dice qué palabras de la consulta se corrigieron antes de buscar."""
+        url = reverse('worker-recommend')
+        data = {'query': 'electrisista certificado', 'strategy': 'tfidf', 'top_n': 3}
+
+        response = self.client.post(url, data, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data['spelling_corrections'], {'electrisista': 'electricista'})
+        self.assertIn('electricista', response.data['processed_query'].split())
     
     def test_recommend_with_filters(self):
         """Test con filtros geográficos y de rating."""
