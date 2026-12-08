@@ -1,0 +1,158 @@
+"""
+Run the boot's best-effort steps in one Django process.
+
+entrypoint.sh used to start one `python manage.py <step>` per step. On Render's
+free plan (0.1 CPU) each of those processes took about 20 s to load Django and
+the recommendation engine's libraries before doing any work (boot log of
+2026-12-08), and the free instance runs the whole boot again every time it
+wakes up. Here Django loads once for all the steps.
+
+Each step keeps the time limit it had in entrypoint.sh. A step that fails or
+runs out of time gets a WARN line, as before, and the steps after it still run.
+The limit works with SIGALRM, which cannot interrupt a call blocked inside C
+code (psycopg2 waiting on the database, for instance), so entrypoint.sh also
+runs this whole command under `timeout`: whatever happens here, the server
+starts.
+
+Usage:
+    python manage.py boot_tasks
+"""
+
+import os
+import signal
+import threading
+import traceback
+from contextlib import contextmanager
+from dataclasses import dataclass
+from typing import Callable
+
+from django.core.management import call_command
+from django.core.management.base import BaseCommand, CommandError
+
+# Limits in seconds, the ones each step had in entrypoint.sh.
+CHECK_S3_SECONDS = 90
+CREATE_SUPERUSER_SECONDS = 60
+SEED_DEMO_SECONDS = 240
+FLUSH_TOKENS_SECONDS = 60
+
+
+class StepTimeout(BaseException):
+    """A step ran out of time.
+
+    A BaseException, like KeyboardInterrupt, so that a step's own
+    `except Exception` cannot swallow it.
+    """
+
+
+@dataclass(frozen=True)
+class Step:
+    title: str
+    seconds: float
+    warning: str
+    run: Callable[[], None]
+
+
+def limit_label(seconds):
+    """90 -> '90s', 240 -> '4m': the way entrypoint.sh wrote its limits."""
+    if seconds >= 120 and seconds % 60 == 0:
+        return f"{int(seconds // 60)}m"
+    return f"{seconds:g}s"
+
+
+@contextmanager
+def time_limit(seconds):
+    """Raise StepTimeout inside the block once `seconds` have passed.
+
+    Needs SIGALRM and the main thread. Without them (Windows, a worker thread)
+    the block runs without a limit, and entrypoint.sh's `timeout` still bounds
+    the whole command.
+    """
+    if not hasattr(signal, "SIGALRM") or threading.current_thread() is not threading.main_thread():
+        yield
+        return
+
+    def expired(signum, frame):
+        raise StepTimeout
+
+    previous = signal.signal(signal.SIGALRM, expired)
+    signal.setitimer(signal.ITIMER_REAL, seconds)
+    try:
+        yield
+    finally:
+        try:
+            signal.setitimer(signal.ITIMER_REAL, 0)
+        finally:
+            signal.signal(signal.SIGALRM, signal.SIG_DFL if previous is None else previous)
+
+
+class Command(BaseCommand):
+    help = (
+        "Run the boot's best-effort steps (media storage check, superuser, demo "
+        "seed, expired token cleanup) in one process, each with its time limit."
+    )
+
+    # migrate has just run the system checks in this boot.
+    requires_system_checks = []
+
+    def handle(self, *args, **options):
+        for step in self.steps():
+            self.stdout.write(f"==> {step.title} (best-effort)")
+            self.run_step(step)
+
+    def steps(self):
+        steps = [
+            # Render's free plan has no shell, so the boot log is where the media
+            # storage check shows up: it writes a small file, reads it back,
+            # fetches its public URL and deletes it.
+            Step(
+                "Checking media storage",
+                CHECK_S3_SECONDS,
+                "media storage check failed, uploads or images may not work",
+                lambda: self.call("check_s3"),
+            ),
+        ]
+        # One-time bootstrap: createsuperuser --noinput takes the email and the
+        # password from DJANGO_SUPERUSER_EMAIL and DJANGO_SUPERUSER_PASSWORD.
+        if os.environ.get("DJANGO_SUPERUSER_EMAIL"):
+            steps.append(Step(
+                "Creating superuser",
+                CREATE_SUPERUSER_SECONDS,
+                "superuser already exists or creation skipped",
+                lambda: self.call("createsuperuser", interactive=False),
+            ))
+        # SEED_DEMO_RESET=YYYY-MM-DD resets the demo data on boots of that day
+        # only: Render's free plan has no shell to run "seed_demo --reset", and
+        # on any other day the value is ignored.
+        steps.append(Step(
+            "Seeding demo data",
+            SEED_DEMO_SECONDS,
+            "demo seed skipped",
+            lambda: self.call("seed_demo", reset_on=os.environ.get("SEED_DEMO_RESET", "")),
+        ))
+        # Render's free plan has no shell, so expired refresh tokens are cleaned
+        # up here.
+        steps.append(Step(
+            "Flushing expired refresh tokens",
+            FLUSH_TOKENS_SECONDS,
+            "token cleanup skipped",
+            lambda: self.call("flushexpiredtokens"),
+        ))
+        return steps
+
+    def call(self, name, **options):
+        call_command(name, stdout=self.stdout, stderr=self.stderr, **options)
+
+    def run_step(self, step):
+        try:
+            with time_limit(step.seconds):
+                step.run()
+            return
+        except StepTimeout:
+            self.stdout.write(f"WARN: stopped after {limit_label(step.seconds)}: {step.warning}")
+        except CommandError as exc:
+            # The line the step printed when it ran as its own `manage.py` process.
+            self.stderr.write(f"CommandError: {exc}")
+            self.stdout.write(f"WARN: {step.warning}")
+        except (Exception, SystemExit):  # noqa: BLE001 - one step must not stop the others
+            self.stderr.write(traceback.format_exc())
+            self.stdout.write(f"WARN: {step.warning}")

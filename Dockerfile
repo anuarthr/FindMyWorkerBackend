@@ -43,6 +43,19 @@ RUN chmod +x /app/entrypoint.sh \
     && chown -R appuser:appuser /app
 USER appuser
 
+# Collect the static files (admin CSS and JS) into the image: they depend only
+# on the code, and collecting them on every boot took about 30 s on Render's
+# free plan, wake-ups included. The settings need a SECRET_KEY and a database
+# URL to load: these placeholders exist only for this command, which opens no
+# database connection, and never reach the running container. DEBUG=False picks
+# production's storage, the one that writes the manifest. The settings' file
+# log handler creates logs/django.log; it is removed so the image ships none.
+RUN DEBUG=False \
+    SECRET_KEY=placeholder-for-collectstatic \
+    DATABASE_URL=postgres://placeholder@127.0.0.1:1/placeholder \
+    python manage.py collectstatic --noinput \
+    && rm -f /app/logs/django.log
+
 EXPOSE 8000
 
 ENTRYPOINT ["/app/entrypoint.sh"]

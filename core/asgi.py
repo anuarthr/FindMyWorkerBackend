@@ -12,10 +12,11 @@ import orders.routing
 django_asgi_app = get_asgi_application()
 
 # Warm the TF-IDF recommendation model in-process so the first search request is
-# instant. With the in-memory cache the boot-time `train_recommendation_model`
-# command runs in a separate process and its result is lost; training here (in
-# the uvicorn worker) makes the model available to request handlers. Best-effort:
-# an empty DB or transient error must never block server startup.
+# instant. With the in-memory cache, a model trained by a separate process (the
+# `train_recommendation_model` command) is lost when that process exits, so the
+# boot does not run it; training here, in the server process, makes the model
+# available to request handlers. Best-effort: an empty DB or transient error
+# must never block server startup.
 try:
     from users.services import RecommendationEngine
 

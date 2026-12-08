@@ -160,8 +160,9 @@ STATICFILES_DIRS = [
 ] if (BASE_DIR / 'static').exists() else []
 
 # Static files (admin CSS and JS) always stay in the container, served by
-# WhiteNoise, also when media goes to a bucket: the boot runs collectstatic and
-# must not depend on the bucket being reachable. DEBUG uses the plain backend to
+# WhiteNoise, also when media goes to a bucket: the image build runs
+# collectstatic (Dockerfile) and must not depend on the bucket being reachable,
+# nor on any other setting of the deploy. DEBUG uses the plain backend to
 # avoid manifest lookups during runserver.
 _STATIC_BACKEND = (
     "django.contrib.staticfiles.storage.StaticFilesStorage"

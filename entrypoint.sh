@@ -1,16 +1,22 @@
 #!/usr/bin/env bash
 # ============================================================================
-# Runtime entrypoint. Runs DB migrations + collectstatic (env vars are present
-# now, unlike at build time), warms the recommendation model, then starts the
-# ASGI server (uvicorn) which serves both HTTP and WebSockets.
+# Runtime entrypoint. Applies the DB migrations (env vars are present now,
+# unlike at build time), runs the best-effort boot tasks, then starts the ASGI
+# server (daphne), which serves both HTTP and WebSockets.
+#
+# Render's free plan (0.1 CPU) runs this script on every deploy and every time
+# the instance wakes up, and each `python manage.py ...` spends about 20 s
+# loading Django before doing anything. So the static files are collected when
+# the image is built (Dockerfile), and the best-effort steps share one Django
+# process.
 # ============================================================================
 set -e
 
-# Best-effort steps run under a time limit: one that hangs (a bucket, cache or
+# A best-effort step runs under a time limit: one that hangs (a bucket, cache or
 # database that never answers) must not keep the server from starting, because
-# Render cancels the deploy when no port opens within 15 minutes. The limits add
-# up to 10.5 minutes. migrate and collectstatic have none: the server must not
-# start without them.
+# Render cancels the deploy when no port opens within 15 minutes. migrate (and
+# collectstatic, when the image lacks the static files) has none: the server
+# must not start without it.
 # Usage: best_effort <limit> <warning> <command...>
 best_effort() {
     local limit="$1" warning="$2" status=0
@@ -26,35 +32,22 @@ best_effort() {
 echo "==> Applying database migrations"
 python manage.py migrate --noinput
 
-echo "==> Collecting static files"
-python manage.py collectstatic --noinput
-
-# Render's free plan has no shell, so the boot log is where the media storage
-# check shows up: it writes a small file, reads it back, fetches its public URL
-# and deletes it.
-echo "==> Checking media storage (best-effort)"
-best_effort 90s "media storage check failed, uploads or images may not work" python manage.py check_s3
-
-# Best-effort model warm-up. Fails harmlessly on an empty DB (no workers yet)
-# or if Redis is briefly unavailable; the app boots either way.
-# Create superuser if DJANGO_SUPERUSER_EMAIL is set (one-time bootstrap)
-if [ -n "$DJANGO_SUPERUSER_EMAIL" ]; then
-    echo "==> Creating superuser (best-effort)"
-    best_effort 60s "superuser already exists or creation skipped" python manage.py createsuperuser --noinput
+# The image comes with the static files. Collect them here only if it does not
+# (an image built without that step): without their manifest the admin login,
+# which is also Render's health check, answers 500.
+if [ ! -f staticfiles/staticfiles.json ]; then
+    echo "==> Collecting static files"
+    python manage.py collectstatic --noinput
 fi
 
-# SEED_DEMO_RESET=YYYY-MM-DD resets the demo data on boots of that day only:
-# Render's free plan has no shell to run "seed_demo --reset", and on any other
-# day the value is ignored.
-echo "==> Seeding demo data (best-effort)"
-best_effort 4m "demo seed skipped" python manage.py seed_demo --reset-on "${SEED_DEMO_RESET:-}"
-
-echo "==> Training recommendation model (best-effort)"
-best_effort 3m "model training skipped" python manage.py train_recommendation_model
-
-# Render's free plan has no shell, so expired refresh tokens are cleaned up here.
-echo "==> Flushing expired refresh tokens (best-effort)"
-best_effort 60s "token cleanup skipped" python manage.py flushexpiredtokens
+# Media storage check, superuser, demo seed and expired token cleanup, in one
+# Django process (users/management/commands/boot_tasks.py), each with its own
+# limit (they add up to 7.5 minutes). Python cannot stop a step blocked inside C
+# code, such as a query waiting on the database, so the whole process has a
+# limit too, with room for loading Django. The recommendation model is trained
+# by the server process itself when it starts (core/asgi.py).
+echo "==> Running the boot tasks in one process (best-effort)"
+best_effort 9m "boot tasks did not finish: the steps after the last one shown did not run" python manage.py boot_tasks
 
 PORT="${PORT:-8000}"
 # Daphne is the Channels reference ASGI server and serves HTTP *and* WebSocket.

@@ -153,9 +153,11 @@ en el log. La espera máxima por el proveedor es `EMAIL_TIMEOUT` (10 segundos po
    - `ALLOWED_HOSTS`: el host de Render, p.ej. `findmyworker-backend.onrender.com`
    - `CSRF_TRUSTED_ORIGINS`: `https://findmyworker-backend.onrender.com`
    - `CORS_ALLOWED_ORIGINS`: el dominio del frontend.
-4. Deploy. El `entrypoint.sh` corre `migrate` y `collectstatic`, comprueba la media
-   (`check_s3`), crea el superusuario si defines sus variables, siembra la demo, entrena
-   el modelo, borra los refresh tokens caducados y arranca daphne.
+4. Deploy. La imagen ya trae los estáticos: `collectstatic` corre al construirla. El
+   `entrypoint.sh` corre `migrate` y, en un solo proceso (`boot_tasks`), comprueba la
+   media (`check_s3`), crea el superusuario si defines sus variables, siembra la demo y
+   borra los refresh tokens caducados. Después arranca daphne, que entrena el modelo de
+   recomendación en su propio proceso.
 
 ### Sin Blueprint
 Crea un Web Service tipo **Docker**, deja el `Dockerfile` por defecto y añade las mismas
@@ -215,15 +217,23 @@ DEFAULT_FROM_EMAIL=FindMyWorker <onboarding@resend.dev>  # sin dominio verificad
 - **WebSockets:** daphne sirve `ws://.../ws/chat/{order_id}/?token=<jwt>` en el mismo
   puerto que la API.
 - **Plan gratuito de Render, sin Shell:** el arranque (`entrypoint.sh`) ya crea el
-  superusuario si defines `DJANGO_SUPERUSER_EMAIL` y `DJANGO_SUPERUSER_PASSWORD`, siembra
-  la demo y entrena el modelo. Para reiniciar los datos de la demo, pon en
-  `SEED_DEMO_RESET` la fecha de hoy (`AAAA-MM-DD`, hora de Colombia) y vuelve a
+  superusuario si defines `DJANGO_SUPERUSER_EMAIL` y `DJANGO_SUPERUSER_PASSWORD` y siembra
+  la demo, y daphne entrena el modelo al arrancar. Para reiniciar los datos de la demo,
+  pon en `SEED_DEMO_RESET` la fecha de hoy (`AAAA-MM-DD`, hora de Colombia) y vuelve a
   desplegar. Solo se reinicia en los arranques de ese día: si olvidas quitar la
   variable, no vuelve a borrar nada.
+- **Arranque en frío:** el plan gratuito duerme el servicio tras 15 minutos sin
+  visitas, y al despertar repite el arranque entero. Con 0,1 CPU, cada
+  `python manage.py` tardaba unos 20 s solo en cargar Django (log del 2026-12-08). Por
+  eso los estáticos se recogen al construir la imagen (si una imagen no los trae, el
+  arranque los recoge) y los pasos opcionales comparten un proceso de Django
+  (`python manage.py boot_tasks`).
 - **Límite de tiempo en el arranque:** Render cancela el despliegue si el arranque no
-  abre un puerto en 15 minutos, así que los pasos opcionales de `entrypoint.sh` tienen
-  un límite cada uno: la comprobación del bucket 90 s, el superusuario 60 s, la demo
-  4 min, el entrenamiento del modelo 3 min y la limpieza de tokens 60 s. Si uno se
-  pasa, se corta, el log lo dice con `WARN: stopped after <límite>` y el servidor
-  arranca igual. `migrate` y `collectstatic` no tienen límite: sin ellos el servidor no
-  debe arrancar.
+  abre un puerto en 15 minutos, así que cada paso opcional tiene un límite: la
+  comprobación del bucket 90 s, el superusuario 60 s, la demo 4 min y la limpieza de
+  tokens 60 s. Si uno se pasa, se corta, el log lo dice con
+  `WARN: stopped after <límite>` y los siguientes corren igual. Python no puede cortar
+  un paso que espera dentro de código en C (una consulta a la base que no contesta),
+  así que el proceso entero tiene además un límite de 9 min: si se agota, el log lo
+  dice y el servidor arranca igual. `migrate` (y `collectstatic`, si la imagen no trae
+  los estáticos) no tiene límite: sin él el servidor no debe arrancar.
