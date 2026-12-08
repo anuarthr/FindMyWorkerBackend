@@ -65,7 +65,10 @@ class Command(BaseCommand):
                 )
             )
 
-        test_name = f"_s3_healthcheck/{uuid.uuid4().hex}.txt"
+        # Named like an upload: through generate_filename and with an accent, as
+        # many Spanish file names have, so the check also covers the bucket's
+        # rules for names (Supabase rejects keys that are not ASCII).
+        test_name = default_storage.generate_filename(f"_s3_healthcheck/{uuid.uuid4().hex}_año.txt")
         payload = b"findmyworker s3 healthcheck"
 
         self.stdout.write(self.style.MIGRATE_HEADING("\nRound-trip test"))

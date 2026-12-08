@@ -90,6 +90,11 @@ En el plan gratuito de Supabase cada fichero puede pesar hasta 50 MB (consultado
 2026-12-03); el backend ya limita las fotos del portafolio a 5 MB
 (`users/constants.py`).
 
+Supabase solo acepta nombres de fichero en ASCII (letras sin tildes ni eñes, cifras y
+unos pocos símbolos) y responde `400 Bad Request` a cualquier otro. Por eso los nombres
+se pasan a ASCII al subirse: `foto_señora.jpg` se guarda como `foto_senora.jpg` (ver
+`core/storage.py`).
+
 **Con AWS S3:** deja `AWS_S3_ENDPOINT_URL` vacío. El bucket necesita lectura pública de
 los objetos y un usuario IAM con `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject` y
 `s3:ListBucket`. La URL pública es `<bucket>.s3.<región>.amazonaws.com`, o la de

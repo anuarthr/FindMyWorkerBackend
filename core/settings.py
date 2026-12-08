@@ -238,7 +238,9 @@ if USE_S3:
     )
 
     _MEDIA_STORAGE = {
-        "BACKEND": "storages.backends.s3.S3Storage",
+        # S3Storage that drops the accents from file names, because Supabase
+        # rejects object keys that are not ASCII (core/storage.py).
+        "BACKEND": "core.storage.MediaStorage",
         "OPTIONS": {
             "bucket_name": AWS_STORAGE_BUCKET_NAME,
             "region_name": AWS_S3_REGION_NAME,

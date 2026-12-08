@@ -3,14 +3,17 @@ Media (avatares y portafolio) en un bucket compatible con S3.
 
 En producción la media va a Supabase Storage por su API compatible con S3 y los
 estáticos se quedan en el contenedor con WhiteNoise, para que el arranque no dependa
-del bucket. Ninguna prueba sale a la red: las peticiones a S3 se construyen y se
-firman de verdad, pero un manejador de botocore las intercepta antes de enviarlas,
-y la URL pública se lee con urlopen simulado.
+del bucket. Supabase solo acepta claves en ASCII, así que los nombres de fichero
+pierden las tildes antes de llegar al bucket. Ninguna prueba sale a la red: las
+peticiones a S3 se construyen y se firman de verdad, pero un manejador de botocore
+las intercepta antes de enviarlas, y la URL pública se lee con urlopen simulado.
 """
 import importlib.util
 import io
 import os
+import re
 import urllib.error
+import urllib.parse
 from pathlib import Path
 from unittest.mock import patch
 
@@ -22,10 +25,15 @@ from django.core.files.storage import default_storage
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import SimpleTestCase, override_settings
-from storages.backends.s3 import S3Storage
+from django.utils.module_loading import import_string
 
 ENDPOINT = 'https://abcdefghijklmnop.storage.supabase.co/storage/v1/s3'
 PUBLIC_BASE = 'https://abcdefghijklmnop.supabase.co/storage/v1/object/public/findmyworker'
+
+# Las claves que Supabase Storage acepta: VALID_OBJECT_KEY en src/storage/limits.ts de
+# supabase/storage (commit 90955b8, leído el 2026-12-03). A cualquier otra le responde
+# 400 Bad Request, también en el HeadObject con el que Django busca un nombre libre.
+SUPABASE_VALID_KEY = re.compile(r"[A-Za-z0-9_/!.*'() &$=@;:+,?-]+")
 
 # Todo lo que lee el bloque de media, para que nada venga del entorno del que corre
 # las pruebas.
@@ -55,8 +63,9 @@ def load_settings(**env):
 def media_storage(loaded):
     """La storage de media tal como la crearía Django con esos ajustes"""
     aws_settings = {name: getattr(loaded, name) for name in dir(loaded) if name.startswith('AWS_')}
+    media = loaded.STORAGES['default']
     with override_settings(**aws_settings):
-        return S3Storage(**loaded.STORAGES['default']['OPTIONS'])
+        return import_string(media['BACKEND'])(**media['OPTIONS'])
 
 
 class _Body:
@@ -76,7 +85,7 @@ class MediaStorageSettingsTests(SimpleTestCase):
         loaded = load_settings(**SUPABASE_ENV)
 
         media = loaded.STORAGES['default']
-        self.assertEqual(media['BACKEND'], 'storages.backends.s3.S3Storage')
+        self.assertEqual(media['BACKEND'], 'core.storage.MediaStorage')
         self.assertEqual(media['OPTIONS']['endpoint_url'], ENDPOINT)
         self.assertEqual(media['OPTIONS']['custom_domain'], PUBLIC_BASE.removeprefix('https://'))
         self.assertEqual(media['OPTIONS']['location'], 'media')
@@ -181,13 +190,44 @@ class SupabaseUploadTests(SimpleTestCase):
         self.assertEqual(unsupported, [])
         self.assertNotIn('content-encoding', headers)  # sin aws-chunked
 
+    def assertSupabaseAcceptsKey(self, key):
+        self.assertIsNotNone(SUPABASE_VALID_KEY.fullmatch(key), f'Supabase rechaza la clave {key!r}')
+
+    def test_file_names_lose_their_accents(self):
+        # generate_filename es lo que FileField aplica al nombre que devuelve upload_to.
+        cases = {
+            # La foto del portafolio de Lucía que el seed de la demo no pudo subir
+            'portfolio/worker_6/demo_lucía_0.jpg': 'portfolio/worker_6/demo_lucia_0.jpg',
+            'avatars/Foto de la señora Muñoz.JPG': 'avatars/Foto_de_la_senora_Munoz.JPG',
+            'reviews/pingüino en el año nuevo.webp': 'reviews/pinguino_en_el_ano_nuevo.webp',
+            'reviews/照片.png': 'reviews/file.png',  # nada que conservar en ASCII
+        }
+        for given, expected in cases.items():
+            with self.subTest(given=given):
+                name = self.storage.generate_filename(given)
+                self.assertEqual(name, expected)
+                self.assertSupabaseAcceptsKey(f'media/{name}')
+
+    def test_an_accented_upload_only_sends_keys_that_supabase_accepts(self):
+        name = self.storage.save(
+            self.storage.generate_filename('portfolio/worker_6/demo_lucía_0.jpg'),
+            ContentFile(b'bytes-de-la-foto'),
+        )
+
+        self.assertEqual(name, 'portfolio/worker_6/demo_lucia_0.jpg')
+        self.assertEqual({request['operation'] for request in self.sent}, {'HeadObject', 'PutObject'})
+        for request in self.sent:
+            key = urllib.parse.unquote(request['url'].removeprefix(f'{ENDPOINT}/findmyworker/'))
+            self.assertSupabaseAcceptsKey(key)
+
 
 PUBLIC_TEST_BASE = 'https://public.example.test/media/'
 
 
 def _serve_from_storage(url, timeout):
     """urlopen simulado: sirve el fichero que la URL nombra, como un bucket público"""
-    with default_storage.open(url.removeprefix(PUBLIC_TEST_BASE)) as stored:
+    name = urllib.parse.unquote(url.removeprefix(PUBLIC_TEST_BASE))
+    with default_storage.open(name) as stored:
         return io.BytesIO(stored.read())
 
 
@@ -225,6 +265,8 @@ class CheckS3CommandTests(SimpleTestCase):
         with patch('urllib.request.urlopen', side_effect=_serve_from_storage):
             output = self._run()
 
+        # El fichero de prueba se nombra como una subida, con tilde incluida.
+        self.assertRegex(output, r'write OK -> _s3_healthcheck/[0-9a-f]{32}_año\.txt')
         self.assertIn('public OK', output)
         self.assertIn('Storage is working', output)
         self.assertEqual(self._leftover_files(), [])
