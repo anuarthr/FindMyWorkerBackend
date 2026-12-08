@@ -80,8 +80,8 @@ contenedor, así que el arranque no depende de él.
    pequeño, lo lee, lo pide por su URL pública sin credenciales (como el navegador) y
    lo borra. En el log de Render, busca `==> Checking media storage`: termina en
    `Storage is working` o en el error; `Is the bucket public?` indica un bucket privado.
-   Si la comprobación falla, el arranque sigue, pero las subidas o las imágenes no
-   funcionarán. En local: `USE_S3=True python manage.py check_s3`.
+   Si la comprobación falla o tarda más de 90 s, el arranque sigue, pero las subidas o
+   las imágenes no funcionarán. En local: `USE_S3=True python manage.py check_s3`.
 5. Las fotos de la demo se crean junto con los trabajadores de la demo. Si las anteriores
    estaban en otro sitio, reinicia la demo con `SEED_DEMO_RESET` (ver Notas) para que
    se vuelvan a crear en el bucket.
@@ -220,3 +220,10 @@ DEFAULT_FROM_EMAIL=FindMyWorker <onboarding@resend.dev>  # sin dominio verificad
   `SEED_DEMO_RESET` la fecha de hoy (`AAAA-MM-DD`, hora de Colombia) y vuelve a
   desplegar. Solo se reinicia en los arranques de ese día: si olvidas quitar la
   variable, no vuelve a borrar nada.
+- **Límite de tiempo en el arranque:** Render cancela el despliegue si el arranque no
+  abre un puerto en 15 minutos, así que los pasos opcionales de `entrypoint.sh` tienen
+  un límite cada uno: la comprobación del bucket 90 s, el superusuario 60 s, la demo
+  4 min, el entrenamiento del modelo 3 min y la limpieza de tokens 60 s. Si uno se
+  pasa, se corta, el log lo dice con `WARN: stopped after <límite>` y el servidor
+  arranca igual. `migrate` y `collectstatic` no tienen límite: sin ellos el servidor no
+  debe arrancar.
