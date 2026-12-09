@@ -227,7 +227,12 @@ DEFAULT_FROM_EMAIL=FindMyWorker <onboarding@resend.dev>  # sin dominio verificad
   `python manage.py` tardaba unos 20 s solo en cargar Django (log del 2026-12-08). Por
   eso los estáticos se recogen al construir la imagen (si una imagen no los trae, el
   arranque los recoge) y los pasos opcionales comparten un proceso de Django
-  (`python manage.py boot_tasks`).
+  (`python manage.py boot_tasks`). Además, ni `migrate` ni `boot_tasks` cargan el
+  motor de recomendación, que importa scikit-learn y casi duplicaba lo que tarda en
+  arrancar cada uno: `users.services` lo importa la primera vez que alguien lo pide, y
+  `migrate` corre con `--skip-checks`, porque las comprobaciones de Django importan
+  las vistas y, con ellas, el motor. Esas comprobaciones siguen corriendo en el CI
+  (`manage.py test`). Solo daphne lo carga, porque entrena el modelo al arrancar.
 - **Límite de tiempo en el arranque:** Render cancela el despliegue si el arranque no
   abre un puerto en 15 minutos, así que cada paso opcional tiene un límite: la
   comprobación del bucket 90 s, el superusuario 60 s, la demo 4 min y la limpieza de

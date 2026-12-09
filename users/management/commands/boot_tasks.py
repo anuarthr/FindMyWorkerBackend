@@ -91,7 +91,9 @@ class Command(BaseCommand):
         "seed, expired token cleanup) in one process, each with its time limit."
     )
 
-    # migrate has just run the system checks in this boot.
+    # No system checks: they import the URLs, the views and, with them, the
+    # recommendation engine (scikit-learn), which none of these steps uses. CI
+    # runs them on every change (manage.py test).
     requires_system_checks = []
 
     def handle(self, *args, **options):

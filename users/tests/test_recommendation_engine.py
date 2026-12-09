@@ -8,13 +8,18 @@ Cubre:
     - Estrategias de ranking (tfidf, fallback, hybrid)
     - Detección de profesiones
     - Explicabilidad (XAI)
+    - La señal de los perfiles borra el modelo guardado con la clave que usa el motor
 """
 
+from types import SimpleNamespace
+
+from django.core.cache import cache
 from django.test import SimpleTestCase, TestCase
 from django.contrib.auth import get_user_model
 from django.contrib.gis.geos import Point
 from users.models import WorkerProfile
 from users.services import RecommendationEngine
+from users.signals import invalidate_recommendation_cache
 from decimal import Decimal
 
 User = get_user_model()
@@ -575,3 +580,21 @@ class DetectProfessionWithoutAccentsTests(SimpleTestCase):
         for text, profession in cases.items():
             with self.subTest(text=text):
                 self.assertEqual(engine._detect_profession(text), profession)
+
+
+class ModelCacheInvalidationTests(SimpleTestCase):
+    """
+    La señal no importa el motor (cargaría scikit-learn en todos los procesos): toma la
+    clave de users.services.recommendation_cache. Tiene que ser la misma que usa el motor,
+    o un perfil editado seguiría saliendo con el modelo viejo. No usa base de datos.
+    """
+
+    def test_updating_a_profile_drops_the_cached_model(self):
+        key = RecommendationEngine.MODEL_CACHE_KEY
+        cache.set(key, {'modelo': 'viejo'})
+        self.addCleanup(cache.delete, key)
+        profile = SimpleNamespace(user=SimpleNamespace(email='trabajador@example.com'))
+
+        invalidate_recommendation_cache(sender=WorkerProfile, instance=profile, created=False)
+
+        self.assertIsNone(cache.get(key))

@@ -14,6 +14,7 @@ from django.db.models import Q
 import joblib
 
 from users.models import WorkerProfile
+from users.services import recommendation_cache
 from users.services.spelling import SpellingCorrector
 from users.services.text_normalization import index_tokens, readable, singularize, words_by_root
 
@@ -224,10 +225,9 @@ class RecommendationEngine:
         'lowercase': True,
     }
 
-    # Clave del modelo en la caché. Cambia con el preprocesado o con lo que se
-    # guarda: un modelo guardado con el anterior no casaría con las consultas nuevas
-    # (en Redis dura 24 h). v3: el corrector de ortografía va con el modelo.
-    MODEL_CACHE_KEY = 'recommendation_model_data:v3'
+    # Clave del modelo en la caché. Vive en recommendation_cache.py (allí está cuándo
+    # cambiarla) para que las señales la usen sin importar el motor.
+    MODEL_CACHE_KEY = recommendation_cache.MODEL_CACHE_KEY
     
     def __init__(self, cache_ttl: int = 86400):
         """
