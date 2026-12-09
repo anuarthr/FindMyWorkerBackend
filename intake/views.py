@@ -1,0 +1,71 @@
+from rest_framework import permissions, status
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from .eval.dataset import demo_examples
+from .models import IntakeLog
+from .prompts import PROMPT_VERSION
+from .serializers import MAX_CHARS, MIN_CHARS, IntakeRequestSerializer
+from .service import interpret
+from .throttles import IntakeThrottle
+
+
+class ProblemIntakeView(APIView):
+    """
+    POST /api/intake/
+
+    Body: {"text": "Se me tapó el lavaplatos y el agua no baja"} (10 to 1000 characters).
+
+    200: {"intake_id": "uuid", "source": "model" | "cache" | "rules",
+          "fallback_reason": "", "request": {"in_scope", "profession",
+          "urgency", "summary", "search_query", "questions"}}
+
+    The answer never depends on the model being up: without it the keyword
+    rules answer and fallback_reason says why. Each call is logged in
+    IntakeLog, without the text. To find workers, send request.search_query
+    (and request.profession, unless it is OTHER) to
+    POST /api/users/workers/recommend/.
+
+    GET /api/intake/ returns the example descriptions to offer in the form:
+    the ones of the evaluation set marked as demo, whose answers are measured.
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_throttles(self):
+        # Only the interpretation spends quota; reading the examples does not.
+        return [IntakeThrottle()] if self.request.method == 'POST' else []
+
+    def get(self, request):
+        return Response({'examples': demo_examples(), 'min_chars': MIN_CHARS, 'max_chars': MAX_CHARS})
+
+    def post(self, request):
+        serializer = IntakeRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        text = serializer.validated_data['text']
+        result = interpret(text)
+        log = IntakeLog.objects.create(
+            user=request.user,
+            source=result.source,
+            fallback_reason=result.fallback_reason,
+            provider=result.provider,
+            model=result.model,
+            prompt_version=PROMPT_VERSION,
+            latency_ms=result.latency_ms,
+            prompt_tokens=result.prompt_tokens,
+            completion_tokens=result.completion_tokens,
+            input_chars=len(text),
+            redactions=sum(result.redactions.values()),
+            in_scope=result.request['in_scope'],
+            profession=result.request['profession'],
+            urgency=result.request['urgency'],
+        )
+        return Response(
+            {
+                'intake_id': str(log.id),
+                'source': result.source,
+                'fallback_reason': result.fallback_reason,
+                'request': result.request,
+            },
+            status=status.HTTP_200_OK,
+        )

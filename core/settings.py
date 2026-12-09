@@ -43,6 +43,7 @@ INSTALLED_APPS = [
     'anymail',
     'users',
     'orders',
+    'intake',
     'corsheaders',
     'channels',
     'rest_framework',
@@ -314,6 +315,8 @@ REST_FRAMEWORK = {
         # de confirmación por IP.
         'password_reset': '5/hour',
         'password_reset_confirm': '20/hour',
+        # «Cuéntame qué pasa» (IA-02): cada llamada puede gastar cuota del modelo.
+        'intake': '10/min',
     }
 }
 
@@ -468,6 +471,28 @@ FRONTEND_URL = config('FRONTEND_URL', default='http://localhost:5173').rstrip('/
 
 # Vigencia del enlace de recuperación, en segundos (Django trae 3 días por defecto).
 PASSWORD_RESET_TIMEOUT = config('PASSWORD_RESET_TIMEOUT', default=60 * 60, cast=int)
+
+# ============================================================================
+# «CUÉNTAME QUÉ PASA» (IA-02): un modelo de lenguaje convierte la descripción
+# del cliente en una solicitud (oficio, urgencia, resumen y palabras para buscar).
+# Ver docs/PROBLEM_INTAKE.md.
+# ============================================================================
+# LLM_PROVIDER:
+#   openai     una API compatible con OpenAI (por defecto, la de Groq). Sin
+#              LLM_API_KEY contestan las reglas, como con «off».
+#   simulated  las respuestas que dio un modelo real a la evaluación
+#              (intake/eval/recorded); cualquier otro texto, las reglas.
+#   off        solo las reglas de palabras clave.
+LLM_PROVIDER = config('LLM_PROVIDER', default='simulated')
+LLM_BASE_URL = config('LLM_BASE_URL', default='https://api.groq.com/openai/v1')
+LLM_MODEL = config('LLM_MODEL', default='openai/gpt-oss-20b')
+LLM_API_KEY = config('LLM_API_KEY', default='')
+LLM_TIMEOUT_SECONDS = config('LLM_TIMEOUT_SECONDS', default=12, cast=float)
+# Esfuerzo de razonamiento, para los modelos que lo aceptan (gpt-oss); vacío no lo envía.
+LLM_REASONING_EFFORT = config('LLM_REASONING_EFFORT', default='low')
+# Tope propio de llamadas al modelo por día (hora de Colombia), por debajo de la
+# cuota gratuita del proveedor: al llegar, contestan las reglas hasta el día siguiente.
+LLM_DAILY_REQUEST_LIMIT = config('LLM_DAILY_REQUEST_LIMIT', default=200, cast=int)
 
 # Configuración de logging para producción y debugging
 LOGGING = {

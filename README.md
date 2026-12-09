@@ -114,6 +114,12 @@ GET    /api/users/workers/recommendation-analytics/   # Métricas (admin)
 GET    /api/users/workers/recommendation-health/      # Health check
 ```
 
+### Cuéntame qué pasa (IA-02)
+```
+POST   /api/intake/   # Descripción en lenguaje natural -> oficio, urgencia y palabras para buscar
+GET    /api/intake/   # Ejemplos para el formulario
+```
+
 ### Portafolio Visual (HU4)
 ```
 POST   /api/users/workers/portfolio/                  # Crear item de portfolio
@@ -480,6 +486,8 @@ Para detalles de arquitectura, decisiones técnicas y fundamentos teóricos:
 📖 [TECHNICAL_DECISIONS.md](docs/TECHNICAL_DECISIONS.md) - Decisiones técnicas y patrones aplicados
 
 📖 [MCP_SERVER.md](docs/MCP_SERVER.md) - Servidor MCP: buscar trabajadores y pedir servicios desde un asistente de IA
+
+📖 [PROBLEM_INTAKE.md](docs/PROBLEM_INTAKE.md) - «Cuéntame qué pasa»: un modelo de lenguaje convierte la descripción del cliente en una solicitud
 
 ---
 

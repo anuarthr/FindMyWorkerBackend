@@ -207,6 +207,16 @@ ANYMAIL_RESEND_API_KEY=...
 DEFAULT_FROM_EMAIL=FindMyWorker <onboarding@resend.dev>  # sin dominio verificado (sección 4)
 ```
 
+«Cuéntame qué pasa» (IA-02) funciona sin variables nuevas: con `LLM_PROVIDER=simulated`
+(el valor por defecto) contestan las respuestas grabadas y las reglas, sin red. Para el
+modelo real, en el panel de Render (ver `docs/PROBLEM_INTAKE.md`):
+
+```
+LLM_PROVIDER=openai
+LLM_API_KEY=...           # clave de Groq (console.groq.com); activar allí «Zero Data Retention»
+# Opcionales: LLM_MODEL=openai/gpt-oss-20b, LLM_DAILY_REQUEST_LIMIT=200
+```
+
 ## Notas
 
 - **HTTPS detrás de proxy:** en producción se activa `SECURE_PROXY_SSL_HEADER`, así que

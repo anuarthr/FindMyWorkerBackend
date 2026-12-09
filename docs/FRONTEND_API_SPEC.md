@@ -1200,6 +1200,75 @@ Sugerencia para la interfaz: mandarlo al abrir el perfil desde un resultado, sin
 - `400 Bad Request`: falta `worker_id`, o el trabajador no estaba en los resultados de esa búsqueda o ya no existe.
 - `404 Not Found`: la búsqueda no existe o la hizo otro usuario.
 
+### 5.5 Cuéntame qué pasa (IA-02)
+
+```http
+POST /api/intake/
+```
+
+El cliente describe el problema con sus palabras y recibe una solicitud: oficio, urgencia, resumen, palabras para buscar y, si falta un dato, hasta dos preguntas. Detalle en `docs/PROBLEM_INTAKE.md`.
+
+**Headers:** `Authorization: Bearer {token}` (cualquier rol).
+
+**Request Body:**
+
+```json
+{
+  "text": "Se me tapó el lavaplatos y el agua no baja"
+}
+```
+
+`text`: de 10 a 1000 caracteres.
+
+**Response (200 OK):**
+
+```json
+{
+  "intake_id": "7d0c5e7a-2f4b-4d61-9a43-0f3a8f0b9c11",
+  "source": "model",
+  "fallback_reason": "",
+  "request": {
+    "in_scope": true,
+    "profession": "PLUMBER",
+    "urgency": "SOON",
+    "summary": "El lavaplatos de la cocina está tapado y el agua no baja.",
+    "search_query": "plomero destapar lavaplatos",
+    "questions": ["¿Desde cuándo está tapado?"]
+  }
+}
+```
+
+- `source`: `model` (contestó el modelo), `cache` (la misma descripción, contestada antes por el modelo) o `rules` (palabras clave, sin modelo).
+- `fallback_reason`: por qué contestaron las reglas; vacío si contestó el modelo. Valores: `disabled`, `no_key`, `not_recorded`, `daily_limit`, `cooling_down`, `rate_limited`, `timeout`, `http_error`, `unreachable`, `bad_response`, `invalid_output`.
+- `request.profession`: `PLUMBER`, `ELECTRICIAN`, `MASON`, `PAINTER`, `CARPENTER` u `OTHER`.
+- `request.urgency`: `URGENT` (daño o peligro en curso, o lo necesita hoy), `SOON` (próximos días) o `FLEXIBLE` (sin prisa, mejoras o cotizaciones).
+- `request.in_scope`: `false` si el texto no es un trabajo para la casa (un saludo, una pregunta general). Entonces el oficio es `OTHER`, la urgencia `FLEXIBLE` y los textos van vacíos.
+- Los teléfonos, correos, enlaces, direcciones con número y cédulas salen como `[teléfono]`, `[correo]`, `[enlace]`, `[dirección]` y `[número]`.
+
+Para buscar trabajadores: `POST /api/users/workers/recommend/` (sección 5.1) con `query` = `request.search_query` y, si `request.profession` no es `OTHER`, el filtro `profession`.
+
+Sugerencias para la interfaz: con `source: "rules"` la solicitud es más pobre (el resumen repite el texto y no hay preguntas), así que conviene mostrar solo el oficio y la urgencia; con `in_scope: false`, pedir que describa el problema de la casa en vez de buscar.
+
+**Errores:**
+
+- `400 Bad Request`: falta `text` o no tiene entre 10 y 1000 caracteres.
+- `401 Unauthorized`: sin sesión.
+- `429 Too Many Requests`: más de 10 interpretaciones por minuto.
+
+```http
+GET /api/intake/
+```
+
+Los ejemplos para ofrecer en el formulario, con su respuesta medida:
+
+```json
+{
+  "examples": ["Se me tapó el lavaplatos y el agua no baja", "..."],
+  "min_chars": 10,
+  "max_chars": 1000
+}
+```
+
 ---
 
 ## 6. Órdenes de Servicio
@@ -1670,6 +1739,7 @@ ws.send(JSON.stringify({
 | `/workers/recommend/`                | 60 requests  | 1 minuto |
 | `/workers/recommendation-analytics/` | 10 requests  | 1 minuto |
 | `/workers/recommendation-health/`    | 30 requests  | 1 minuto |
+| `POST /intake/`                      | 10 requests  | 1 minuto |
 | Otros endpoints                        | 100 requests | 1 minuto |
 
 **Error 429:**
