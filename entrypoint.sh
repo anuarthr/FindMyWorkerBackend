@@ -7,8 +7,9 @@
 # Render's free plan (0.1 CPU) runs this script on every deploy and every time
 # the instance wakes up, and each `python manage.py ...` spends about 20 s
 # loading Django before doing anything. So the static files are collected when
-# the image is built (Dockerfile), and the best-effort steps share one Django
-# process.
+# the image is built (Dockerfile), the best-effort steps share one Django
+# process, and neither migrate nor that process loads the recommendation engine
+# (scikit-learn), which only the server needs.
 # ============================================================================
 set -e
 
@@ -29,8 +30,12 @@ best_effort() {
     fi
 }
 
+# --skip-checks: Django's system checks import the URLs, the views and, with
+# them, the recommendation engine and scikit-learn, which nearly double this
+# process's start-up time and are never used here. CI runs the checks on every
+# change (manage.py test).
 echo "==> Applying database migrations"
-python manage.py migrate --noinput
+python manage.py migrate --noinput --skip-checks
 
 # The image comes with the static files. Collect them here only if it does not
 # (an image built without that step): without their manifest the admin login,

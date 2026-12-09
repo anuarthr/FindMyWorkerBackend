@@ -2,7 +2,8 @@ from django.db.models.signals import post_save, pre_save
 from django.dispatch import receiver
 from django.contrib.auth import get_user_model
 from .models import WorkerProfile
-from .services import RecommendationEngine
+# Solo la clave del modelo: importar el motor cargaría scikit-learn en todos los procesos.
+from .services.recommendation_cache import MODEL_CACHE_KEY
 from .services.dashboard_service import DashboardService
 from django.core.cache import cache
 import logging
@@ -48,7 +49,7 @@ def invalidate_recommendation_cache(sender, instance, **kwargs):
     # Solo invalidar en updates, no en creación
     if not kwargs.get('created', False):
         try:
-            cache.delete(RecommendationEngine.MODEL_CACHE_KEY)
+            cache.delete(MODEL_CACHE_KEY)
             cache.delete('recommendation_model_metadata')
             logger.info(
                 f"Cache de recomendación invalidado por actualización de {instance.user.email}"

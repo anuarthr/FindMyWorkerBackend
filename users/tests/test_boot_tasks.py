@@ -11,14 +11,18 @@ Cubre:
 - La salida de un paso de verdad (check_s3, sin base) llega al log del comando
 - Con los comandos de verdad y la base de pruebas: el primer arranque siembra la demo y
   crea el superusuario, y en el segundo el superusuario repetido solo deja un aviso
+- Ni migrate ni boot_tasks cargan scikit-learn (en otro proceso, sin base)
 """
 import os
 import signal
+import subprocess
+import sys
 import time
 import unittest
 from io import StringIO
 from unittest.mock import patch
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
@@ -222,3 +226,56 @@ class BootTasksWithTheRealStepsTests(TestCase):
         self.assertEqual(out.count('WARN'), 1)
         self.assertIn('Demo seed complete', out)
         self.assertIn('==> Flushing expired refresh tokens (best-effort)', out)
+
+
+# Lo que carga un proceso de migrate o de boot_tasks antes de tocar la base: Django
+# (con las señales de cada app), el módulo management de cada app, las migraciones y
+# los comandos que recibe. Escribe qué paquetes pesados quedaron cargados.
+BOOT_IMPORTS_SCRIPT = '''
+import sys
+from importlib import import_module
+
+import django
+
+django.setup()
+
+from django.apps import apps
+from django.core.management import get_commands, load_command_class
+from django.db.migrations.loader import MigrationLoader
+from django.utils.module_loading import module_has_submodule
+
+for app_config in apps.get_app_configs():
+    if module_has_submodule(app_config.module, 'management'):
+        import_module('.management', app_config.name)
+MigrationLoader(None, ignore_no_migrations=True)
+commands = get_commands()
+for name in sys.argv[1:]:
+    load_command_class(commands[name], name)
+print('PESADOS=' + ' '.join(m for m in ('sklearn', 'scipy', 'joblib') if m in sys.modules))
+'''
+
+
+class BootDoesNotLoadTheEngineTests(SimpleTestCase):
+    """
+    Ni migrate ni boot_tasks cargan el motor de recomendación (scikit-learn).
+
+    Casi duplicaba lo que tardan en arrancar (CPU medida en local el 2026-12-09), y el
+    plan gratuito de Render repite el arranque cada vez que el servicio despierta. Todo
+    proceso de Django carga users.signals y, con él, users.services: un import del motor
+    ahí, en un comando del arranque o en una migración lo trae de vuelta. Corre en otro
+    proceso porque este ya cargó el motor.
+    """
+
+    def test_django_and_the_boot_commands_do_not_import_scikit_learn(self):
+        result = subprocess.run(
+            [sys.executable, '-c', BOOT_IMPORTS_SCRIPT, 'migrate', 'boot_tasks', *ALL_STEPS],
+            cwd=settings.BASE_DIR, capture_output=True, text=True, timeout=120,
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        loaded = [line for line in result.stdout.splitlines() if line.startswith('PESADOS=')]
+        self.assertEqual(
+            loaded, ['PESADOS='],
+            'migrate o boot_tasks cargarían el motor de recomendación. Para ver quién lo '
+            'importa: python -X importtime manage.py boot_tasks --help',
+        )

@@ -15,10 +15,21 @@ Services handle complex business logic separate from views:
     - RecommendationPresenter: Response formatting
 """
 
-from .recommendation_engine import RecommendationEngine
 from .recommendation_presenter import RecommendationPresenter
 
 __all__ = [
     'RecommendationEngine',
     'RecommendationPresenter',
 ]
+
+
+def __getattr__(name):
+    # El motor importa scikit-learn, que casi duplica lo que tarda en arrancar un
+    # proceso de Django. Este paquete se carga en todos (users.signals lo importa),
+    # así que el motor se importa la primera vez que alguien lo pide.
+    if name == 'RecommendationEngine':
+        from .recommendation_engine import RecommendationEngine
+
+        globals()['RecommendationEngine'] = RecommendationEngine
+        return RecommendationEngine
+    raise AttributeError(f'module {__name__!r} has no attribute {name!r}')
