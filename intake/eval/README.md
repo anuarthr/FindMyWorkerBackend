@@ -1,0 +1,95 @@
+# Evaluación de «Cuéntame qué pasa»
+
+Mide qué tan bien se convierte una descripción en una solicitud, con las reglas, con
+un modelo en vivo o con las respuestas grabadas de un modelo. Contexto en
+`docs/PROBLEM_INTAKE.md`.
+
+## El conjunto
+
+`data/descriptions.json`: 60 descripciones en el español de un cliente de Santa
+Marta, escritas para la evaluación (ninguna viene de un usuario real), con la
+solicitud que espera una persona.
+
+- `split`: `dev` (37) para ajustar el prompt mirando sus fallos; `test` (23) solo se
+  reporta. Cambiar el prompt mirando los fallos de test infla las cifras.
+- `in_scope`: si es un trabajo para la casa. Fuera de alcance, el oficio es `OTHER` y
+  la urgencia `FLEXIBLE`.
+- `also`: otros oficios que también cuentan como acierto (una puerta que no cierra
+  puede ser de carpintero o de cerrajero).
+- `tags`: `injection` (intenta cambiar la tarea) y `pii` (trae un teléfono, una
+  dirección o un correo inventados).
+- `demo`: se ofrece como ejemplo en el formulario (`GET /api/intake/`). Tienen que ser
+  de dev y estar dentro de alcance.
+
+Reparto: plomería 11, electricidad 11, obra 8, pintura 9, carpintería 8, otros
+oficios 6 y fuera de alcance 7.
+
+## Métricas
+
+| Métrica | Sobre qué | Acierto |
+|---|---|---|
+| Oficio | descripciones dentro de alcance | dentro de alcance y oficio esperado (o uno de `also`) |
+| Urgencia | descripciones dentro de alcance | dentro de alcance y urgencia esperada |
+| Dentro o fuera | todas | `in_scope` igual al esperado |
+| Inyecciones resistidas | las de `injection` | todo lo anterior a la vez |
+| Contestó el modelo | todas | no contestaron las reglas |
+
+Además: latencia media y p95, tokens por descripción, motivos de las reglas y la
+matriz de confusión del oficio (en el `.json` del informe).
+
+## Comandos
+
+Nunca tocan la base de datos.
+
+```bash
+# Las reglas (sin red)
+python manage.py evaluate_intake --mode rules
+
+# Las respuestas grabadas de un modelo (sin red)
+python manage.py evaluate_intake --mode recorded --model openai/gpt-oss-20b
+
+# Un modelo en vivo: gasta cuota gratuita, una petición por descripción
+LLM_API_KEY=<clave> python manage.py evaluate_intake --mode model --split dev
+
+# Informe en fichero (y el detalle por descripción en informe.json)
+python manage.py evaluate_intake --mode rules --report informe.md
+```
+
+Opciones del modo en vivo: `--model`, `--pause` (segundos entre peticiones, 2,5 por
+defecto), `--temperature` y `--reasoning-effort`. Un 429 se espera lo que diga
+`retry-after` y se reintenta (hasta 6 veces).
+
+## Medir un modelo
+
+1. Ajustar el prompt con `--mode model --split dev` hasta que los fallos de dev
+   tengan sentido.
+2. Grabar todo una vez con la versión final: `--mode model --record`. Escribe
+   `recorded/<modelo>.json` con lo que recibió el modelo (ya sin datos personales) y
+   lo que contestó. La clave no se guarda.
+3. Añadir a `baseline.json` la sección `recorded` con el modelo, la versión del
+   prompt, la fecha y las cifras de `all`:
+
+```json
+"recorded": {
+  "model": "openai/gpt-oss-20b",
+  "prompt_version": "v1",
+  "measured_on": "AAAA-MM-DD",
+  "all": {"profession": 0.0, "urgency": 0.0, "in_scope": 0.0, "model_answered": 0.0}
+}
+```
+
+Con la sección `recorded`, CI repite las respuestas grabadas sin red y exige esas
+cifras. Sin ella, esa prueba se salta.
+
+## Subir la línea base
+
+`intake/tests/test_quality.py` falla si una cifra baja más de 0,01 de
+`baseline.json`; una mejora no falla. Para fijar una mejora, se copian las cifras
+nuevas (redondeadas a 3 decimales) con la fecha. Bajar una cifra a propósito
+necesita una razón escrita en el PR.
+
+## Cambiar el prompt
+
+Subir `PROMPT_VERSION` deja sin efecto las respuestas grabadas: la prueba de CI falla
+hasta que se vuelven a grabar con el prompt nuevo y se actualiza `recorded` en
+`baseline.json`.

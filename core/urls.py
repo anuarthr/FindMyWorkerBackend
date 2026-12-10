@@ -40,6 +40,8 @@ urlpatterns = [
     path('api/users/', include('users.urls')),
     path('api/workers/me/', ManageWorkerProfileView.as_view(), name='worker_profile'),
     path('api/orders/', include('orders.urls')),
+    # «Cuéntame qué pasa» (IA-02): a description in, a structured request out
+    path('api/intake/', include('intake.urls')),
     path('api/reviews/', list_reviews, name='list-reviews'),
     path('', include(router.urls)),
     path('', include(admin_router.urls)),
