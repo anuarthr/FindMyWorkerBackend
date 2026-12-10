@@ -5,7 +5,7 @@ from typing import List, Dict, Tuple, Optional
 from decimal import Decimal
 
 import numpy as np
-from sklearn.feature_extraction.text import TfidfVectorizer, strip_accents_unicode
+from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 from django.core.cache import cache
 from django.contrib.gis.geos import Point
@@ -14,7 +14,7 @@ from django.db.models import Q
 import joblib
 
 from users.models import WorkerProfile
-from users.services import recommendation_cache
+from users.services import recommendation_cache, trade_detection
 from users.services.spelling import SpellingCorrector
 from users.services.text_normalization import index_tokens, readable, singularize, words_by_root
 
@@ -180,17 +180,6 @@ class RecommendationEngine:
     # Combinar sinónimos de ambos idiomas
     SYNONYMS = {**SYNONYMS_ES, **SYNONYMS_EN}
 
-    # Palabras que delatan el oficio en una consulta («quiero pintar mi casa» ->
-    # PAINTER). _detect_profession las compara sin tildes: «tuberia» cuenta como
-    # «tubería».
-    PROFESSION_KEYWORDS = {
-        'PLUMBER': ['plomero', 'fontanero', 'gasfiter', 'tubería', 'fuga'],
-        'ELECTRICIAN': ['electricista', 'luz', 'electricidad', 'cableado'],
-        'MASON': ['albañil', 'construcción', 'mampostería', 'obra'],
-        'PAINTER': ['pintor', 'pintura', 'pintar', 'pintando', 'barniz'],
-        'CARPENTER': ['carpintero', 'carpintería', 'madera', 'mueble'],
-    }
-    
     # Pesos para estrategia híbrida (deben sumar 1.0).
     # Cuando la query menciona un oficio, la coincidencia de categoría pesa fuerte
     # para que un pintor gane una búsqueda de pintura por encima de la semántica.
@@ -359,11 +348,23 @@ class RecommendationEngine:
         
         return text
 
+    def correct_spelling(self, query: str) -> Tuple[str, Dict[str, str]]:
+        """
+        La consulta con sus faltas de ortografía corregidas con el vocabulario del
+        corpus (users/services/spelling.py), en minúsculas y solo con letras. Sin
+        modelo entrenado la devuelve como está.
+
+        Returns:
+            (consulta corregida, {palabra escrita: corrección})
+        """
+        if self.spelling is None:
+            return query, {}
+        return self.spelling.correct(query)
+
     def preprocess_query(self, query: str) -> Tuple[str, Dict[str, str]]:
         """
-        Prepara una consulta para buscar: corrige sus faltas de ortografía con el
-        vocabulario del corpus (users/services/spelling.py) y la pasa por
-        preprocess_text. Sin modelo entrenado no corrige nada.
+        Prepara una consulta para buscar: corrige sus faltas de ortografía
+        (correct_spelling) y la pasa por preprocess_text.
 
         Returns:
             (consulta preprocesada, {palabra escrita: corrección})
@@ -373,10 +374,8 @@ class RecommendationEngine:
             ("electricista urgente eléctrico luz cableado instalación eléctrica "
              "emergencia rápido inmediato", {"electrisista": "electricista"})
         """
-        corrections = {}
-        if self.spelling is not None:
-            query, corrections = self.spelling.correct(query)
-        return self.preprocess_text(query), corrections
+        corrected, corrections = self.correct_spelling(query)
+        return self.preprocess_text(corrected), corrections
 
     def _spelling_vocabulary(self) -> set:
         """Palabras del motor que el corrector conoce aunque no salgan en el corpus."""
@@ -385,8 +384,7 @@ class RecommendationEngine:
             words.add(word)
             for synonym in synonyms:
                 words.update(synonym.split())
-        for keywords in self.PROFESSION_KEYWORDS.values():
-            words.update(keywords)
+        words.update(trade_detection.vocabulary())
         return words
     
     def train_model(self, force_retrain: bool = False) -> Dict[str, any]:
@@ -505,18 +503,25 @@ class RecommendationEngine:
             self.train_model()
         
         # Corregir faltas y preprocesar query
-        processed_query, _ = self.preprocess_query(query)
+        corrected_query, _ = self.correct_spelling(query)
+        processed_query = self.preprocess_text(corrected_query)
         if not processed_query:
             logger.warning(f"Query vacía después de preprocesamiento: '{query}'")
             return []
         
-        # Ejecutar estrategia correspondiente
+        # Ejecutar estrategia correspondiente. El oficio se busca en lo que escribió
+        # la persona, ya corregido: los sinónimos de la consulta preprocesada son
+        # para TF-IDF («baño» trae «sanitario», que es de plomero).
         if strategy == 'tfidf':
             results = self._strategy_tfidf(processed_query, top_n, filters)
         elif strategy == 'fallback':
-            results = self._strategy_fallback(processed_query, top_n, filters)
+            results = self._strategy_fallback(
+                processed_query, top_n, filters, self._detect_profession(corrected_query)
+            )
         elif strategy == 'hybrid':
-            results = self._strategy_hybrid(processed_query, top_n, filters)
+            results = self._strategy_hybrid(
+                processed_query, top_n, filters, self._detect_profession(corrected_query)
+            )
         else:
             raise ValueError(f"Estrategia no válida: {strategy}")
         
@@ -581,14 +586,13 @@ class RecommendationEngine:
         self,
         processed_query: str,
         top_n: int,
-        filters: Dict
+        filters: Dict,
+        profession_filter: Optional[str] = None,
     ) -> List[Dict]:
         """
-        Estrategia B: Geolocalización + Rating (sin ML).
+        Estrategia B: Geolocalización + Rating (sin ML). Con el oficio que pide la
+        consulta (_detect_profession), solo trabajadores de ese oficio.
         """
-        # Buscar por profesión mencionada en la query
-        profession_filter = self._detect_profession(processed_query)
-        
         workers = WorkerProfile.objects.filter(user__is_active=True)
         
         if profession_filter:
@@ -624,7 +628,8 @@ class RecommendationEngine:
         self,
         processed_query: str,
         top_n: int,
-        filters: Dict
+        filters: Dict,
+        detected_profession: Optional[str] = None,
     ) -> List[Dict]:
         """
         Estrategia C: Score híbrido combinado (50% TF-IDF + 30% Rating + 20% Proximidad).
@@ -632,10 +637,9 @@ class RecommendationEngine:
         # Obtener candidatos por TF-IDF
         tfidf_results = self._strategy_tfidf(processed_query, top_n * 2, filters)
 
-        # Oficio implícito en la query (p.ej. "pintar mi casa" -> PAINTER). Si la
-        # query menciona un oficio se activa el peso de categoría; si no, se usa
-        # el esquema sin oficio para no penalizar búsquedas genéricas.
-        detected_profession = self._detect_profession(processed_query)
+        # Oficio que pide la consulta (_detect_profession: "pintar mi casa" ->
+        # PAINTER). Si pide uno se activa el peso de categoría; si no, se usa el
+        # esquema sin oficio para no penalizar búsquedas genéricas.
         weights = (
             self.HYBRID_WEIGHTS if detected_profession
             else self.HYBRID_WEIGHTS_NO_PROFESSION
@@ -801,19 +805,13 @@ class RecommendationEngine:
     
     def _detect_profession(self, text: str) -> Optional[str]:
         """
-        Detecta la profesión mencionada en el texto, con tildes o sin ellas
-        (PROFESSION_KEYWORDS).
+        El oficio que pide el texto, por sus palabras enteras, con tildes o sin ellas
+        (users/services/trade_detection.py).
         
         Returns:
             Código de la profesión (ej: 'PLUMBER') o None
         """
-        plain_text = strip_accents_unicode(text.lower())
-        
-        for profession, keywords in self.PROFESSION_KEYWORDS.items():
-            if any(strip_accents_unicode(keyword) in plain_text for keyword in keywords):
-                return profession
-        
-        return None
+        return trade_detection.detect_profession(text)
     
     def invalidate_cache(self) -> None:
         """

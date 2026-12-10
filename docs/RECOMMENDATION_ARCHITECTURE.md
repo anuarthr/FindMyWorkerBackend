@@ -245,7 +245,7 @@ SYNONYMS = {
 
 **Solución** (`users/services/text_normalization.py`):
 
-1. `preprocess_text` pasa cada palabra a singular con las reglas regulares del español: «neveras» → «nevera», «paredes» → «pared», «luces» → «luz». Las palabras siguen enteras, así que con ellas se sigue detectando el oficio.
+1. `preprocess_text` pasa cada palabra a singular con las reglas regulares del español: «neveras» → «nevera», «paredes» → «pared», «luces» → «luz». Las palabras siguen enteras, así que sirven para explicar los resultados (punto 3).
 2. El vectorizador cuenta la raíz Snowball de cada palabra (de NLTK, que ya era dependencia): «instalar», «instalación» e «instalaciones» → «instal». Las tildes se quitan antes de sacar la raíz, para que «instalacion» o «tuberia» escritas sin tilde den lo mismo.
 3. La explicación (`matched_keywords`, `top_bio_terms`) muestra la palabra de la consulta o de la biografía, no la raíz.
 4. El modelo se guarda en caché con otra clave (`recommendation_model_data:v2`): un modelo entrenado con el preprocesado anterior no casaría con las consultas nuevas.
@@ -280,7 +280,7 @@ Estas cifras cuentan con TF-IDF ordenado por similitud antes de recortar (commit
 
 **Problema:** quien busca escribe deprisa y desde el teléfono: «electrisista», «labar el tanque», «cambiarr la llave». La palabra con la falta no está en el índice, así que la búsqueda se queda sin ella, que suele ser la importante.
 
-**Solución** (`users/services/spelling.py`): antes de preprocesar la consulta, cada palabra que el índice no conoce se cambia por la más parecida de las que sí conoce. El vocabulario es el del corpus de TF-IDF, más los sinónimos y las palabras de oficio, y se guarda en la caché con el modelo (clave `recommendation_model_data:v3`).
+**Solución** (`users/services/spelling.py`): antes de preprocesar la consulta, cada palabra que el índice no conoce se cambia por la más parecida de las que sí conoce. El vocabulario es el del corpus de TF-IDF, más los sinónimos y las palabras de oficio, y se guarda en la caché con el modelo (clave `recommendation_model_data:v3`; `v4` desde que conoce las palabras de oficio de §4.6).
 
 1. No se tocan las palabras conocidas (tal cual o por su raíz: «instalar» si una biografía dice «instalación»), las stopwords ni las de menos de cuatro letras.
 2. Por cómo suena: una clave fonética del español junta c/s/z, b/v, ll/y, g/j, rr/r, la h muda y las tildes, así que «electrisista» da la misma clave que «electricista». Si varias palabras suenan igual, gana la que sale en más biografías.
@@ -326,6 +326,40 @@ Con PostGIS y el motor real (el mismo día, con la evaluación, el arreglo del o
 **Lo que no se confirmó en prueba:** las formas con raíz conocida subían el híbrido en desarrollo (de 0.696 a 0.723 con faltas fonéticas y de 0.704 a 0.720 con las de tecleo). En prueba el híbrido da lo mismo con ellas que sin ellas (0.741 y 0.752), y TF-IDF con faltas fonéticas baja de 0.741 a 0.739. Se dejan porque cubren un caso real, el verbo de la consulta frente al sustantivo de la biografía («labar» cuando la biografía dice «lavado»), y en prueba no empeoran el híbrido.
 
 **Lo que no resuelve:** las faltas que dan otra palabra que el índice conoce (para eso hace falta el contexto), las palabras de menos de cuatro letras y las palabras bien escritas que se corrigen sin necesidad, que pedirían un diccionario de español.
+
+### 4.6 Detección del Oficio
+
+**Problema:** el híbrido suma 0.3 a los trabajadores del oficio que pide la consulta, y el fallback solo muestra a los de ese oficio. El motor reconocía el oficio con cuatro o cinco palabras por oficio y las buscaba como trozo de texto: no veía ninguno en «se me tapó el lavaplatos», «se saltó el taco» ni «la pared tiene grietas grandes», y en «la lavadora no centrifuga» encontraba «fuga» y elegía plomero. Además lo buscaba en la consulta preprocesada, que lleva los sinónimos de TF-IDF: «baño» trae «sanitario» e «inodoro». Medido el 9 de diciembre de 2026 sobre `b3cbcd4`, acertaba en 49 de las 100 consultas de la evaluación.
+
+**Solución** (`users/services/trade_detection.py`):
+
+1. El oficio se busca en lo que escribió la persona, después de corregir las faltas (`correct_spelling`), y no en la consulta preprocesada.
+2. Las palabras se comparan enteras: «fuga» ya no casa dentro de «centrifuga», ni «mueble» dentro de «inmueble».
+3. Cada oficio tiene dos listas:
+   - el oficio, nombrado o por un trabajo que solo hace él («plomero», «pintar», «impermeabilizar»), que se compara por la raíz para que cuenten «pintarlas» o «eléctrica»;
+   - las cosas, sus partes y sus problemas, con las palabras que se usan aquí («lavaplatos», «sanitario», «breaker», «taco», «pañete», «gotera», «clóset», «comején»), que se comparan por la palabra en singular y sin tildes, porque la raíz juntaría «puerta» con «puerto» o «calentador» con «calentar».
+
+   Una expresión de varias palabras («polo a tierra», «llave de paso») cuenta cuando sus palabras salen seguidas.
+4. Decide primero la lista del oficio y, si no decide, la de las cosas entre los oficios empatados: «barnizar las puertas de madera» es de pintor. Otra lista reúne oficios que la app no tiene como categoría propia (cerrajería, aire acondicionado, vidrios, jardinería, fumigación): si gana, o si empatan dos oficios, no se detecta ninguno. Así «cambiar la chapa de la puerta» ya no va a carpintería.
+5. El corrector de §4.5 conoce las palabras nuevas, así que el modelo se guarda con otra clave (`recommendation_model_data:v4`).
+
+**Cómo se eligió:** las listas se ajustaron con las 60 consultas de desarrollo de la evaluación y con las 37 descripciones de desarrollo de la evaluación de «Cuéntame qué pasa» (IA-02, todavía fuera de master), que usará esta misma detección cuando no haya modelo. Las 40 consultas de prueba se midieron una sola vez, al final, el 9 de diciembre de 2026, con la réplica sin base de datos de §4.5, ahora con el corrector construido como en `train_model`. Sobre `b3cbcd4`, esa réplica da las mismas cifras que PostGIS en `users/search_eval/baseline.json` (0.720, 0.738 y 0.291). Ese mismo día, la evaluación con PostGIS sobre `b3cbcd4` y sobre `9eb8b52`, el commit de este cambio, dio los mismos valores que la réplica en cada consulta y cada métrica.
+
+| Consultas | Oficio bien detectado | NDCG@5 TF-IDF | NDCG@5 Híbrido | NDCG@5 Fallback |
+|---|---|---|---|---|
+| 60 de desarrollo | 28 → 59 | 0.697 → 0.697 | 0.725 → 0.791 | 0.270 → 0.566 |
+| 40 de prueba | 21 → 32 | 0.755 → 0.755 | 0.758 → 0.795 | 0.323 → 0.487 |
+| Las 100 | 49 → 91 | 0.720 → 0.720 | 0.738 → 0.793 | 0.291 → 0.534 |
+
+«Bien detectado» es el oficio de la consulta cuando la app lo tiene como categoría, y ninguno cuando no lo tiene (cerrajería, electrodomésticos...). Con el híbrido mejoran 27 consultas, empeora 1 y 72 quedan igual; con el fallback mejoran 43 y empeoran 2. TF-IDF no cambia: el corrector corrige igual 99 de las 100 consultas, y en la otra deja de cambiar «pasto» por «paso».
+
+**Lo que no resuelve:**
+
+- Palabras que no están en las listas: «cisterna», «pañetar», «repintar», «silla», «mecedora», «laminado».
+- Palabras con dos sentidos, que se dejaron fuera: «humedad» (de albañil o de pintor), «llave» (del lavamanos o de la puerta), «toma» (también es verbo), «piso» (también es una planta del edificio) y «construir» (también se construyen clósets). «construir un segundo piso» se reconocía antes gracias a un sinónimo de TF-IDF («construir» trae «albañil») y ahora no.
+- Un trabajo del oficio pesa más que las cosas aunque no sea lo principal: «remodelar la cocina y cambiar el cableado» sale de albañil.
+- «soldar la bisagra del portón» es de herrería, pero «soldar» no está en la lista de otros oficios y la bisagra la lleva a carpintería. Es la consulta que empeora con el híbrido (de 0.920 a 0.651).
+- Las consultas en inglés: las listas solo tienen palabras en español, como antes.
 
 ---
 
@@ -428,17 +462,17 @@ Avg latency = Σ(response_time_ms) / total_queries
 
 Las cifras que había aquí (P@5 entre 0.60 y 0.82, MRR entre 0.70 y 0.90, CTR y latencia) eran estimaciones: nunca se midieron. Ahora hay una evaluación offline reproducible en `users/search_eval/`, con 100 consultas y 46 trabajadores ficticios y relevancia graduada de 0 a 2. Su README explica los datos, la regla de relevancia y cómo repetir la medición.
 
-Medido el 7 de diciembre de 2026 sobre el commit `e092cbc` (100 consultas, top_n=10, sin ubicación del cliente):
+Medido el 9 de diciembre de 2026 sobre el commit `9eb8b52` (100 consultas, top_n=10, sin ubicación del cliente):
 
 | Métrica | TF-IDF | Fallback | Híbrido |
 |---------|--------|----------|---------|
-| NDCG@5 | 0.720 | 0.291 | 0.738 |
-| MRR@10 | 0.925 | 0.508 | 0.927 |
-| P@5 | 0.476 | 0.350 | 0.502 |
-| Recall@10 | 0.612 | 0.411 | 0.607 |
+| NDCG@5 | 0.720 | 0.534 | 0.793 |
+| MRR@10 | 0.925 | 0.707 | 0.985 |
+| P@5 | 0.476 | 0.670 | 0.548 |
+| Recall@10 | 0.612 | 0.714 | 0.623 |
 | Sin resultados | 0% | 0% | 0% |
 
-La primera medición (4 de diciembre de 2026, sobre `d282a49`) encontró que TF-IDF devolvía los resultados en el orden de la base y no por similitud; el commit `90a54be` los ordena por similitud y su NDCG@5 pasó de 0.456 a 0.466. También encontró que el 18 % de las consultas no recibía nada porque TF-IDF solo casaba palabras idénticas («nevera» no casaba con «neveras»); el commit `5f0b5b2` compara las formas de las palabras (sección 4.4), y con eso ninguna consulta se queda sin resultados y el NDCG@5 sube a 0.720 con TF-IDF y a 0.738 con el híbrido. El corrector de ortografía (commit `e092cbc`, sección 4.5) apenas cambia estas consultas, que están bien escritas: el NDCG@5 se queda igual con TF-IDF y con el híbrido, y el del fallback sube de 0.286 a 0.291. El detalle está en `users/search_eval/README.md`.
+La primera medición (4 de diciembre de 2026, sobre `d282a49`) encontró que TF-IDF devolvía los resultados en el orden de la base y no por similitud; el commit `90a54be` los ordena por similitud y su NDCG@5 pasó de 0.456 a 0.466. También encontró que el 18 % de las consultas no recibía nada porque TF-IDF solo casaba palabras idénticas («nevera» no casaba con «neveras»); el commit `5f0b5b2` compara las formas de las palabras (sección 4.4), y con eso ninguna consulta se queda sin resultados y el NDCG@5 sube a 0.720 con TF-IDF y a 0.738 con el híbrido. El corrector de ortografía (commit `e092cbc`, sección 4.5) apenas cambia estas consultas, que están bien escritas: el NDCG@5 se queda igual con TF-IDF y con el híbrido, y el del fallback sube de 0.286 a 0.291. Reconocer el oficio por palabras enteras y con más vocabulario (commit `9eb8b52`, sección 4.6) sube el NDCG@5 del híbrido de 0.738 a 0.793 y el del fallback de 0.291 a 0.534; TF-IDF no usa el oficio y no cambia. El detalle está en `users/search_eval/README.md`.
 
 El CTR, la conversión y la latencia no se miden offline: salen del uso real, con el registro de la sección 6.2. Aquí todavía no hay cifras de uso real.
 

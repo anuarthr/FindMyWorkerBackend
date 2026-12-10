@@ -7,7 +7,7 @@ pasos:
 
 1. singularize(): plural -> singular con las reglas regulares del español
    («neveras» -> «nevera»). Las palabras siguen siendo legibles, así que el texto
-   preprocesado sirve todavía para detectar el oficio y para explicar resultados.
+   preprocesado sirve todavía para explicar resultados.
 2. root(): la raíz Snowball de NLTK, sin tildes («instalación» -> «instal»), igual
    si la palabra se escribió sin ellas. Es lo que cuenta el vectorizador
    (index_tokens). words_by_root() y readable() convierten las raíces otra vez en
