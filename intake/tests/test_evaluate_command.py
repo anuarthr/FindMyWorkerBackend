@@ -9,7 +9,7 @@ from django.core.management import CommandError, call_command
 from django.test import SimpleTestCase, override_settings
 
 from intake.eval.dataset import load_descriptions
-from intake.eval.runner import PatientProvider
+from intake.eval.runner import PatientProvider, run
 from intake.prompts import PROMPT_VERSION
 from intake.providers import Completion, OpenAICompatibleProvider, ProviderError, load_recording
 
@@ -46,10 +46,24 @@ class PatientProviderTests(SimpleTestCase):
     def test_paces_the_calls(self):
         now, sleeps = [0.0], []
         provider = PatientProvider(FakeProvider(), pause=2.5, sleep=sleeps.append, clock=lambda: now[0])
+        provider.wait_turn()
         provider.complete('sistema', 'uno')
         now[0] = 0.5
+        provider.wait_turn()
         provider.complete('sistema', 'dos')
         self.assertEqual(sleeps, [2.0])
+
+    def test_the_waits_are_not_latency(self):
+        # Real sleeps: the pause and the 429 wait happen, but the latency does not count them.
+        item = load_descriptions()[0]
+        provider = PatientProvider(
+            FakeProvider(ProviderError('rate_limited', retry_after=0.3), ANSWER, ANSWER), pause=0.3,
+        )
+        results = run([item, item], provider)
+        self.assertEqual(provider.retries, 1)
+        for result in results.values():
+            self.assertEqual(result.source, 'model')
+            self.assertLess(result.latency_ms, 150)
 
 
 class EvaluateIntakeCommandTests(SimpleTestCase):

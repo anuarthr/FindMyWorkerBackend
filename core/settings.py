@@ -492,7 +492,7 @@ LLM_TIMEOUT_SECONDS = config('LLM_TIMEOUT_SECONDS', default=12, cast=float)
 LLM_REASONING_EFFORT = config('LLM_REASONING_EFFORT', default='low')
 # Tope propio de llamadas al modelo por día (hora de Colombia), por debajo de la
 # cuota gratuita del proveedor: al llegar, contestan las reglas hasta el día siguiente.
-LLM_DAILY_REQUEST_LIMIT = config('LLM_DAILY_REQUEST_LIMIT', default=200, cast=int)
+LLM_DAILY_REQUEST_LIMIT = config('LLM_DAILY_REQUEST_LIMIT', default=150, cast=int)
 
 # Configuración de logging para producción y debugging
 LOGGING = {

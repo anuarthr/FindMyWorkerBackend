@@ -4,5 +4,11 @@
     "measured_on": "2026-12-10",
     "code": "reglas de intake/rules.py con la detección del oficio de users/services/trade_detection.py (master 0646885)",
     "all": {"profession": 0.925, "urgency": 0.736, "in_scope": 0.883}
+  },
+  "recorded": {
+    "model": "openai/gpt-oss-20b",
+    "prompt_version": "v1",
+    "measured_on": "2026-12-10",
+    "all": {"profession": 0.906, "urgency": 0.792, "in_scope": 0.967, "model_answered": 1.0}
   }
 }
