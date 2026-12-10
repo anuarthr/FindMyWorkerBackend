@@ -1,9 +1,9 @@
 """
 The answer without a model: what the platform already knew before IA-02.
 
-The trade comes from the search engine's own keywords
-(RecommendationEngine.PROFESSION_KEYWORDS, compared without accents, as
-_detect_profession does) and the urgency from a few common words. It answers
+The trade comes from the search engine's own detection
+(users/services/trade_detection.py: whole words, the trade named or the
+things it works on) and the urgency from a few common words. It answers
 whenever the model cannot, and it is the baseline of the evaluation.
 """
 import unicodedata
@@ -19,17 +19,11 @@ FLEXIBLE_WORDS = ('cotiz', 'presupuesto', 'cuanto cobra', 'cuanto vale', 'remode
 
 def interpret_with_rules(description):
     """A request with the shape of schema.validate(); it still has to pass through it."""
-    # Imported here: the engine loads scikit-learn, which only the web server needs.
-    from users.services.recommendation_engine import RecommendationEngine
+    # Imported here: it loads scikit-learn, which only the web server needs.
+    from users.services.trade_detection import detect_profession
 
     plain = _plain(description)
-    profession = next(
-        (
-            code for code, words in RecommendationEngine.PROFESSION_KEYWORDS.items()
-            if any(_plain(word) in plain for word in words)
-        ),
-        'OTHER',
-    )
+    profession = detect_profession(description) or 'OTHER'
     if any(words in plain for words in NO_HURRY):
         urgency = 'FLEXIBLE'
     elif any(word in plain for word in URGENT_WORDS):

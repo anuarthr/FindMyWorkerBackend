@@ -1,8 +1,8 @@
 {
   "about": "Aciertos de referencia sobre las 60 descripciones (intake/eval/data/descriptions.json), redondeados a 3 decimales. intake/tests/test_quality.py falla si una cifra baja más de 0,01. Oficio y urgencia cuentan solo las 53 descripciones dentro de alcance; «dentro o fuera», las 60. Cuando un cambio las mejora, se suben a mano con la fecha nueva (README.md, «Subir la línea base»).",
   "rules": {
-    "measured_on": "2026-12-09",
-    "code": "reglas de intake/rules.py y palabras clave de RecommendationEngine.PROFESSION_KEYWORDS en el commit que añade este fichero",
-    "all": {"profession": 0.453, "urgency": 0.736, "in_scope": 0.883}
+    "measured_on": "2026-12-10",
+    "code": "reglas de intake/rules.py con la detección del oficio de users/services/trade_detection.py (master 0646885)",
+    "all": {"profession": 0.925, "urgency": 0.736, "in_scope": 0.883}
   }
 }

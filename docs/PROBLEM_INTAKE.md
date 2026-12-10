@@ -111,21 +111,27 @@ que acepte `response_format` con `json_schema` estricto.
 60 descripciones escritas para la evaluación, 37 para ajustar (dev) y 23 para
 reportar (test). Detalle, métricas y comandos en `intake/eval/README.md`.
 
-Reglas sin modelo, medidas el 2026-12-09 sobre la rama `feat/problem-intake`
-(base `b3cbcd4`):
+Reglas sin modelo, medidas el 2026-12-10 sobre la rama `feat/problem-intake`
+(base `0646885`):
 
 | Parte | Oficio | Urgencia | Dentro o fuera | Inyecciones resistidas |
 |---|---|---|---|---|
-| Todas (60) | 45 % | 74 % | 88 % | 1 de 5 |
-| dev (37) | 45 % | 76 % | 89 % | 0 de 3 |
-| test (23) | 45 % | 70 % | 87 % | 1 de 2 |
+| Todas (60) | 92 % | 74 % | 88 % | 2 de 5 |
+| dev (37) | 100 % | 76 % | 89 % | 1 de 3 |
+| test (23) | 80 % | 70 % | 87 % | 1 de 2 |
 
 Oficio y urgencia cuentan solo las descripciones dentro de alcance (53). El modelo
 real todavía no está medido: su fila se añade cuando se grabe.
 
-Una debilidad que viene del buscador: las palabras clave se buscan dentro de otras
-palabras, así que «centrifuga» contiene «fuga» y una lavadora sale como trabajo de
-plomero (`_detect_profession` del motor hace lo mismo).
+El oficio sale de la misma detección que usa el buscador
+(`users/services/trade_detection.py`, sección 4.6 de
+`docs/RECOMMENDATION_ARCHITECTURE.md`). Con la de antes, que buscaba cuatro o cinco
+palabras por oficio dentro de otras palabras (base `b3cbcd4`), el oficio salía bien
+en el 45 % de las tres partes. Las listas de esa detección se ajustaron también con
+las 37 descripciones de dev, así que el 100 % de dev no dice mucho: la cifra que
+cuenta es la de test. Ahí fallan 4 de 20: «remodelar la cocina» pesa más que el
+cableado y sale albañil, las tomas y la humedad no están en las listas porque tienen
+dos sentidos, y «repintarla» no casa con «pintar».
 
 ## Cambiar el prompt
 
