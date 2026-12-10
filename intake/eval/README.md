@@ -49,7 +49,7 @@ python manage.py evaluate_intake --mode rules
 python manage.py evaluate_intake --mode recorded --model openai/gpt-oss-20b
 
 # Un modelo en vivo: gasta cuota gratuita, una petición por descripción
-LLM_API_KEY=<clave> python manage.py evaluate_intake --mode model --split dev
+LLM_API_KEY=<clave> python manage.py evaluate_intake --mode model --split dev --pause 10
 
 # Informe en fichero (y el detalle por descripción en informe.json)
 python manage.py evaluate_intake --mode rules --report informe.md
@@ -57,7 +57,9 @@ python manage.py evaluate_intake --mode rules --report informe.md
 
 Opciones del modo en vivo: `--model`, `--pause` (segundos entre peticiones, 2,5 por
 defecto), `--temperature` y `--reasoning-effort`. Un 429 se espera lo que diga
-`retry-after` y se reintenta (hasta 6 veces).
+`retry-after` y se reintenta (hasta 6 veces). Con el plan gratis de Groq (8.000 tokens
+por minuto) y unos 1.060 tokens por descripción, `--pause 10` no recibió ningún 429 el
+2026-12-10. Ni la pausa ni esas esperas cuentan en la latencia.
 
 ## Medir un modelo
 

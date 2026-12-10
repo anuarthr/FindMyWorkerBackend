@@ -214,7 +214,7 @@ modelo real, en el panel de Render (ver `docs/PROBLEM_INTAKE.md`):
 ```
 LLM_PROVIDER=openai
 LLM_API_KEY=...           # clave de Groq (console.groq.com); activar allí «Zero Data Retention»
-# Opcionales: LLM_MODEL=openai/gpt-oss-20b, LLM_DAILY_REQUEST_LIMIT=200
+# Opcionales: LLM_MODEL=openai/gpt-oss-20b, LLM_DAILY_REQUEST_LIMIT=150
 ```
 
 ## Notas

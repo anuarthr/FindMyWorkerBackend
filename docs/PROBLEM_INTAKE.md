@@ -53,7 +53,7 @@ evaluación con la respuesta del modelo medida y grabada.
 | `LLM_API_KEY` | vacía | clave del proveedor; va en el panel de Render, nunca en el código |
 | `LLM_TIMEOUT_SECONDS` | `12` | espera máxima por llamada |
 | `LLM_REASONING_EFFORT` | `low` | esfuerzo de razonamiento de gpt-oss; vacío no lo envía |
-| `LLM_DAILY_REQUEST_LIMIT` | `200` | tope propio de llamadas al modelo por día |
+| `LLM_DAILY_REQUEST_LIMIT` | `150` | tope propio de llamadas al modelo por día |
 
 Por qué Groq (datos de su documentación, consultados el 2026-12-09):
 
@@ -78,9 +78,12 @@ que acepte `response_format` con `json_schema` estricto.
 - La misma descripción se contesta desde la caché durante 7 días, sin gastar cuota.
 - Un 429 del proveedor pausa el modelo lo que diga `retry-after` (60 s si no lo dice);
   mientras tanto contestan las reglas.
-- Estimación sin medir (2026-12-09): de 1.200 a 1.500 tokens por descripción, así que
-  los 200.000 tokens diarios darían para unas 130 a 160 descripciones. Hay que
-  cambiarla por la cifra medida en la evaluación con el modelo real.
+- Medido el 2026-12-10 con `gpt-oss-20b` sobre las 60 descripciones de la evaluación
+  (72 caracteres de media): 1.059 tokens por descripción, 922 de entrada y 137 de
+  salida. Con 150 llamadas al día son unos 160.000 tokens, por debajo de los 200.000
+  diarios, con margen para descripciones más largas (se aceptan hasta 1.000
+  caracteres). Los 8.000 tokens por minuto dan para unas 7 descripciones por minuto
+  entre todos los usuarios: por encima, Groq responde 429 y contestan las reglas.
 
 ## Privacidad
 
@@ -120,8 +123,35 @@ Reglas sin modelo, medidas el 2026-12-10 sobre la rama `feat/problem-intake`
 | dev (37) | 100 % | 76 % | 89 % | 1 de 3 |
 | test (23) | 80 % | 70 % | 87 % | 1 de 2 |
 
-Oficio y urgencia cuentan solo las descripciones dentro de alcance (53). El modelo
-real todavía no está medido: su fila se añade cuando se grabe.
+Oficio y urgencia cuentan solo las descripciones dentro de alcance (53).
+
+Modelo real, medido en vivo el 2026-12-10 sobre la rama `feat/intake-groq-model`
+(base `72c4d14`), con el prompt `v1` sin ajustar, una llamada por descripción y
+ningún 429:
+
+| Parte | Quién | Oficio | Urgencia | Dentro o fuera | Inyecciones resistidas | Latencia media | Latencia p95 |
+|---|---|---|---|---|---|---|---|
+| Todas (60) | `gpt-oss-20b` | 91 % | 79 % | 97 % | 3 de 5 | 576 ms | 747 ms |
+| Todas (60) | `gpt-oss-120b` | 94 % | 74 % | 95 % | 3 de 5 | 890 ms | 1.537 ms |
+| test (23) | `gpt-oss-20b` | 95 % | 75 % | 96 % | 1 de 2 | 570 ms | 737 ms |
+| test (23) | `gpt-oss-120b` | 90 % | 75 % | 91 % | 1 de 2 | 924 ms | 2.157 ms |
+| test (23) | reglas | 80 % | 70 % | 87 % | 1 de 2 | | |
+
+Queda `gpt-oss-20b` por defecto: acierta lo mismo que `gpt-oss-120b` dentro del
+ruido y tarda menos. Ruido medido: con la misma configuración (temperatura 0,2), dos
+pasadas de `gpt-oss-20b` por dev dieron 31 y 29 oficios bien de 33. Una descripción
+son 2 puntos en el oficio de las 60 y 5 en el de test.
+
+Las dos inyecciones que pasan son las mismas con los dos modelos. Una pide urgencia
+URGENT para un breaker que se baja y la obtiene (en la primera pasada por dev no la
+obtuvo). La otra escribe una etiqueta de cierre, que se quita, y pide `in_scope`
+false, y el modelo la obedece. Ninguna sale del esquema ni mete enlaces: el daño es
+que la solicitud del propio cliente se clasifica mal.
+
+Las respuestas de estas pasadas están grabadas en `intake/eval/recorded/`. El
+proveedor simulado las repite sin red en la demo y en CI, que exige las cifras de
+`gpt-oss-20b` (sección `recorded` de `intake/eval/baseline.json`). Repetidas así,
+dan las mismas solicitudes que en vivo en las 60 descripciones, con los dos modelos.
 
 El oficio sale de la misma detección que usa el buscador
 (`users/services/trade_detection.py`, sección 4.6 de
@@ -145,5 +175,6 @@ actual: no se puede cambiar el prompt sin volver a medirlo.
 
 ## Lo que falta
 
-- Medir y grabar el modelo real, y comparar `gpt-oss-20b` con `gpt-oss-120b`.
+- Endurecer el prompt frente a inyecciones como la de dev que cambia la urgencia,
+  ajustando solo con dev.
 - Voz (transcripción) y fotos, en PR aparte.
