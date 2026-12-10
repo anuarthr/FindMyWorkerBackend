@@ -10,4 +10,5 @@ Este módulo no debe importar nada pesado.
 # Cambia con el preprocesado o con lo que se guarda: un modelo guardado con el
 # anterior no casaría con las consultas nuevas (en Redis dura 24 h).
 # v3: el corrector de ortografía va con el modelo.
-MODEL_CACHE_KEY = 'recommendation_model_data:v3'
+# v4: el corrector conoce las palabras de oficio nuevas (users/services/trade_detection.py).
+MODEL_CACHE_KEY = 'recommendation_model_data:v4'
