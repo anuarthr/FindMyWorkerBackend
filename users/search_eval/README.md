@@ -81,31 +81,31 @@ SEARCH_EVAL_REPORT=/ruta/informe.md python manage.py test users.tests.test_searc
 
 ## Resultados
 
-Medido el 7 de diciembre de 2026 sobre el commit `e092cbc` (Python 3.13.2, scikit-learn 1.8.0), sin ubicación del cliente. Las mediciones anteriores son de antes de tres cambios: la del 4 de diciembre sobre `d282a49`, de antes de ordenar TF-IDF por similitud (punto 1 de «Lo que muestra la medición»), la del 7 de diciembre sobre `7ba0fd9`, de antes de comparar las formas de las palabras (punto 2), y la del 7 de diciembre sobre `5f0b5b2`, de antes de corregir las faltas de ortografía (punto 3).
+Medido el 9 de diciembre de 2026 sobre el commit `9eb8b52` (Python 3.13.2, scikit-learn 1.8.0), sin ubicación del cliente. Las mediciones anteriores son de antes de cuatro cambios: la del 4 de diciembre sobre `d282a49`, de antes de ordenar TF-IDF por similitud (punto 1 de «Lo que muestra la medición»), la del 7 de diciembre sobre `7ba0fd9`, de antes de comparar las formas de las palabras (punto 2), la del 7 de diciembre sobre `5f0b5b2`, de antes de corregir las faltas de ortografía (punto 3), y la del 7 de diciembre sobre `e092cbc`, de antes de reconocer el oficio por palabras enteras (punto 5). Esta última se repitió el 9 de diciembre sobre `b3cbcd4` y dio las mismas cifras.
 
 Todas (100 consultas):
 
 | Estrategia | NDCG@5 | MRR@10 | P@5 | Recall@10 | Sin resultados |
 |---|---|---|---|---|---|
 | tfidf | 0.720 | 0.925 | 0.476 | 0.612 | 0% |
-| hybrid | 0.738 | 0.927 | 0.502 | 0.607 | 0% |
-| fallback | 0.291 | 0.508 | 0.350 | 0.411 | 0% |
+| hybrid | 0.793 | 0.985 | 0.548 | 0.623 | 0% |
+| fallback | 0.534 | 0.707 | 0.670 | 0.714 | 0% |
 
 dev (60 consultas):
 
 | Estrategia | NDCG@5 | MRR@10 | P@5 | Recall@10 | Sin resultados |
 |---|---|---|---|---|---|
 | tfidf | 0.697 | 0.895 | 0.440 | 0.596 | 0% |
-| hybrid | 0.725 | 0.914 | 0.470 | 0.585 | 0% |
-| fallback | 0.270 | 0.490 | 0.323 | 0.378 | 0% |
+| hybrid | 0.791 | 0.992 | 0.527 | 0.609 | 0% |
+| fallback | 0.566 | 0.732 | 0.703 | 0.739 | 0% |
 
 test (40 consultas):
 
 | Estrategia | NDCG@5 | MRR@10 | P@5 | Recall@10 | Sin resultados |
 |---|---|---|---|---|---|
 | tfidf | 0.755 | 0.971 | 0.530 | 0.636 | 0% |
-| hybrid | 0.758 | 0.946 | 0.550 | 0.639 | 0% |
-| fallback | 0.323 | 0.536 | 0.390 | 0.461 | 0% |
+| hybrid | 0.795 | 0.975 | 0.580 | 0.643 | 0% |
+| fallback | 0.487 | 0.670 | 0.620 | 0.676 | 0% |
 
 El frontend usa `tfidf` cuando el cliente no comparte su ubicación y `hybrid` cuando sí. Sin ubicación, la proximidad vale 0 para todos, así que esta medición no cubre esa parte del híbrido.
 
@@ -115,7 +115,7 @@ El frontend usa `tfidf` cuando el cliente no comparte su ubicación y `hybrid` c
 2. **El 18 % de las consultas no recibía nada; ahora todas reciben algo.** TF-IDF solo casaba palabras idénticas, y el cliente escribe en singular lo que las biografías dicen en plural: «nevera» y «neveras», «puerta» y «puertas», «chapa» y «chapas», «breaker» y «breakers». El commit `5f0b5b2` pasa cada palabra a singular y compara raíces (sección 4.4 de `docs/RECOMMENDATION_ARCHITECTURE.md`). Medido el 7 de diciembre, ninguna consulta se queda sin resultados y el NDCG@5 sube de 0.466 a 0.720 con tfidf (62 consultas mejoran y 11 empeoran) y de 0.488 a 0.738 con el híbrido. Siguen sin casar algunas formas del verbo («gotea» con «gotean» o «goteando») y los sinónimos que no están en la lista («cortar el pasto del patio» frente a «corte de césped» y «patios»). Las faltas de ortografía («electrisista») las trata el punto 3.
 3. **Corregir las faltas casi no cambia estas consultas, que están bien escritas.** El commit `e092cbc` cambia cada palabra de la consulta que el índice no conoce por la conocida más parecida (sección 4.5 de `docs/RECOMMENDATION_ARCHITECTURE.md`, que lo mide metiendo una falta en cada consulta). Aquí cambia alguna palabra en 9 de las 100 consultas: 2 son faltas de verdad («electrisista», «urjente») y 7 son palabras bien escritas que ninguna biografía usa («seguido» → «segundo», «soldar» → «solar»). Medido el 7 de diciembre, 6 consultas cambian su lista con tfidf y con el híbrido, y el NDCG@5 se queda en 0.720 y 0.738. Con el híbrido, «electrisista para revisar las instalaciones» sube de 0.748 a 0.981 y «los bombillos titilan y se funden seguido» baja de 0.372 a 0.234. El fallback sube de 0.286 a 0.291, porque en la consulta de «electrisista» ya reconoce el oficio (de 0.248 a 0.811).
 4. **El tope del vocabulario todavía no recorta, pero está cerca.** `max_features=1000` cuenta también los pares de palabras. Con las 46 biografías y el oficio que el motor añade a cada una («Plomero», «Electricista»...), el vocabulario tiene 951 términos (992 antes de comparar raíces; contados el 7 de diciembre), así que no deja nada fuera. Con unos pocos trabajadores más empezaría a descartar palabras.
-5. **El fallback no lee la consulta cuando no reconoce el oficio.** Si `_detect_profession` no encuentra una de sus palabras clave, devuelve los trabajadores mejor valorados de cualquier oficio: la misma lista para «cambiar la chapa de la puerta» que para «cortar el pasto del patio». Por eso nunca se queda sin resultados, pero tiene el NDCG@5 más bajo.
+5. **El fallback no lee la consulta cuando no reconoce el oficio, y ahora lo reconoce casi siempre.** Si `_detect_profession` no reconoce ninguno, devuelve los trabajadores mejor valorados de cualquier oficio: la misma lista para «cambiar la chapa de la puerta» que para «cortar el pasto del patio». Por eso nunca se queda sin resultados, pero tiene el NDCG@5 más bajo. Hasta `b3cbcd4` buscaba cuatro o cinco palabras por oficio como trozo de texto y acertaba el oficio en 49 de las 100 consultas. El commit `9eb8b52` compara palabras enteras con un vocabulario más amplio (sección 4.6 de `docs/RECOMMENDATION_ARCHITECTURE.md`) y acierta en 91. Medido el 9 de diciembre frente a `b3cbcd4`, el NDCG@5 del fallback sube de 0.291 a 0.534 (43 consultas mejoran y 2 empeoran) y el del híbrido, que suma 0.3 a los trabajadores del oficio detectado, de 0.738 a 0.793 (27 mejoran y 1 empeora: «soldar la bisagra del portón», de 0.920 a 0.651, porque la bisagra la lleva a carpintería). TF-IDF no usa el oficio y se queda en 0.720.
 
 ## Limitaciones
 

@@ -343,7 +343,7 @@ Con PostGIS y el motor real (el mismo día, con la evaluación, el arreglo del o
 4. Decide primero la lista del oficio y, si no decide, la de las cosas entre los oficios empatados: «barnizar las puertas de madera» es de pintor. Otra lista reúne oficios que la app no tiene como categoría propia (cerrajería, aire acondicionado, vidrios, jardinería, fumigación): si gana, o si empatan dos oficios, no se detecta ninguno. Así «cambiar la chapa de la puerta» ya no va a carpintería.
 5. El corrector de §4.5 conoce las palabras nuevas, así que el modelo se guarda con otra clave (`recommendation_model_data:v4`).
 
-**Cómo se eligió:** las listas se ajustaron con las 60 consultas de desarrollo de la evaluación y con las 37 descripciones de desarrollo de la evaluación de «Cuéntame qué pasa» (IA-02, todavía fuera de master), que usará esta misma detección cuando no haya modelo. Las 40 consultas de prueba se midieron una sola vez, al final, el 9 de diciembre de 2026, con la réplica sin base de datos de §4.5, ahora con el corrector construido como en `train_model`. Sobre `b3cbcd4`, esa réplica da las mismas cifras que PostGIS en `users/search_eval/baseline.json` (0.720, 0.738 y 0.291).
+**Cómo se eligió:** las listas se ajustaron con las 60 consultas de desarrollo de la evaluación y con las 37 descripciones de desarrollo de la evaluación de «Cuéntame qué pasa» (IA-02, todavía fuera de master), que usará esta misma detección cuando no haya modelo. Las 40 consultas de prueba se midieron una sola vez, al final, el 9 de diciembre de 2026, con la réplica sin base de datos de §4.5, ahora con el corrector construido como en `train_model`. Sobre `b3cbcd4`, esa réplica da las mismas cifras que PostGIS en `users/search_eval/baseline.json` (0.720, 0.738 y 0.291). Ese mismo día, la evaluación con PostGIS sobre `b3cbcd4` y sobre `9eb8b52`, el commit de este cambio, dio los mismos valores que la réplica en cada consulta y cada métrica.
 
 | Consultas | Oficio bien detectado | NDCG@5 TF-IDF | NDCG@5 Híbrido | NDCG@5 Fallback |
 |---|---|---|---|---|
@@ -462,17 +462,17 @@ Avg latency = Σ(response_time_ms) / total_queries
 
 Las cifras que había aquí (P@5 entre 0.60 y 0.82, MRR entre 0.70 y 0.90, CTR y latencia) eran estimaciones: nunca se midieron. Ahora hay una evaluación offline reproducible en `users/search_eval/`, con 100 consultas y 46 trabajadores ficticios y relevancia graduada de 0 a 2. Su README explica los datos, la regla de relevancia y cómo repetir la medición.
 
-Medido el 7 de diciembre de 2026 sobre el commit `e092cbc` (100 consultas, top_n=10, sin ubicación del cliente):
+Medido el 9 de diciembre de 2026 sobre el commit `9eb8b52` (100 consultas, top_n=10, sin ubicación del cliente):
 
 | Métrica | TF-IDF | Fallback | Híbrido |
 |---------|--------|----------|---------|
-| NDCG@5 | 0.720 | 0.291 | 0.738 |
-| MRR@10 | 0.925 | 0.508 | 0.927 |
-| P@5 | 0.476 | 0.350 | 0.502 |
-| Recall@10 | 0.612 | 0.411 | 0.607 |
+| NDCG@5 | 0.720 | 0.534 | 0.793 |
+| MRR@10 | 0.925 | 0.707 | 0.985 |
+| P@5 | 0.476 | 0.670 | 0.548 |
+| Recall@10 | 0.612 | 0.714 | 0.623 |
 | Sin resultados | 0% | 0% | 0% |
 
-La primera medición (4 de diciembre de 2026, sobre `d282a49`) encontró que TF-IDF devolvía los resultados en el orden de la base y no por similitud; el commit `90a54be` los ordena por similitud y su NDCG@5 pasó de 0.456 a 0.466. También encontró que el 18 % de las consultas no recibía nada porque TF-IDF solo casaba palabras idénticas («nevera» no casaba con «neveras»); el commit `5f0b5b2` compara las formas de las palabras (sección 4.4), y con eso ninguna consulta se queda sin resultados y el NDCG@5 sube a 0.720 con TF-IDF y a 0.738 con el híbrido. El corrector de ortografía (commit `e092cbc`, sección 4.5) apenas cambia estas consultas, que están bien escritas: el NDCG@5 se queda igual con TF-IDF y con el híbrido, y el del fallback sube de 0.286 a 0.291. El detalle está en `users/search_eval/README.md`.
+La primera medición (4 de diciembre de 2026, sobre `d282a49`) encontró que TF-IDF devolvía los resultados en el orden de la base y no por similitud; el commit `90a54be` los ordena por similitud y su NDCG@5 pasó de 0.456 a 0.466. También encontró que el 18 % de las consultas no recibía nada porque TF-IDF solo casaba palabras idénticas («nevera» no casaba con «neveras»); el commit `5f0b5b2` compara las formas de las palabras (sección 4.4), y con eso ninguna consulta se queda sin resultados y el NDCG@5 sube a 0.720 con TF-IDF y a 0.738 con el híbrido. El corrector de ortografía (commit `e092cbc`, sección 4.5) apenas cambia estas consultas, que están bien escritas: el NDCG@5 se queda igual con TF-IDF y con el híbrido, y el del fallback sube de 0.286 a 0.291. Reconocer el oficio por palabras enteras y con más vocabulario (commit `9eb8b52`, sección 4.6) sube el NDCG@5 del híbrido de 0.738 a 0.793 y el del fallback de 0.291 a 0.534; TF-IDF no usa el oficio y no cambia. El detalle está en `users/search_eval/README.md`.
 
 El CTR, la conversión y la latencia no se miden offline: salen del uso real, con el registro de la sección 6.2. Aquí todavía no hay cifras de uso real.
 
