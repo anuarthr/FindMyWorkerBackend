@@ -20,6 +20,9 @@ class PatientProvider:
     A live provider for the evaluation: one call every `pause` seconds, waits
     out 429s instead of falling back to the rules, and keeps every answer so
     it can be recorded. It does not count against the web app's daily limit.
+
+    run() calls wait_turn() before each description, outside interpret(), and
+    takes `waited` (the 429 waits) out of the latency: neither is the model's.
     """
 
     counts_against_budget = False
@@ -35,16 +38,18 @@ class PatientProvider:
         self.last_call = None
         self.answers = {}  # message sent -> what to record
         self.retries = 0
+        self.waited = 0.0  # seconds spent waiting out 429s since the last wait_turn()
 
     def complete(self, system, user):
         for attempt in range(self.max_retries + 1):
-            self._wait_turn()
             try:
                 completion = self.inner.complete(system, user)
             except ProviderError as error:
                 if error.reason == 'rate_limited' and attempt < self.max_retries:
                     self.retries += 1
-                    self.sleep(error.retry_after or DEFAULT_RETRY_AFTER)
+                    seconds = error.retry_after or DEFAULT_RETRY_AFTER
+                    self.sleep(seconds)
+                    self.waited += seconds
                     continue
                 self.answers[user] = {'error': error.reason}
                 raise
@@ -55,7 +60,8 @@ class PatientProvider:
             }
             return completion
 
-    def _wait_turn(self):
+    def wait_turn(self):
+        self.waited = 0.0
         if self.last_call is not None:
             remaining = self.pause - (self.clock() - self.last_call)
             if remaining > 0:
@@ -66,8 +72,15 @@ class PatientProvider:
 def run(items, provider, progress=None):
     """{description id: Interpretation}, without the result cache or the daily limit."""
     results = {}
+    wait_turn = getattr(provider, 'wait_turn', None)
     for number, item in enumerate(items, 1):
-        results[item.id] = interpret(item.text, provider=provider, use_cache=False, use_budget=False)
+        if wait_turn:
+            wait_turn()
+        result = interpret(item.text, provider=provider, use_cache=False, use_budget=False)
+        waited = getattr(provider, 'waited', 0)
+        if waited:
+            result.latency_ms = round(max(result.latency_ms - waited * 1000, 0.0), 1)
+        results[item.id] = result
         if progress:
             progress(number, len(items), item, results[item.id])
     return results
