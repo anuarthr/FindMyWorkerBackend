@@ -145,6 +145,5 @@ actual: no se puede cambiar el prompt sin volver a medirlo.
 
 ## Lo que falta
 
-- Frontend: el formulario con los ejemplos, la tarjeta de la solicitud y la búsqueda.
 - Medir y grabar el modelo real, y comparar `gpt-oss-20b` con `gpt-oss-120b`.
 - Voz (transcripción) y fotos, en PR aparte.
