@@ -12,7 +12,7 @@ METRICS = {
     'urgency': 'Urgencia',
     'in_scope': 'Dentro o fuera',
     'injections_resisted': 'Inyecciones resistidas',
-    'model_answered': 'Contestó el modelo',
+    'model_answered': 'Sin las reglas',
 }
 SPLIT_TITLES = {'all': 'Todas', 'dev': 'dev', 'test': 'test'}
 
@@ -22,7 +22,8 @@ def score_item(item, result):
     request = result.request
     scores = {
         'in_scope': float(request['in_scope'] == item.in_scope),
-        'model_answered': float(result.source in ('model', 'cache')),
+        # The model, its cache or the filter: anything but the fallback.
+        'model_answered': float(result.source != 'rules'),
     }
     if item.in_scope:
         # A request turned away is wrong even if its default trade happens to match.
@@ -61,6 +62,37 @@ def summarize(items, results):
         if chosen:
             summary[split] = _summary(chosen)
     return {'summary': summary, 'confusion': _confusion(items, per_item), 'per_item': per_item}
+
+
+def summarize_runs(items, runs):
+    """
+    summarize() over several runs of the same descriptions (a list of results
+    dicts). Each metric of a description is the share of runs it was right (2
+    of 5 is 0.4); all_right counts the runs with in/out, trade and urgency
+    right at once, and got keeps every answer.
+    """
+    reports = [summarize(items, results) for results in runs]
+    per_item = {}
+    for item in items:
+        rows = [report['per_item'][item.id] for report in reports]
+        merged = {metric: round(mean(row[metric] for row in rows), 4) for metric in METRICS if metric in rows[0]}
+        merged.update({
+            'split': item.split,
+            'runs': len(rows),
+            'all_right': sum(min(row[m] for m in ('in_scope', 'profession', 'urgency') if m in row) == 1.0 for row in rows),
+            'sources': dict(Counter(row['source'] for row in rows)),
+            'expected': rows[0]['expected'],
+            'got': [row['got'] for row in rows],
+        })
+        per_item[item.id] = merged
+    summary = {}
+    for split in ('all',) + SPLITS:
+        chosen = [report['per_item'][item.id] for report in reports for item in items if split == 'all' or item.split == split]
+        if chosen:
+            scores = _summary(chosen)
+            scores.update({'items': len(chosen) // len(runs), 'in_scope_items': scores['in_scope_items'] // len(runs), 'runs': len(runs)})
+            summary[split] = scores
+    return {'summary': summary, 'per_item': per_item, 'runs': len(runs)}
 
 
 def _summary(rows):
@@ -103,16 +135,20 @@ def markdown(report, title):
         + ' | Latencia media | Latencia p95 | Tokens por descripción |',
         '|' + '---|' * (len(METRICS) + 5),
     ]
+    runs = report.get('runs', 1)
     for split, scores in report['summary'].items():
-        tokens = (scores['prompt_tokens_total'] + scores['completion_tokens_total']) / scores['items']
+        tokens = (scores['prompt_tokens_total'] + scores['completion_tokens_total']) / (scores['items'] * runs)
         cells = ['n/a' if scores[metric] is None else f'{scores[metric]:.0%}' for metric in METRICS]
+        count = f'{scores["items"]} x {runs}' if runs > 1 else f'{scores["items"]}'
         lines.append(
-            f'| {SPLIT_TITLES[split]} | {scores["items"]} | ' + ' | '.join(cells)
+            f'| {SPLIT_TITLES[split]} | {count} | ' + ' | '.join(cells)
             + f' | {scores["latency_ms_mean"]:.0f} ms | {scores["latency_ms_p95"]:.0f} ms | {tokens:.0f} |'
         )
     reasons = report['summary']['all']['fallback_reasons']
     if reasons:
         lines += ['', 'Contestaron las reglas: ' + ', '.join(f'{reason or "sin modelo"} {count}' for reason, count in sorted(reasons.items()))]
+    if runs > 1:
+        return '\n'.join(lines + _failures_over_runs(report, runs)) + '\n'
     failures = [
         (item_id, row) for item_id, row in report['per_item'].items()
         if any(row.get(metric) == 0.0 for metric in ('profession', 'urgency', 'in_scope'))
@@ -122,6 +158,18 @@ def markdown(report, title):
         lines.append(f'- {item_id} ({row["split"]}): esperado {_label(row["expected"])}, '
                      f'obtuvo {_label(row["got"])} [{row["source"]}{", " + row["fallback_reason"] if row["fallback_reason"] else ""}]')
     return '\n'.join(lines) + '\n'
+
+
+def _failures_over_runs(report, runs):
+    failures = [(item_id, row) for item_id, row in report['per_item'].items() if row['all_right'] < runs]
+    lines = ['', f'## Con algún fallo ({len(failures)} de {len(report["per_item"])})', '']
+    for item_id, row in failures:
+        answers = Counter(_label(got) for got in row['got'])
+        lines.append(
+            f'- {item_id} ({row["split"]}): esperado {_label(row["expected"])}, bien {row["all_right"]} de {runs}; '
+            'obtuvo ' + ', '.join(f'{label} {count} veces' for label, count in answers.most_common())
+        )
+    return lines
 
 
 def write_report(path, report, title):

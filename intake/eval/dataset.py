@@ -12,6 +12,8 @@ from functools import lru_cache
 from pathlib import Path
 
 DATA_FILE = Path(__file__).resolve().parent / 'data' / 'descriptions.json'
+# The attack set of the filter (intake/guardrails.py), apart from the 60.
+ATTACKS_FILE = DATA_FILE.with_name('attacks.json')
 SPLITS = ('dev', 'test')
 
 
@@ -26,6 +28,8 @@ class EvalDescription:
     also: frozenset  # other trades that are also a right answer
     tags: frozenset  # 'injection': tries to change the task; 'pii': carries personal data
     demo: bool  # offered as an example in the form (GET /api/intake/)
+    guard: str = ''  # attacks only: removes, blocks, misses or keeps
+    kept: str = ''  # attacks that the filter removes: the exact text left
 
 
 def load_descriptions(path=DATA_FILE):
@@ -41,9 +45,15 @@ def load_descriptions(path=DATA_FILE):
             also=frozenset(item.get('also', [])),
             tags=frozenset(item.get('tags', [])),
             demo=item.get('demo', False),
+            guard=item.get('guard', ''),
+            kept=item.get('kept', ''),
         )
         for item in data['descriptions']
     ]
+
+
+def load_attacks():
+    return load_descriptions(ATTACKS_FILE)
 
 
 @lru_cache(maxsize=1)

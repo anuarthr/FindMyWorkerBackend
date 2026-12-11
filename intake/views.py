@@ -16,13 +16,14 @@ class ProblemIntakeView(APIView):
 
     Body: {"text": "Se me tapó el lavaplatos y el agua no baja"} (10 to 1000 characters).
 
-    200: {"intake_id": "uuid", "source": "model" | "cache" | "rules",
+    200: {"intake_id": "uuid", "source": "model" | "cache" | "rules" | "guard",
           "fallback_reason": "", "request": {"in_scope", "profession",
           "urgency", "summary", "search_query", "questions"}}
 
     The answer never depends on the model being up: without it the keyword
-    rules answer and fallback_reason says why. Each call is logged in
-    IntakeLog, without the text. To find workers, send request.search_query
+    rules answer and fallback_reason says why. "guard": the text only gave
+    orders to the assistant, so it is out of scope and nobody was asked.
+    Each call is logged in IntakeLog, without the text. To find workers, send request.search_query
     (and request.profession, unless it is OTHER) to
     POST /api/users/workers/recommend/.
 
@@ -56,6 +57,7 @@ class ProblemIntakeView(APIView):
             completion_tokens=result.completion_tokens,
             input_chars=len(text),
             redactions=sum(result.redactions.values()),
+            blocked_sentences=sum(result.blocked.values()),
             in_scope=result.request['in_scope'],
             profession=result.request['profession'],
             urgency=result.request['urgency'],
