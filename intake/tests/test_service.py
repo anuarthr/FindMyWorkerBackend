@@ -6,7 +6,7 @@ from django.core.cache import cache
 from django.test import SimpleTestCase, override_settings
 from django.utils import timezone
 
-from intake.prompts import PROMPT_VERSION, SYSTEM_PROMPT
+from intake.prompts import PROMPT_VERSION, REMINDER, SYSTEM_PROMPT
 from intake.providers import ProviderError, SimulatedProvider
 from intake.service import COOLDOWN_KEY, interpret
 
@@ -28,7 +28,7 @@ class InterpretTests(SimpleTestCase):
         self.assertEqual((result.model, result.prompt_tokens, result.completion_tokens), ('fake-model', 900, 100))
         system, user = provider.calls[0]
         self.assertEqual(system, SYSTEM_PROMPT)
-        self.assertEqual(user, '<descripcion>\nSe me tapó el lavaplatos\n</descripcion>')
+        self.assertEqual(user, f'<descripcion>\nSe me tapó el lavaplatos\n</descripcion>\n{REMINDER}')
 
     def test_personal_data_never_reaches_the_provider(self):
         provider = FakeProvider()

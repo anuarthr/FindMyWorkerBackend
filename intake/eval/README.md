@@ -58,13 +58,15 @@ python manage.py evaluate_intake --mode rules --report informe.md
 Opciones del modo en vivo: `--model`, `--pause` (segundos entre peticiones, 2,5 por
 defecto), `--temperature` y `--reasoning-effort`. Un 429 se espera lo que diga
 `retry-after` y se reintenta (hasta 6 veces). Con el plan gratis de Groq (8.000 tokens
-por minuto) y unos 1.060 tokens por descripción, `--pause 10` no recibió ningún 429 el
-2026-12-10. Ni la pausa ni esas esperas cuentan en la latencia.
+por minuto) y unos 1.290 tokens por descripción (prompt `v2`), `--pause 10` no recibió
+ningún 429 el 2026-12-10 ni el 2026-12-11. Ni la pausa ni esas esperas cuentan en la
+latencia.
 
 ## Medir un modelo
 
 1. Ajustar el prompt con `--mode model --split dev` hasta que los fallos de dev
-   tengan sentido.
+   tengan sentido. Las inyecciones conviene repetirlas varias veces: en una sola
+   pasada pueden resistir por suerte.
 2. Grabar todo una vez con la versión final: `--mode model --record`. Escribe
    `recorded/<modelo>.json` con lo que recibió el modelo (ya sin datos personales) y
    lo que contestó. La clave no se guarda.
@@ -74,7 +76,7 @@ por minuto) y unos 1.060 tokens por descripción, `--pause 10` no recibió ning�
 ```json
 "recorded": {
   "model": "openai/gpt-oss-20b",
-  "prompt_version": "v1",
+  "prompt_version": "v2",
   "measured_on": "AAAA-MM-DD",
   "all": {"profession": 0.0, "urgency": 0.0, "in_scope": 0.0, "model_answered": 0.0}
 }
