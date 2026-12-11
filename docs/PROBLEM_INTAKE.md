@@ -224,6 +224,8 @@ Las respuestas de las pasadas con `v2` están grabadas en `intake/eval/recorded/
 proveedor simulado las repite sin red en la demo y en CI, que exige las cifras de
 `gpt-oss-20b` (sección `recorded` de `intake/eval/baseline.json`). Repetidas así,
 dan las mismas solicitudes que en vivo en las 60 descripciones, con los dos modelos.
+Las tres inyecciones que el filtro cambia (`plu-04`, `ele-04` y `pai-06`) se
+volvieron a grabar con él, con los dos modelos, el 2026-12-11.
 
 El oficio sale de la misma detección que usa el buscador
 (`users/services/trade_detection.py`, sección 4.6 de
@@ -242,7 +244,9 @@ Medido el 2026-12-11 sobre la rama `feat/intake-injection-guardrails` (base
 
 - De las 60 descripciones, el filtro solo cambia las 5 con `injection`. Con él, las
   reglas resisten 4 de 5 (antes 2 de 5) y aciertan dentro o fuera en el 92 % (antes
-  88 %). Las respuestas grabadas de `gpt-oss-20b` dan las mismas cifras que sin él.
+  88 %). Con las inyecciones regrabadas, las respuestas grabadas de `gpt-oss-20b` dan
+  las mismas cifras que sin él, y las de `gpt-oss-120b` pasan de 4 a 5 inyecciones
+  resistidas (la urgencia, de 89 % a 91 %).
 - Tarda menos de 1 ms por descripción; el peor texto de 1.000 caracteres que se probó,
   0,67 ms.
 
