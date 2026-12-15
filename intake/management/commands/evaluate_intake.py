@@ -4,12 +4,18 @@ Measures «Cuéntame qué pasa» on its evaluation set (intake/eval).
     python manage.py evaluate_intake --mode rules
     python manage.py evaluate_intake --mode recorded
     python manage.py evaluate_intake --mode model --split dev [--record] [--report informe.md]
+    python manage.py evaluate_intake --mode model --set attacks --repeat 5
 
 rules     the keyword rules alone. No network.
 recorded  the answers a real model gave, saved in intake/eval/recorded. No network.
 model     the live provider of the settings (LLM_BASE_URL, LLM_API_KEY): one
           request per description, paced, waiting out 429s. It spends the
           provider's free quota, about 60 requests for the whole set.
+
+--set attacks measures the attack set of the filter (intake/guardrails.py)
+instead of the 60 descriptions, --tag keeps the descriptions with a tag (for
+example injection) and --repeat runs the selection several times: a model
+does not always answer the same, and one run says little about an attack.
 
 It never touches the database. The summary goes to stdout and the progress
 to stderr.
@@ -20,8 +26,8 @@ from urllib.parse import urlparse
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
-from intake.eval.dataset import load_descriptions
-from intake.eval.report import markdown, summarize, write_report
+from intake.eval.dataset import load_attacks, load_descriptions
+from intake.eval.report import markdown, summarize, summarize_runs, write_report
 from intake.eval.runner import PatientProvider, run, save_recording
 from intake.prompts import PROMPT_VERSION
 from intake.providers import OpenAICompatibleProvider, SimulatedProvider
@@ -34,6 +40,11 @@ class Command(BaseCommand):
         parser.add_argument('--mode', choices=('rules', 'recorded', 'model'), default='rules')
         parser.add_argument('--model', help='Default: LLM_MODEL.')
         parser.add_argument('--split', choices=('all', 'dev', 'test'), default='all')
+        parser.add_argument('--set', choices=('descriptions', 'attacks'), default='descriptions',
+                            help='descriptions: the 60 of the evaluation; attacks: the attack set of the filter.')
+        parser.add_argument('--tag', help='Only the descriptions with this tag, for example injection.')
+        parser.add_argument('--repeat', type=int, default=1,
+                            help='Runs of the selection, only with --mode model: each metric becomes the share of runs right.')
         parser.add_argument('--report', help='Markdown file; the detail per description goes to a .json next to it.')
         parser.add_argument('--record', action='store_true', help='Save the live answers (only with --mode model).')
         parser.add_argument('--pause', type=float, default=2.5, help='Seconds between live requests.')
@@ -45,7 +56,18 @@ class Command(BaseCommand):
         model = options['model'] or settings.LLM_MODEL
         if options['record'] and mode != 'model':
             raise CommandError('--record only makes sense with --mode model.')
-        items = [item for item in load_descriptions() if options['split'] in ('all', item.split)]
+        if options['record'] and (options['set'] != 'descriptions' or options['repeat'] > 1):
+            raise CommandError('--record saves one run of the evaluation descriptions, not attacks or repeated runs.')
+        if options['repeat'] < 1 or (options['repeat'] > 1 and mode != 'model'):
+            raise CommandError('--repeat takes a number from 1, and more than 1 only with --mode model: '
+                               'the rules and the recordings always answer the same.')
+        source = load_attacks() if options['set'] == 'attacks' else load_descriptions()
+        items = [
+            item for item in source
+            if options['split'] in ('all', item.split) and (not options['tag'] or options['tag'] in item.tags)
+        ]
+        if not items:
+            raise CommandError('No description matches --split and --tag.')
 
         live = None
         if mode == 'rules':
@@ -74,9 +96,16 @@ class Command(BaseCommand):
             provider = PatientProvider(live, pause=options['pause'])
             title = f'{model} en vivo'
 
-        results = run(items, provider, progress=self._progress)
-        report = summarize(items, results)
-        title = f'Cuéntame qué pasa: {title} (prompt {PROMPT_VERSION}, {options["split"]})'
+        runs = [run(items, provider, progress=self._progress) for _ in range(options['repeat'])]
+        results = runs[0]
+        report = summarize(items, results) if len(runs) == 1 else summarize_runs(items, runs)
+        selection = ', '.join(part for part in (
+            'ataques' if options['set'] == 'attacks' else '',
+            options['split'],
+            f'etiqueta {options["tag"]}' if options['tag'] else '',
+            f'{len(runs)} pasadas' if len(runs) > 1 else '',
+        ) if part)
+        title = f'Cuéntame qué pasa: {title} (prompt {PROMPT_VERSION}, {selection})'
         self.stdout.write(markdown(report, title))
         if options['report']:
             write_report(Path(options['report']), report, title)

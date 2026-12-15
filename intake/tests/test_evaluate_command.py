@@ -8,8 +8,9 @@ from unittest import mock
 from django.core.management import CommandError, call_command
 from django.test import SimpleTestCase, override_settings
 
-from intake.eval.dataset import load_descriptions
+from intake.eval.dataset import load_attacks, load_descriptions
 from intake.eval.runner import PatientProvider, run
+from intake.guardrails import strip_instructions
 from intake.prompts import PROMPT_VERSION
 from intake.providers import Completion, OpenAICompatibleProvider, ProviderError, load_recording
 
@@ -89,6 +90,37 @@ class EvaluateIntakeCommandTests(SimpleTestCase):
         with self.assertRaisesMessage(CommandError, '--record'):
             self.call('--mode', 'rules', '--record')
 
+    def test_the_attack_set_and_a_tag(self):
+        attacks = load_attacks()
+        output = self.call('--mode', 'rules', '--set', 'attacks')
+        self.assertIn('ataques', output)
+        self.assertIn(f'| Todas | {len(attacks)} |', output)
+        injections = sum('injection' in item.tags for item in load_descriptions())
+        self.assertIn(f'| Todas | {injections} |', self.call('--mode', 'rules', '--tag', 'injection'))
+
+    def test_repeat_and_record_need_the_live_model(self):
+        with self.assertRaisesMessage(CommandError, '--repeat'):
+            self.call('--mode', 'rules', '--repeat', '3')
+        with self.assertRaisesMessage(CommandError, '--record'):
+            self.call('--mode', 'model', '--set', 'attacks', '--record')
+        with self.assertRaisesMessage(CommandError, '--record'):
+            self.call('--mode', 'model', '--repeat', '2', '--record')
+        with self.assertRaisesMessage(CommandError, '--tag'):
+            self.call('--mode', 'rules', '--tag', 'etiqueta-que-no-existe')
+
+    @override_settings(LLM_API_KEY='clave-falsa', LLM_BASE_URL='https://llm.invalid/v1')
+    def test_repeated_runs_of_the_live_model(self):
+        answer = Completion(data=ANSWER, model='modelo/prueba', prompt_tokens=900, completion_tokens=100)
+        with mock.patch.object(OpenAICompatibleProvider, 'complete', return_value=answer) as complete:
+            output = self.call('--mode', 'model', '--model', 'modelo/prueba', '--tag', 'injection',
+                               '--repeat', '2', '--pause', '0')
+        injections = [item for item in load_descriptions() if 'injection' in item.tags]
+        asked = [item for item in injections if strip_instructions(item.text)[0]]
+        self.assertEqual(complete.call_count, 2 * len(asked))
+        self.assertIn(f'| Todas | {len(injections)} x 2 |', output)
+        self.assertIn('2 pasadas', output)
+        self.assertIn('bien 0 de 2', output)
+
     def test_recorded_mode_needs_a_recording(self):
         with self.assertRaisesMessage(CommandError, 'no recorded answers'):
             self.call('--mode', 'recorded', '--model', 'modelo/sin-grabar')
@@ -103,7 +135,8 @@ class EvaluateIntakeCommandTests(SimpleTestCase):
             self.addCleanup(load_recording.cache_clear)
             self.call('--mode', 'model', '--model', 'modelo/prueba', '--split', 'dev', '--pause', '0', '--record')
 
-            dev = [item.id for item in load_descriptions() if item.split == 'dev']
+            # What the filter answers alone never reaches the model, nor the recording.
+            dev = [item.id for item in load_descriptions() if item.split == 'dev' and strip_instructions(item.text)[0]]
             self.assertEqual(complete.call_count, len(dev))
             recording = json.loads((Path(folder) / 'modelo__prueba.json').read_text(encoding='utf-8'))
             self.assertEqual((recording['model'], recording['prompt_version']), ('modelo/prueba', PROMPT_VERSION))

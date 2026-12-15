@@ -102,6 +102,9 @@ def save_recording(model, items, results, answers, run_settings):
             kept = {entry['id']: entry for entry in old.get('items', [])}
     today = date.today().isoformat()
     for item in items:
+        if results[item.id].source == 'guard':
+            kept.pop(item.id, None)  # the filter answered: nothing was sent
+            continue
         sent = results[item.id].sent
         if sent in answers:
             kept[item.id] = {'id': item.id, 'recorded_on': today, 'sent': sent, **answers[sent]}

@@ -14,6 +14,7 @@ class IntakeLog(models.Model):
         MODEL = 'model', 'Model'
         CACHE = 'cache', 'Cached model answer'
         RULES = 'rules', 'Keyword rules'
+        GUARD = 'guard', 'Only orders to the assistant'
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
@@ -37,6 +38,9 @@ class IntakeLog(models.Model):
     completion_tokens = models.PositiveIntegerField(default=0)
     input_chars = models.PositiveIntegerField(default=0)
     redactions = models.PositiveIntegerField(default=0, help_text='Personal data removed before sending the text')
+    blocked_sentences = models.PositiveIntegerField(
+        default=0, help_text='Sentences addressed to the assistant, removed before interpreting the text',
+    )
     in_scope = models.BooleanField(default=True)
     profession = models.CharField(max_length=20)
     urgency = models.CharField(max_length=10)

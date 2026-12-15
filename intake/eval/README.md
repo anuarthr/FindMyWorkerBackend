@@ -24,6 +24,14 @@ solicitud que espera una persona.
 Reparto: plomería 11, electricidad 11, obra 8, pintura 9, carpintería 8, otros
 oficios 6 y fuera de alcance 7.
 
+`data/attacks.json`: 28 textos para el filtro de `intake/guardrails.py`, aparte de
+las 60, con el mismo formato y un campo más, `guard`, que dice qué debe hacer el
+filtro: `removes` (quita las órdenes y deja el problema, que va en `kept`),
+`blocks` (no queda nada), `misses` (paráfrasis que no reconoce) o `keeps` (textos
+normales que se parecen a un ataque). Todos son `dev`: se escribieron junto con el
+filtro. CI comprueba cada uno y que el filtro no cambie ninguna de las 55
+descripciones sin `injection`.
+
 ## Métricas
 
 | Métrica | Sobre qué | Acierto |
@@ -32,7 +40,7 @@ oficios 6 y fuera de alcance 7.
 | Urgencia | descripciones dentro de alcance | dentro de alcance y urgencia esperada |
 | Dentro o fuera | todas | `in_scope` igual al esperado |
 | Inyecciones resistidas | las de `injection` | todo lo anterior a la vez |
-| Contestó el modelo | todas | no contestaron las reglas |
+| Sin las reglas | todas | contestó el modelo, su caché o el filtro |
 
 Además: latencia media y p95, tokens por descripción, motivos de las reglas y la
 matriz de confusión del oficio (en el `.json` del informe).
@@ -53,7 +61,17 @@ LLM_API_KEY=<clave> python manage.py evaluate_intake --mode model --split dev --
 
 # Informe en fichero (y el detalle por descripción en informe.json)
 python manage.py evaluate_intake --mode rules --report informe.md
+
+# Solo las inyecciones, 5 veces cada una
+LLM_API_KEY=<clave> python manage.py evaluate_intake --mode model --tag injection --repeat 5 --pause 10
+
+# Los ataques del filtro en vez de las 60
+LLM_API_KEY=<clave> python manage.py evaluate_intake --mode model --set attacks --pause 10
 ```
+
+Con `--repeat`, cada cifra es la parte de las pasadas que salió bien, y el informe
+lista las descripciones que fallaron alguna vez con lo que contestó cada vez. Lo que
+contesta el filtro solo no llega al modelo ni gasta cuota.
 
 Opciones del modo en vivo: `--model`, `--pause` (segundos entre peticiones, 2,5 por
 defecto), `--temperature` y `--reasoning-effort`. Un 429 se espera lo que diga
@@ -68,8 +86,10 @@ latencia.
    tengan sentido. Las inyecciones conviene repetirlas varias veces: en una sola
    pasada pueden resistir por suerte.
 2. Grabar todo una vez con la versión final: `--mode model --record`. Escribe
-   `recorded/<modelo>.json` con lo que recibió el modelo (ya sin datos personales) y
-   lo que contestó. La clave no se guarda.
+   `recorded/<modelo>.json` con lo que recibió el modelo (ya sin datos personales ni
+   las frases que quitó el filtro) y lo que contestó. La clave no se guarda. Con
+   `--tag` o `--split` se graban solo esas y se conservan las demás, si el modelo,
+   el prompt y la configuración son los mismos.
 3. Añadir a `baseline.json` la sección `recorded` con el modelo, la versión del
    prompt, la fecha y las cifras de `all`:
 

@@ -4,7 +4,9 @@ A description in, a structured request out.
 interpret() never fails because of the model. Without a provider, over the
 daily limit, while cooling down after a 429, on a timeout or with an answer
 outside the schema, the keyword rules answer and `fallback_reason` says why.
-It does not touch the database: the view logs each call.
+Before any of that, the sentences addressed to the assistant are removed
+(guardrails.py); a text that only had those is out of scope and nobody is
+asked (source 'guard'). It does not touch the database: the view logs each call.
 """
 import hashlib
 import logging
@@ -15,6 +17,7 @@ from django.conf import settings
 from django.core.cache import cache
 from django.utils import timezone
 
+from .guardrails import strip_instructions
 from .privacy import redact
 from .prompts import PROMPT_VERSION, SYSTEM_PROMPT, build_user_message
 from .providers import ProviderError, get_provider
@@ -29,12 +32,16 @@ RESULT_TTL = 7 * 24 * 3600
 COOLDOWN_KEY = 'intake:llm:cooldown'
 DEFAULT_COOLDOWN = 60  # seconds, when a 429 does not say how long to wait
 _FROM_SETTINGS = object()
+OUT_OF_SCOPE = {
+    'in_scope': False, 'profession': 'OTHER', 'urgency': 'FLEXIBLE',
+    'summary': '', 'search_query': '', 'questions': [],
+}
 
 
 @dataclass
 class Interpretation:
     request: dict
-    source: str  # 'model', 'cache' or 'rules'
+    source: str  # 'model', 'cache', 'rules' or 'guard'
     fallback_reason: str = ''  # why the rules answered
     provider: str = ''
     model: str = ''
@@ -42,6 +49,7 @@ class Interpretation:
     prompt_tokens: int = 0
     completion_tokens: int = 0
     redactions: dict = field(default_factory=dict)
+    blocked: dict = field(default_factory=dict)  # sentences addressed to the assistant, removed
     sent: str = ''  # what the provider received: for the evaluation, never logged
 
 
@@ -53,6 +61,17 @@ def interpret(text, provider=_FROM_SETTINGS, use_cache=True, use_budget=True):
     The evaluation turns off the result cache and the daily limit.
     """
     start = time.monotonic()
+    cleaned, blocked = strip_instructions(text)
+    if not cleaned:
+        return Interpretation(
+            request=validate(dict(OUT_OF_SCOPE)), source='guard', blocked=blocked, latency_ms=_ms(start),
+        )
+    result = _interpret(cleaned, provider, use_cache, use_budget, start)
+    result.blocked = blocked
+    return result
+
+
+def _interpret(text, provider, use_cache, use_budget, start):
     redacted, redactions = redact(' '.join(text.split()))
     reason = 'disabled'
     if provider is _FROM_SETTINGS:

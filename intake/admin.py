@@ -5,7 +5,7 @@ from .models import IntakeLog
 
 @admin.register(IntakeLog)
 class IntakeLogAdmin(admin.ModelAdmin):
-    list_display = ('created_at', 'source', 'fallback_reason', 'model', 'profession', 'urgency', 'in_scope', 'latency_ms')
+    list_display = ('created_at', 'source', 'fallback_reason', 'model', 'profession', 'urgency', 'in_scope', 'blocked_sentences', 'latency_ms')
     list_filter = ('source', 'fallback_reason', 'profession', 'urgency', 'in_scope')
     date_hierarchy = 'created_at'
 
