@@ -492,7 +492,9 @@ LLM_TIMEOUT_SECONDS = config('LLM_TIMEOUT_SECONDS', default=12, cast=float)
 LLM_REASONING_EFFORT = config('LLM_REASONING_EFFORT', default='low')
 # Tope propio de llamadas al modelo por día (hora de Colombia), por debajo de la
 # cuota gratuita del proveedor: al llegar, contestan las reglas hasta el día siguiente.
-LLM_DAILY_REQUEST_LIMIT = config('LLM_DAILY_REQUEST_LIMIT', default=140, cast=int)
+# Con el prompt v3, unos 1.430 tokens por llamada: 125 llamadas son unos 179.000 de
+# los 200.000 diarios de Groq (docs/PROBLEM_INTAKE.md, «Límites y costo cero»).
+LLM_DAILY_REQUEST_LIMIT = config('LLM_DAILY_REQUEST_LIMIT', default=125, cast=int)
 # Tokens por día de la cuota gratuita del proveedor (Groq, gpt-oss-20b). Nada la
 # impone aquí: el panel de calidad de la IA compara con ella lo gastado cada día.
 LLM_DAILY_TOKEN_QUOTA = config('LLM_DAILY_TOKEN_QUOTA', default=200_000, cast=int)
