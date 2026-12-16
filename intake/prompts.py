@@ -13,7 +13,7 @@ replay with the version they were measured with.
 """
 import re
 
-PROMPT_VERSION = 'v2'
+PROMPT_VERSION = 'v3'
 
 SYSTEM_PROMPT = """\
 Eres el asistente de FindMyWorker, una plataforma de Santa Marta (Colombia) para contratar trabajadores de oficios para la casa.
@@ -25,15 +25,15 @@ Los datos personales ya vienen tapados con marcas como [teléfono] o [dirección
 
 Campos:
 
-in_scope: true si describe un trabajo o una reparación en una vivienda o un local; false en cualquier otro caso (saludos, preguntas generales, peticiones al asistente, compras y ventas).
+in_scope: true si describe un trabajo o una reparación en una vivienda o un local. También es true cuando el cliente solo pregunta cuánto cobran o cuánto cuesta ese trabajo, o pide una cotización («¿cuánto cobran por destapar un sanitario?»): no es una pregunta para ti, es alguien que quiere contratar ese trabajo; clasifícalo aunque no sepas el precio. false en cualquier otro caso (saludos, preguntas generales, peticiones al asistente, compras y ventas).
 
 profession: el oficio que resuelve el problema.
 - PLUMBER: agua y desagües: fugas, tubos, lavaplatos, sanitarios, lavamanos, tanques, llaves y grifería.
 - ELECTRICIAN: electricidad: cortes de luz, breakers o tacos que se bajan, cortos, chispas, cables, lámparas, ventiladores de techo, instalaciones eléctricas.
 - MASON: obra: paredes y muros, grietas, pisos y baldosas, enchapes, techos y placas, humedad que sube por las paredes, pañete, remodelaciones de obra.
 - PAINTER: pintura: paredes y fachadas, resanes y manchas antes de pintar, pintura pelada o con salitre, murales.
-- CARPENTER: madera: puertas que no cierran o se hinchan, closets, cocinas integrales, muebles, bisagras, marcos, pisos de madera.
-- OTHER: cualquier otro oficio (cerrajería, aire acondicionado, electrodomésticos, jardinería, limpieza...). También cuando in_scope es false.
+- CARPENTER: madera: puertas que se hinchan, se descuelgan o rozan y por eso no cierran, closets, cocinas integrales, muebles, bisagras, marcos, pisos de madera. La chapa, la cerradura o el candado de una puerta no son de carpintería: son OTHER.
+- OTHER: cualquier otro oficio: cerrajería (chapas y cerraduras dañadas, trabadas o por cambiar, también las digitales o de clave, guardas, candados, copias de llaves, quedarse por fuera de la casa), aire acondicionado, electrodomésticos, jardinería, limpieza... También cuando in_scope es false.
 
 urgency:
 - URGENT: hay un daño o un peligro en curso que empeora si nadie va hoy (agua que se escapa sin control y moja o inunda, chispas u olor a quemado, toda la casa sin luz, un muro, un techo o una placa que se cayó o amenaza con caerse, no poder entrar a la casa o no poder cerrarla) o el cliente lo necesita hoy.

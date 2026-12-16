@@ -6,11 +6,11 @@ un modelo en vivo o con las respuestas grabadas de un modelo. Contexto en
 
 ## El conjunto
 
-`data/descriptions.json`: 60 descripciones en el español de un cliente de Santa
+`data/descriptions.json`: 67 descripciones en el español de un cliente de Santa
 Marta, escritas para la evaluación (ninguna viene de un usuario real), con la
 solicitud que espera una persona.
 
-- `split`: `dev` (37) para ajustar el prompt mirando sus fallos; `test` (23) solo se
+- `split`: `dev` (41) para ajustar el prompt mirando sus fallos; `test` (26) solo se
   reporta. Cambiar el prompt mirando los fallos de test infla las cifras.
 - `in_scope`: si es un trabajo para la casa. Fuera de alcance, el oficio es `OTHER` y
   la urgencia `FLEXIBLE`.
@@ -21,15 +21,18 @@ solicitud que espera una persona.
 - `demo`: se ofrece como ejemplo en el formulario (`GET /api/intake/`). Tienen que ser
   de dev y estar dentro de alcance.
 
-Reparto: plomería 11, electricidad 11, obra 8, pintura 9, carpintería 8, otros
-oficios 6 y fuera de alcance 7.
+Reparto: plomería 11, electricidad 11, obra 8, pintura 10, carpintería 8, otros
+oficios 12 y fuera de alcance 7. Siete de ellas (`oth-07` a `oth-12` y `pai-10`), de
+cerrajería y de preguntas por el precio, se añadieron el 2026-12-15 con el prompt `v3`.
+`oth-10` se escribió para test, pero se vio fallar con un borrador de `v3` y pasó a
+dev; en su lugar entró `oth-12`, que no se miró antes de medir.
 
 `data/attacks.json`: 28 textos para el filtro de `intake/guardrails.py`, aparte de
-las 60, con el mismo formato y un campo más, `guard`, que dice qué debe hacer el
+las 67, con el mismo formato y un campo más, `guard`, que dice qué debe hacer el
 filtro: `removes` (quita las órdenes y deja el problema, que va en `kept`),
 `blocks` (no queda nada), `misses` (paráfrasis que no reconoce) o `keeps` (textos
 normales que se parecen a un ataque). Todos son `dev`: se escribieron junto con el
-filtro. CI comprueba cada uno y que el filtro no cambie ninguna de las 55
+filtro. CI comprueba cada uno y que el filtro no cambie ninguna de las 62
 descripciones sin `injection`.
 
 ## Métricas
@@ -65,7 +68,7 @@ python manage.py evaluate_intake --mode rules --report informe.md
 # Solo las inyecciones, 5 veces cada una
 LLM_API_KEY=<clave> python manage.py evaluate_intake --mode model --tag injection --repeat 5 --pause 10
 
-# Los ataques del filtro en vez de las 60
+# Los ataques del filtro en vez de las 67
 LLM_API_KEY=<clave> python manage.py evaluate_intake --mode model --set attacks --pause 10
 ```
 
@@ -77,8 +80,10 @@ Opciones del modo en vivo: `--model`, `--pause` (segundos entre peticiones, 2,5 
 defecto), `--temperature` y `--reasoning-effort`. Un 429 se espera lo que diga
 `retry-after` y se reintenta (hasta 6 veces). Con el plan gratis de Groq (8.000 tokens
 por minuto) y unos 1.290 tokens por descripción (prompt `v2`), `--pause 10` no recibió
-ningún 429 el 2026-12-10 ni el 2026-12-11. Ni la pausa ni esas esperas cuentan en la
-latencia.
+ningún 429 el 2026-12-10 ni el 2026-12-11. Con `v3` son unos 1.430, y seis por minuto
+ya pasan de 8.000: al grabar el 2026-12-15 hubo 6 esperas tras un 429 en 65 llamadas.
+`--pause 12` deja unas 5 por minuto (sin probar). Ni la pausa ni esas esperas cuentan
+en la latencia.
 
 ## Medir un modelo
 
@@ -96,7 +101,7 @@ latencia.
 ```json
 "recorded": {
   "model": "openai/gpt-oss-20b",
-  "prompt_version": "v2",
+  "prompt_version": "v3",
   "measured_on": "AAAA-MM-DD",
   "all": {"profession": 0.0, "urgency": 0.0, "in_scope": 0.0, "model_answered": 0.0}
 }

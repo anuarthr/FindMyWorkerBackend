@@ -25,7 +25,7 @@ from intake.serializers import MAX_CHARS, MIN_CHARS
 from intake.service import interpret
 
 BASELINE_FILE = Path(__file__).resolve().parents[1] / 'eval' / 'baseline.json'
-# Room for rounding, not for regressions: one description is 1.7 % of the set.
+# Room for rounding, not for regressions: one description is 1.5 % of the set.
 TOLERANCE = 0.01
 GATED_METRICS = ('profession', 'urgency', 'in_scope')
 

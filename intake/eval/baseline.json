@@ -1,14 +1,14 @@
 {
-  "about": "Aciertos de referencia sobre las 60 descripciones (intake/eval/data/descriptions.json), redondeados a 3 decimales. intake/tests/test_quality.py falla si una cifra baja más de 0,01. Oficio y urgencia cuentan solo las 53 descripciones dentro de alcance; «dentro o fuera», las 60. Cuando un cambio las mejora, se suben a mano con la fecha nueva (README.md, «Subir la línea base»).",
+  "about": "Aciertos de referencia sobre las 67 descripciones (intake/eval/data/descriptions.json), redondeados a 3 decimales. intake/tests/test_quality.py falla si una cifra baja más de 0,01. Oficio y urgencia cuentan solo las 60 descripciones dentro de alcance; «dentro o fuera», las 67. Cuando un cambio las mejora, se suben a mano con la fecha nueva (README.md, «Subir la línea base»).",
   "rules": {
-    "measured_on": "2026-12-11",
-    "code": "reglas de intake/rules.py, tras el filtro de intake/guardrails.py, con la detección del oficio de users/services/trade_detection.py (rama feat/intake-injection-guardrails sobre a928c8c)",
-    "all": {"profession": 0.925, "urgency": 0.736, "in_scope": 0.917}
+    "measured_on": "2026-12-15",
+    "code": "reglas de intake/rules.py, tras el filtro de intake/guardrails.py, con la detección del oficio de users/services/trade_detection.py (rama fix/intake-prompt-v3 sobre 0ab0844). Las reglas no cambiaron desde el 2026-12-11; las cifras cambian porque el conjunto pasó de 60 a 67 descripciones, y la urgencia baja porque las reglas ponen SOON a las preguntas por el precio",
+    "all": {"profession": 0.933, "urgency": 0.717, "in_scope": 0.925}
   },
   "recorded": {
     "model": "openai/gpt-oss-20b",
-    "prompt_version": "v2",
-    "measured_on": "2026-12-11",
-    "all": {"profession": 0.962, "urgency": 0.925, "in_scope": 1.0, "model_answered": 1.0}
+    "prompt_version": "v3",
+    "measured_on": "2026-12-15",
+    "all": {"profession": 0.967, "urgency": 0.95, "in_scope": 1.0, "model_answered": 1.0}
   }
 }

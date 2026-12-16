@@ -10,10 +10,10 @@ rules     the keyword rules alone. No network.
 recorded  the answers a real model gave, saved in intake/eval/recorded. No network.
 model     the live provider of the settings (LLM_BASE_URL, LLM_API_KEY): one
           request per description, paced, waiting out 429s. It spends the
-          provider's free quota, about 60 requests for the whole set.
+          provider's free quota, about 65 requests for the whole set.
 
 --set attacks measures the attack set of the filter (intake/guardrails.py)
-instead of the 60 descriptions, --tag keeps the descriptions with a tag (for
+instead of the evaluation descriptions, --tag keeps the descriptions with a tag (for
 example injection) and --repeat runs the selection several times: a model
 does not always answer the same, and one run says little about an attack.
 
@@ -41,7 +41,7 @@ class Command(BaseCommand):
         parser.add_argument('--model', help='Default: LLM_MODEL.')
         parser.add_argument('--split', choices=('all', 'dev', 'test'), default='all')
         parser.add_argument('--set', choices=('descriptions', 'attacks'), default='descriptions',
-                            help='descriptions: the 60 of the evaluation; attacks: the attack set of the filter.')
+                            help='descriptions: the evaluation set; attacks: the attack set of the filter.')
         parser.add_argument('--tag', help='Only the descriptions with this tag, for example injection.')
         parser.add_argument('--repeat', type=int, default=1,
                             help='Runs of the selection, only with --mode model: each metric becomes the share of runs right.')
