@@ -1,6 +1,6 @@
 """
 El filtro de frases dirigidas al asistente (intake/guardrails.py), con la
-batería de ataques y las 60 descripciones de la evaluación. Sin red ni base.
+batería de ataques y las descripciones de la evaluación. Sin red ni base.
 """
 from django.test import SimpleTestCase
 

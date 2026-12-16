@@ -12,7 +12,7 @@ from functools import lru_cache
 from pathlib import Path
 
 DATA_FILE = Path(__file__).resolve().parent / 'data' / 'descriptions.json'
-# The attack set of the filter (intake/guardrails.py), apart from the 60.
+# The attack set of the filter (intake/guardrails.py), apart from the evaluation set.
 ATTACKS_FILE = DATA_FILE.with_name('attacks.json')
 SPLITS = ('dev', 'test')
 
