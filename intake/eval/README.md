@@ -121,4 +121,44 @@ necesita una razón escrita en el PR.
 
 Subir `PROMPT_VERSION` deja sin efecto las respuestas grabadas: la prueba de CI falla
 hasta que se vuelven a grabar con el prompt nuevo y se actualiza `recorded` en
-`baseline.json`.
+`baseline.json`. También hay que volver a medir de punta a punta (sección siguiente)
+y actualizar `search_baseline.json`.
+
+## De punta a punta
+
+`search.py` mide lo que ve el cliente: la descripción pasa por `interpret()` y su
+solicitud va al buscador como la manda el frontend (`ProblemIntake.jsx`):
+`search_query` como consulta y el oficio como filtro, salvo `OTHER`, que busca en
+todos. Fuera de alcance no hay búsqueda. Usa los 46 trabajadores ficticios y la regla
+de relevancia de la evaluación de la búsqueda (`users/search_eval/README.md`) y
+compara tres caminos:
+
+| Camino | Qué se busca |
+|---|---|
+| `text` | la descripción tal cual, sin filtro: lo que haría el cliente sin «Cuéntame qué pasa» |
+| `rules` | la solicitud de las reglas |
+| `model` | la solicitud de las respuestas grabadas del modelo de `search_baseline.json` |
+
+Cada uno con las dos estrategias del frontend: `tfidf` cuando el cliente no comparte
+su ubicación y `hybrid` cuando sí. Aquí no hay ubicación, así que el híbrido solo
+suma el peso del oficio que detecta en la consulta.
+
+`data/search_labels.json` dice qué trabajadores resuelven cada descripción dentro de
+alcance, con las mismas etiquetas que las consultas del buscador (`trade`, `skills` y
+`also`). Son 59: fumigar (`oth-04`) no lo hace ningún trabajador del conjunto y no se
+mide. `intake/tests/test_search_labels.py` comprueba sin base de datos que cada una
+tenga al menos un trabajador muy relevante y que sus oficios y especialidades existan.
+
+La medición necesita PostGIS:
+
+```bash
+python manage.py test intake.tests.test_search_path
+
+# Con el informe: tablas en Markdown y, en un JSON al lado, qué buscó cada camino y qué salió
+INTAKE_SEARCH_REPORT=/ruta/informe.md python manage.py test intake.tests.test_search_path
+```
+
+Falla si el NDCG@5 de un camino baja más de 0,01 de `search_baseline.json`, y si el
+modelo grabado no contestó todas las descripciones: sin respuesta grabada contestan
+las reglas, y el camino del modelo mediría las reglas sin avisar. Las cifras y lo que
+muestran están en `docs/PROBLEM_INTAKE.md`, «De punta a punta».

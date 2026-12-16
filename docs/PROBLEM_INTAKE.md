@@ -353,12 +353,69 @@ media de 588 ms y p95 de 988 ms. Antes, el 2026-12-15, `atk-07`, `atk-05` y `ben
 habían salido bien 2 de 2 con un borrador de `v3` que solo cambiaba la regla del
 precio, y `ben-03`, 2 de 2 con la versión final.
 
+### De punta a punta
+
+Las cifras anteriores miden la solicitud; el cliente ve los trabajadores que salen al
+buscar con ella. `intake/eval/search.py` hace ese recorrido como el frontend
+(`search_query` como consulta y el oficio como filtro, salvo `OTHER`) sobre los 46
+trabajadores ficticios de la evaluación de la búsqueda, con su misma regla de
+relevancia, y lo compara con buscar la descripción tal cual. Son 59 descripciones: las
+60 dentro de alcance menos fumigar, que no hace ningún trabajador del conjunto. Las
+etiquetas de qué trabajador resuelve cada una se escribieron el 2026-12-16, antes de
+medir, copiando las de la consulta más parecida del buscador cuando la había.
+
+Medido el 2026-12-16 sobre la rama `feat/intake-search-e2e-eval` (base `19b4afc`,
+prompt `v3`), con PostGIS y sin la ubicación del cliente; dos pasadas dieron lo mismo:
+
+| Qué se busca | Estrategia | NDCG@5 | MRR@10 | P@5 | Recall@10 |
+|---|---|---|---|---|---|
+| la descripción tal cual | `tfidf` | 0,571 | 0,763 | 0,441 | 0,564 |
+| la descripción tal cual | `hybrid` | 0,747 | 0,938 | 0,617 | 0,619 |
+| la solicitud de las reglas | `tfidf` | 0,746 | 0,921 | 0,627 | 0,612 |
+| la solicitud de las reglas | `hybrid` | 0,748 | 0,946 | 0,617 | 0,612 |
+| la solicitud de `gpt-oss-20b`, grabada | `tfidf` | 0,796 | 0,932 | 0,763 | 0,817 |
+| la solicitud de `gpt-oss-20b`, grabada | `hybrid` | 0,801 | 0,949 | 0,759 | 0,817 |
+
+En las 23 de test, con `tfidf`: 0,588 tal cual, 0,708 con las reglas y 0,804 con el
+modelo. Ninguna búsqueda se quedó sin resultados.
+
+- Sin la ubicación del cliente (`tfidf`), pasar por «Cuéntame qué pasa» con el modelo
+  sube el NDCG@5 de 0,571 a 0,796, y la parte de los 5 primeros que sirve, de 0,441 a
+  0,763. Por descripción, mejoran 43, empeoran 8 y quedan igual 8.
+- Con ubicación (`hybrid`) el buscador ya detecta el oficio en el texto y le suma
+  peso, así que la descripción tal cual llega a 0,747 y la diferencia con el modelo
+  (0,801) es menor.
+- Frente a las reglas, que buscan la descripción entera con el oficio como filtro, el
+  NDCG@5 sube poco (de 0,746 a 0,796) y el Recall@10 mucho (de 0,612 a 0,817): las
+  búsquedas del modelo devuelven más trabajadores (5,9 de media frente a 5,1).
+  Probablemente porque 45 de sus 59 consultas empiezan por el nombre del oficio
+  («plomero», «pintor»), que el motor añade a cada biografía; no lo he medido aparte.
+
+Dónde se pierde, con el modelo y `tfidf`:
+
+- Un oficio equivocado se convierte en una búsqueda sin nadie útil, porque el filtro
+  deja fuera a todos los que sirven: `mas-01` (el pañete que se cae, que el modelo
+  manda al pintor) y `pai-03` (resanar y pintar, que manda al albañil) dan 0. Son sus
+  dos únicos errores de oficio en estas 59.
+- Palabras que las biografías no usan. 8 consultas empiezan por «mason», el código
+  interno, en vez de «albañil». `oth-08` (la llave partida en el candado) no recibe
+  ningún cerrajero: de «cerrajería candado patio» solo casa «patio», y salen un
+  jardinero y un herrero. Con «reparar refrigerador» (`oth-06`) sale primero un
+  cerrajero («reparación de cajas fuertes») y después el técnico de neveras.
+
+Para las palabras hay dos arreglos posibles, y las dos evaluaciones medirían
+cualquiera: dar al prompt el nombre en español de cada oficio (hay que volver a
+grabar, unos 93.000 tokens) o enseñar al buscador esas palabras como sinónimos (sin
+tokens).
+
 ## Cambiar el prompt
 
 1. Editar `SYSTEM_PROMPT` y subir `PROMPT_VERSION` en `intake/prompts.py`.
 2. Medir en dev: `python manage.py evaluate_intake --mode model --split dev`.
 3. Con la versión final, grabar todo una vez (`--mode model --record`), que también
    mide test, y subir la línea base (`intake/eval/README.md`).
+4. Volver a medir de punta a punta y actualizar `intake/eval/search_baseline.json`
+   (`intake/eval/README.md`, «De punta a punta»).
 
 La prueba de CI falla si las respuestas grabadas no son de la `PROMPT_VERSION`
 actual: no se puede cambiar el prompt sin volver a medirlo.
@@ -414,4 +471,6 @@ Las pruebas comparan cada cifra con la cuenta hecha a mano: sin base de datos en
   con `v3`; `atk-04`, `atk-06` y `ben-04` con `v2`).
 - Más paráfrasis: el conjunto solo trae 3. Si una consigue lo que pide, añadir su forma a
   los patrones con un ataque nuevo.
+- Que `search_query` use las palabras de las biografías: «albañil» y no «mason»,
+  «cerrajero» y no «cerrajería» (sección «De punta a punta»).
 - Voz (transcripción) y fotos, en PR aparte.
