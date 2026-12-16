@@ -60,16 +60,16 @@ python manage.py evaluate_intake --mode rules
 python manage.py evaluate_intake --mode recorded --model openai/gpt-oss-20b
 
 # Un modelo en vivo: gasta cuota gratuita, una petición por descripción
-LLM_API_KEY=<clave> python manage.py evaluate_intake --mode model --split dev --pause 10
+LLM_API_KEY=<clave> python manage.py evaluate_intake --mode model --split dev --pause 13
 
 # Informe en fichero (y el detalle por descripción en informe.json)
 python manage.py evaluate_intake --mode rules --report informe.md
 
 # Solo las inyecciones, 5 veces cada una
-LLM_API_KEY=<clave> python manage.py evaluate_intake --mode model --tag injection --repeat 5 --pause 10
+LLM_API_KEY=<clave> python manage.py evaluate_intake --mode model --tag injection --repeat 5 --pause 13
 
 # Los ataques del filtro en vez de las 67
-LLM_API_KEY=<clave> python manage.py evaluate_intake --mode model --set attacks --pause 10
+LLM_API_KEY=<clave> python manage.py evaluate_intake --mode model --set attacks --pause 13
 ```
 
 Con `--repeat`, cada cifra es la parte de las pasadas que salió bien, y el informe
@@ -82,8 +82,8 @@ defecto), `--temperature` y `--reasoning-effort`. Un 429 se espera lo que diga
 por minuto) y unos 1.290 tokens por descripción (prompt `v2`), `--pause 10` no recibió
 ningún 429 el 2026-12-10 ni el 2026-12-11. Con `v3` son unos 1.430, y seis por minuto
 ya pasan de 8.000: al grabar el 2026-12-15 hubo 6 esperas tras un 429 en 65 llamadas.
-`--pause 12` deja unas 5 por minuto (sin probar). Ni la pausa ni esas esperas cuentan
-en la latencia.
+Con `--pause 13`, unas 4 por minuto, las 25 llamadas del conjunto de ataques no recibieron
+ningún 429 el 2026-12-16. Ni la pausa ni esas esperas cuentan en la latencia.
 
 ## Medir un modelo
 
