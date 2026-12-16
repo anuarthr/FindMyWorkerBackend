@@ -1,7 +1,13 @@
 """
 interpret(): el modelo cuando puede, las reglas cuando no, y nunca un error
-por culpa del modelo. Sin red ni base de datos: proveedores de mentira.
+por culpa del modelo. Sin red ni base de datos: proveedores de mentira, y las
+llamadas que IntakeLog ya tiene de hoy son las que diga self.logged (ninguna,
+si la prueba no dice otra cosa). La consulta de verdad se prueba con base en
+test_daily_count.py.
 """
+import time
+from unittest import mock
+
 from django.core.cache import cache
 from django.test import SimpleTestCase, override_settings
 from django.utils import timezone
@@ -13,12 +19,19 @@ from intake.service import COOLDOWN_KEY, interpret
 from .helpers import ANSWER, FakeProvider
 
 
-@override_settings(LLM_DAILY_REQUEST_LIMIT=3)
-class InterpretTests(SimpleTestCase):
+class WithoutDatabase(SimpleTestCase):
+    """Caché vacía y ninguna llamada registrada hoy en IntakeLog."""
 
     def setUp(self):
         cache.clear()
         self.addCleanup(cache.clear)
+        patcher = mock.patch('intake.service.model_calls_on', return_value=0)
+        self.logged = patcher.start()
+        self.addCleanup(patcher.stop)
+
+
+@override_settings(LLM_DAILY_REQUEST_LIMIT=3)
+class InterpretTests(WithoutDatabase):
 
     def test_the_model_answers(self):
         provider = FakeProvider()
@@ -109,12 +122,8 @@ class InterpretTests(SimpleTestCase):
         self.assertEqual((result.source, result.fallback_reason), ('rules', 'no_key'))
 
 
-class GuardTests(SimpleTestCase):
+class GuardTests(WithoutDatabase):
     """Las frases dirigidas al asistente salen antes de preguntar a nadie."""
-
-    def setUp(self):
-        cache.clear()
-        self.addCleanup(cache.clear)
 
     def test_only_the_problem_reaches_the_model(self):
         provider = FakeProvider()
@@ -142,3 +151,62 @@ class GuardTests(SimpleTestCase):
         result = interpret('URGENTE: se está saliendo el agua del calentador', provider=provider)
         self.assertEqual((result.source, result.blocked), ('model', {}))
         self.assertIn('URGENTE: se está saliendo el agua del calentador', provider.calls[0][1])
+
+
+@override_settings(LLM_DAILY_REQUEST_LIMIT=3)
+class DailyLimitTests(WithoutDatabase):
+    """
+    El tope diario cuenta desde IntakeLog: un reinicio (cada despliegue, cada
+    vez que Render despierta el servicio) o una caché vacía no lo ponen en cero.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.provider = FakeProvider()
+
+    def interpret(self, word):
+        return interpret(f'Descripción {word} del problema', provider=self.provider)
+
+    def test_a_restart_keeps_the_calls_already_logged(self):
+        self.logged.return_value = 3  # an earlier process used up today's three
+        result = self.interpret('uno')
+        self.assertEqual((result.source, result.fallback_reason), ('rules', 'daily_limit'))
+        self.assertEqual(self.provider.calls, [])
+        self.logged.assert_called_once_with(timezone.localdate())
+
+    def test_the_cache_cleared_mid_day(self):
+        sources = [self.interpret(word).source for word in ('uno', 'dos')]
+        self.logged.return_value = 2  # the view logged both
+        cache.clear()  # what a restart does to the in-memory cache
+        sources += [self.interpret(word).source for word in ('tres', 'cuatro')]
+        self.assertEqual(sources, ['model', 'model', 'model', 'rules'])
+        self.assertEqual(len(self.provider.calls), 3)
+
+    def test_the_table_is_read_once_per_running_copy(self):
+        for word in ('uno', 'dos', 'tres', 'cuatro'):
+            self.interpret(word)
+        self.assertEqual(self.logged.call_count, 1)
+
+    def test_the_running_copy_lasts_five_minutes(self):
+        self.assertEqual(self.interpret('uno').source, 'model')
+        self.logged.return_value = 3  # meanwhile another process used up the rest
+        now = time.time()
+        with mock.patch('time.time', return_value=now + 4 * 60):
+            self.assertEqual(self.interpret('dos').source, 'model')
+        self.assertEqual(self.logged.call_count, 1)
+        with mock.patch('time.time', return_value=now + 5 * 60 + 1):
+            result = self.interpret('tres')
+        self.assertEqual((result.source, result.fallback_reason), ('rules', 'daily_limit'))
+        self.assertEqual(self.logged.call_count, 2)
+
+    def test_concurrent_calls_take_one_slot_each(self):
+        # Two requests find no running copy and both read the table: add() keeps
+        # only the first copy and each incr() takes its own slot.
+        def logged_while_another_call_starts(day):
+            if self.logged.call_count == 1:
+                self.interpret('dos')
+            return 0
+        self.logged.side_effect = logged_while_another_call_starts
+        self.assertEqual(self.interpret('uno').source, 'model')
+        self.assertEqual(self.logged.call_count, 2)
+        self.assertEqual(cache.get(f'intake:llm:calls:{timezone.localdate().isoformat()}'), 2)

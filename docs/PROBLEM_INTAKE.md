@@ -80,7 +80,24 @@ que acepte `response_format` con `json_schema` estricto.
 - 10 interpretaciones por minuto y usuario (`intake` en `DEFAULT_THROTTLE_RATES`).
   Leer los ejemplos no cuenta.
 - `LLM_DAILY_REQUEST_LIMIT` llamadas al modelo por día, en hora de Colombia, por
-  debajo de la cuota gratuita. Al llegar, contestan las reglas hasta el día siguiente.
+  debajo de la cuota gratuita. Al llegar, contestan las reglas hasta el día siguiente
+  (`fallback_reason` `daily_limit`).
+  - Cuenta cada vez que se preguntó al proveedor: cuando contestó el modelo y cuando
+    no dio una respuesta válida (429, tiempo agotado, error HTTP, sin conexión,
+    respuesta ilegible o fuera del esquema). No cuentan las respuestas de la caché,
+    las del proveedor simulado ni las de las reglas cuando no se preguntó a nadie.
+  - El recuento del día sale de `IntakeLog`, que vive en la base de datos: un reinicio
+    no lo pone en cero. Sin Redis la caché es la memoria del proceso y se vacía con
+    cada despliegue y, en el plan gratuito de Render, cada vez que el servicio
+    despierta tras 15 minutos sin visitas.
+  - La caché guarda una copia del recuento y la vuelve a leer de la tabla a los
+    5 minutos (`DAILY_COUNT_TTL` en `intake/service.py`): como mucho una consulta cada
+    5 minutos por proceso, no una por llamada. La copia también cuenta las llamadas que aún esperan
+    al proveedor, que la vista todavía no ha registrado; al releer la tabla solo se
+    pierden las que estén esperando en ese momento, y el tope puede pasarse en esas
+    pocas.
+  - La evaluación (`evaluate_intake`) no pasa por el tope ni deja `IntakeLog`, aunque
+    sus llamadas salen de la misma cuota de Groq.
 - La misma descripción se contesta desde la caché durante 7 días, sin gastar cuota.
 - Un 429 del proveedor pausa el modelo lo que diga `retry-after` (60 s si no lo dice);
   mientras tanto contestan las reglas.

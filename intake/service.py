@@ -6,21 +6,25 @@ daily limit, while cooling down after a 429, on a timeout or with an answer
 outside the schema, the keyword rules answer and `fallback_reason` says why.
 Before any of that, the sentences addressed to the assistant are removed
 (guardrails.py); a text that only had those is out of scope and nobody is
-asked (source 'guard'). It does not touch the database: the view logs each call.
+asked (source 'guard'). The view logs each call in IntakeLog; the only read
+here is the day's count of model calls, for the daily limit.
 """
 import hashlib
 import logging
 import time
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta
 
 from django.conf import settings
 from django.core.cache import cache
+from django.db.models import Q
 from django.utils import timezone
 
 from .guardrails import strip_instructions
+from .models import IntakeLog
 from .privacy import redact
 from .prompts import PROMPT_VERSION, SYSTEM_PROMPT, build_user_message
-from .providers import ProviderError, get_provider
+from .providers import ProviderError, SimulatedProvider, get_provider
 from .rules import interpret_with_rules
 from .schema import InvalidOutput, validate
 
@@ -31,6 +35,13 @@ logger = logging.getLogger(__name__)
 RESULT_TTL = 7 * 24 * 3600
 COOLDOWN_KEY = 'intake:llm:cooldown'
 DEFAULT_COOLDOWN = 60  # seconds, when a 429 does not say how long to wait
+# How long the cache keeps its running copy of the day's count before reading
+# IntakeLog again (_take_daily_slot).
+DAILY_COUNT_TTL = 5 * 60
+# The provider was asked and gave no valid answer: the call still took one of the day's slots.
+ASKED_REASONS = frozenset({'rate_limited', 'timeout', 'http_error', 'unreachable', 'bad_response', 'invalid_output'})
+# It replays answers recorded earlier: it spends no quota.
+NO_QUOTA_PROVIDERS = frozenset({SimulatedProvider.name})
 _FROM_SETTINGS = object()
 OUT_OF_SCOPE = {
     'in_scope': False, 'profession': 'OTHER', 'urgency': 'FLEXIBLE',
@@ -142,15 +153,48 @@ def _cache_key(provider, message):
 
 
 def _take_daily_slot():
-    """Count one model call today (Colombian time); False once over the limit."""
-    key = f'intake:llm:calls:{timezone.localdate().isoformat()}'
-    cache.add(key, 0, 26 * 3600)
+    """
+    Count one model call today (Colombian time); False once over the limit.
+
+    The count starts from the calls IntakeLog already has for today, so a
+    restart (each deploy, and each time Render wakes the free service up) or
+    a cleared cache does not start the day at zero. The cache keeps a running
+    copy on top for DAILY_COUNT_TTL seconds: one query every few minutes, not
+    one per call. The copy also counts the calls still waiting for the
+    provider, whose rows the view has not written yet. When it expires the
+    table is read again: that misses only the calls in flight at that moment
+    and brings in those of any other process. cache.add() and cache.incr()
+    are atomic, so concurrent calls each take their own slot.
+    """
+    today = timezone.localdate()
+    key = f'intake:llm:calls:{today.isoformat()}'
     try:
         used = cache.incr(key)
-    except ValueError:  # the key expired between add() and incr()
-        cache.set(key, 1, 26 * 3600)
-        used = 1
+    except ValueError:  # no running copy: a new process, a cleared cache, an expired copy or a new day
+        logged = model_calls_on(today)
+        cache.add(key, logged, DAILY_COUNT_TTL)
+        try:
+            used = cache.incr(key)
+        except ValueError:  # the copy expired between add() and incr()
+            used = logged + 1
+            cache.set(key, used, DAILY_COUNT_TTL)
     return used <= settings.LLM_DAILY_REQUEST_LIMIT
+
+
+def model_calls_on(day):
+    """
+    Calls logged on `day` (Colombian time) that took one of its slots: the
+    model answered, or the provider was asked and gave no valid answer. The
+    simulated provider spends no quota and the cache hits never asked.
+    """
+    start = timezone.make_aware(datetime.combine(day, datetime.min.time()))
+    return (
+        IntakeLog.objects
+        .filter(created_at__gte=start, created_at__lt=start + timedelta(days=1))
+        .filter(Q(source=IntakeLog.Source.MODEL) | Q(fallback_reason__in=ASKED_REASONS))
+        .exclude(provider__in=NO_QUOTA_PROVIDERS)
+        .count()
+    )
 
 
 def _ms(start):
