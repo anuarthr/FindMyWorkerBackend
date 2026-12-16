@@ -4,10 +4,11 @@ from rest_framework.views import APIView
 
 from .eval.dataset import demo_examples
 from .models import IntakeLog
+from .monitoring import build_panel
 from .prompts import PROMPT_VERSION
-from .serializers import MAX_CHARS, MIN_CHARS, IntakeRequestSerializer
+from .serializers import MAX_CHARS, MIN_CHARS, AIQualityQuerySerializer, IntakeRequestSerializer
 from .service import interpret
-from .throttles import IntakeThrottle
+from .throttles import AIQualityThrottle, IntakeThrottle
 
 
 class ProblemIntakeView(APIView):
@@ -71,3 +72,32 @@ class ProblemIntakeView(APIView):
             },
             status=status.HTTP_200_OK,
         )
+
+
+class AIQualityView(APIView):
+    """
+    GET /api/admin/ai-quality/?date_from=2026-11-16&date_to=2026-12-15&prompt_version=v2
+
+    The AI quality panel (IA-11), for administrators (is_staff): how
+    «Cuéntame qué pasa» and the search behaved in production, from IntakeLog
+    and RecommendationLog. Only reads; no model is called.
+
+    date_from and date_to are Colombian dates, both included (by default the
+    last 30 days, 366 at most). prompt_version filters the intake figures; the
+    search ones do not depend on the prompt. What each figure means:
+    «Panel de calidad» in docs/PROBLEM_INTAKE.md; how it is worked out:
+    intake/monitoring.py.
+    """
+
+    permission_classes = [permissions.IsAdminUser]
+    throttle_classes = [AIQualityThrottle]
+
+    def get(self, request):
+        query = AIQualityQuerySerializer(data=request.query_params)
+        query.is_valid(raise_exception=True)
+        panel = build_panel(
+            query.validated_data['date_from'],
+            query.validated_data['date_to'],
+            query.validated_data['prompt_version'],
+        )
+        return Response(panel, status=status.HTTP_200_OK)

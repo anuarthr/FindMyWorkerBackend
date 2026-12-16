@@ -39,6 +39,7 @@ evaluación con la respuesta del modelo medida y grabada.
 | `intake/rules.py` | la respuesta sin modelo |
 | `intake/service.py` | `interpret()`: caché, tope diario, pausa tras un 429 y reglas de respaldo |
 | `intake/views.py` | el endpoint y el registro en `IntakeLog` |
+| `intake/monitoring.py` | las cifras del panel de calidad (ver «Panel de calidad») |
 | `intake/eval/` | el conjunto de evaluación, sus cifras y la línea base de CI |
 
 ## Proveedores
@@ -58,6 +59,7 @@ evaluación con la respuesta del modelo medida y grabada.
 | `LLM_TIMEOUT_SECONDS` | `12` | espera máxima por llamada |
 | `LLM_REASONING_EFFORT` | `low` | esfuerzo de razonamiento de gpt-oss; vacío no lo envía |
 | `LLM_DAILY_REQUEST_LIMIT` | `140` | tope propio de llamadas al modelo por día |
+| `LLM_DAILY_TOKEN_QUOTA` | `200000` | tokens diarios de la cuota gratuita; solo la usa el panel de calidad para comparar |
 
 Por qué Groq (datos de su documentación, consultados el 2026-12-09):
 
@@ -284,6 +286,50 @@ filtro ya la había quitado, y los dos `ben` no traen ninguna.
 
 La prueba de CI falla si las respuestas grabadas no son de la `PROMPT_VERSION`
 actual: no se puede cambiar el prompt sin volver a medirlo.
+
+## Panel de calidad (IA-11)
+
+`GET /api/admin/ai-quality/`, solo para administradores (`is_staff`), dice cómo se
+comporta la IA en producción con lo que ya guardan los registros: no llama a ningún
+modelo ni escribe nada. Las cuentas están en `intake/monitoring.py` y la pantalla, en
+la zona de administración del frontend (`/admin/ai-quality`).
+
+- Rango: `date_from` y `date_to`, fechas de Colombia con los dos días incluidos (por
+  defecto, los últimos 30; como mucho, 366). El día es el de Colombia, como en el tope
+  diario.
+- `prompt_version` filtra las cifras de «Cuéntame qué pasa». `prompt_versions` trae
+  siempre todas las versiones del rango, para elegir y comparar. La búsqueda no depende
+  del prompt: solo la filtran las fechas.
+
+| Cifra | De dónde sale |
+|---|---|
+| Llamadas por fuente (`by_source`) | `IntakeLog.source`: `model` (contestó el modelo), `cache` (la misma descripción, con el mismo prompt y modelo, en los últimos 7 días), `rules` (las reglas de palabras clave) y `guard` (el texto solo traía órdenes al asistente). La parte es del total de llamadas. |
+| Por qué contestaron las reglas (`fallback_reasons`) | `IntakeLog.fallback_reason`, de más a menos frecuente. La parte también es del total, así que juntas suman la de `rules`. |
+| Latencia media y p95 (`latency_ms`) | `IntakeLog.latency_ms`, de todas las llamadas y por fuente: lo que tarda `interpret()`, sin la red del cliente ni el registro. El p95 es el de rango más cercano: con las latencias ordenadas, la de la posición techo(0,95 × n). Con menos de 20 llamadas es la mayor. |
+| Llamadas al modelo por día frente a `LLM_DAILY_REQUEST_LIMIT` (`daily`) | Las que gastaron un cupo del día: contestó el modelo, o se le preguntó y falló (`rate_limited`, `timeout`, `http_error`, `unreachable`, `bad_response` o `invalid_output`). `turned_away` cuenta las que se quedaron sin cupo (`daily_limit`). |
+| Tokens por día frente a `LLM_DAILY_TOKEN_QUOTA` (`daily`, `usage`) | La suma de `prompt_tokens` (entrada) y `completion_tokens` (salida). Una respuesta fuera del esquema también gastó los suyos. `per_answer` es la media de las respuestas del modelo, comparable con los 1.287 tokens por descripción medidos con `v2`. |
+| Datos personales tapados y frases quitadas (`privacy`) | `IntakeLog.redactions` (`intake/privacy.py`) y `IntakeLog.blocked_sentences` (`intake/guardrails.py`): el total y cuántas llamadas tenían al menos uno. |
+| CTR, conversión y MRR de la búsqueda (`search`) | `RecommendationLog`, con las mismas funciones que `GET /api/users/workers/recommendation-analytics/` (`users/views/analytics_views.py`). CTR: búsquedas con clic entre búsquedas. Conversión: búsquedas con contratación entre búsquedas. MRR: la media de 1 / (posición del clic + 1) entre las búsquedas con clic, no entre todas. |
+
+Lo que el panel no ve o puede confundir:
+
+- El proveedor simulado (`LLM_PROVIDER=simulated`) repite respuestas grabadas: sus
+  llamadas salen en las fuentes y en la latencia, pero no gastan cupo ni tokens (los
+  gastó la grabación).
+- La evaluación (`evaluate_intake`) no pasa por el endpoint ni deja `IntakeLog`, pero
+  sus tokens salen de la misma cuota de Groq.
+- El contador del tope diario vive en la caché. Sin Redis (`USE_REDIS=False`) es la
+  memoria del proceso: si el servicio se reinicia (con cada despliegue y, en el plan
+  gratuito de Render, al despertar tras 15 minutos sin visitas), empieza de cero y ese
+  día puede pasar del tope. El panel lo cuenta en `days_over_call_limit`.
+- Las búsquedas del servidor MCP (IA-03) entran como anónimas y sin clic: bajan el CTR
+  y la conversión (ver `docs/MCP_SERVER.md`).
+- Lee todos los registros del rango en cada llamada; por eso el rango tiene tope y el
+  endpoint, 30 peticiones por minuto.
+
+Las pruebas comparan cada cifra con la cuenta hecha a mano: sin base de datos en
+`intake/tests/test_monitoring.py` y con el endpoint en
+`intake/tests/test_ai_quality_view.py`.
 
 ## Lo que falta
 

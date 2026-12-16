@@ -14,6 +14,7 @@ from users.views import (
     PasswordResetConfirmView,
 )
 from users.views_public import WorkerDiscoveryViewSet
+from intake.views import AIQualityView
 from orders.views import list_reviews
 from core.health import health
 
@@ -42,6 +43,8 @@ urlpatterns = [
     path('api/orders/', include('orders.urls')),
     # «Cuéntame qué pasa» (IA-02): a description in, a structured request out
     path('api/intake/', include('intake.urls')),
+    # Panel de calidad de la IA (IA-11): solo administradores, solo lectura
+    path('api/admin/ai-quality/', AIQualityView.as_view(), name='ai-quality'),
     path('api/reviews/', list_reviews, name='list-reviews'),
     path('', include(router.urls)),
     path('', include(admin_router.urls)),

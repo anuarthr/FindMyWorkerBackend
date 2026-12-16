@@ -1269,6 +1269,64 @@ Los ejemplos para ofrecer en el formulario, con su respuesta medida:
 }
 ```
 
+### 5.6 Panel de calidad de la IA (Solo Admins, IA-11)
+
+```http
+GET /api/admin/ai-quality/?date_from=2026-11-16&date_to=2026-12-15&prompt_version=v2
+```
+
+**Headers:** `Authorization: Bearer {token}` (IsAdminUser)
+
+**Query Parameters (todos opcionales):**
+
+- `date_from`, `date_to` (`AAAA-MM-DD`): fechas de Colombia, los dos días incluidos. Por defecto, los últimos 30 días hasta hoy; como mucho, 366.
+- `prompt_version`: solo las llamadas de esa versión del prompt en `intake`. No filtra `search` ni `prompt_versions`.
+
+**Response (200 OK)**, resumida (qué significa cada cifra: «Panel de calidad» en `docs/PROBLEM_INTAKE.md`):
+
+```json
+{
+  "range": {"from": "2026-11-16", "to": "2026-12-15", "days": 30, "timezone": "America/Bogota"},
+  "prompt_version": null,
+  "current_prompt_version": "v2",
+  "intake": {
+    "calls": 11,
+    "by_source": {"model": {"count": 4, "share": 0.3636}, "cache": {...}, "rules": {...}, "guard": {...}},
+    "fallback_reasons": [{"reason": "timeout", "count": 2, "share": 0.1818}],
+    "latency_ms": {"all": {"calls": 11, "mean": 2765.0, "p95": 12000.0}, "model": {...}, "cache": {...}, "rules": {...}, "guard": null},
+    "privacy": {"redactions": 4, "calls_with_redactions": 3, "calls_with_redactions_share": 0.2727,
+                "blocked_sentences": 3, "calls_with_blocked_sentences": 2, "calls_with_blocked_sentences_share": 0.1818},
+    "usage": {"model_calls": 6, "turned_away": 1, "prompt_tokens": 4450, "completion_tokens": 1474, "total_tokens": 5924,
+              "per_answer": {"answers": 3, "prompt": 1100.0, "completion": 150.0, "total": 1250.0}},
+    "daily": {
+      "limits": {"model_calls": 140, "tokens": 200000},
+      "peak_model_calls": {"date": "2026-12-10", "value": 4},
+      "peak_tokens": {"date": "2026-12-10", "value": 3304},
+      "days_over_call_limit": 0, "days_over_token_quota": 0, "days_with_turned_away": 1,
+      "days": [{"date": "2026-12-10", "model_calls": 4, "turned_away": 1, "prompt_tokens": 2150, "completion_tokens": 1154, "total_tokens": 3304}]
+    }
+  },
+  "prompt_versions": [
+    {"version": "v2", "calls": 9, "first_at": "2026-12-09T09:00:00-05:00", "last_at": "2026-12-10T16:00:00-05:00",
+     "by_source": {...}, "model_latency_ms": {"calls": 3, "mean": 1300.0, "p95": 1800.0},
+     "tokens_per_answer": {"answers": 3, "prompt": 1100.0, "completion": 150.0, "total": 1250.0}}
+  ],
+  "search": {
+    "total_queries": 4, "unique_users": 1, "avg_response_time_ms": 52.5, "cache_hit_rate": 0.25,
+    "avg_results_per_query": 3.0, "avg_ctr": 0.5, "avg_conversion_rate": 0.25, "avg_mrr": 0.75,
+    "by_strategy": {"tfidf": {"queries": 2, "avg_ctr": 1.0, "avg_conversion_rate": 0.5, "avg_response_time_ms": 50.0}}
+  }
+}
+```
+
+Sin llamadas, `share`, la latencia y `per_answer` salen en `null`; sin búsquedas, las tasas de `search` también. `daily.days` trae todos los días del rango, también los vacíos.
+
+**Errores:**
+
+- `400 Bad Request`: una fecha mal escrita, `date_from` después de `date_to` o más de 366 días.
+- `401 Unauthorized`: sin sesión. `403 Forbidden`: la cuenta no es de administrador.
+- `429 Too Many Requests`: más de 30 peticiones por minuto.
+
 ---
 
 ## 6. Órdenes de Servicio
@@ -1740,6 +1798,7 @@ ws.send(JSON.stringify({
 | `/workers/recommendation-analytics/` | 10 requests  | 1 minuto |
 | `/workers/recommendation-health/`    | 30 requests  | 1 minuto |
 | `POST /intake/`                      | 10 requests  | 1 minuto |
+| `/admin/ai-quality/`                 | 30 requests  | 1 minuto |
 | Otros endpoints                        | 100 requests | 1 minuto |
 
 **Error 429:**

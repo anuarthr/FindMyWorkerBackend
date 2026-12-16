@@ -22,6 +22,71 @@ from ..throttles import (
 logger = logging.getLogger(__name__)
 
 
+# Shared with the AI quality panel (intake/monitoring.py): one calculation of
+# each figure for both endpoints.
+
+def recommendation_basic_metrics(logs, total_queries: int) -> dict:
+    """Calculate basic system metrics."""
+    unique_users = logs.filter(user__isnull=False).values('user').distinct().count()
+    avg_response_time = logs.aggregate(avg=Avg('response_time_ms'))['avg'] or 0
+    cache_hits = logs.filter(cache_hit=True).count()
+    cache_hit_rate = cache_hits / total_queries if total_queries > 0 else 0
+    avg_results = logs.aggregate(avg=Avg('results_count'))['avg'] or 0
+
+    return {
+        'total_queries': total_queries,
+        'unique_users': unique_users,
+        'avg_response_time_ms': round(avg_response_time, 2),
+        'cache_hit_rate': round(cache_hit_rate, 4),
+        'avg_results_per_query': round(avg_results, 2),
+    }
+
+
+def recommendation_engagement_metrics(logs, total_queries: int) -> dict:
+    """Calculate user engagement metrics (CTR, conversion, MRR)."""
+    logs_with_click = logs.exclude(worker_clicked__isnull=True)
+    ctr = logs_with_click.count() / total_queries if total_queries > 0 else 0
+
+    logs_with_hire = logs.exclude(worker_hired__isnull=True)
+    conversion_rate = logs_with_hire.count() / total_queries if total_queries > 0 else 0
+
+    # Calculate MRR (Mean Reciprocal Rank)
+    mrr_values = []
+    for log in logs_with_click:
+        if log.click_position is not None:
+            mrr_values.append(log.reciprocal_rank)
+    avg_mrr = sum(mrr_values) / len(mrr_values) if mrr_values else 0
+
+    return {
+        'avg_ctr': round(ctr, 4),
+        'avg_conversion_rate': round(conversion_rate, 4),
+        'avg_mrr': round(avg_mrr, 4),
+    }
+
+
+def recommendation_strategy_metrics(logs) -> dict:
+    """Compare performance across different strategies."""
+    ab_results = {}
+
+    for strategy in ['tfidf', 'fallback', 'hybrid']:
+        strategy_logs = logs.filter(strategy_used=strategy)
+        strategy_count = strategy_logs.count()
+
+        if strategy_count > 0:
+            strategy_ctr = strategy_logs.exclude(worker_clicked__isnull=True).count() / strategy_count
+            strategy_conversion = strategy_logs.exclude(worker_hired__isnull=True).count() / strategy_count
+            strategy_avg_time = strategy_logs.aggregate(avg=Avg('response_time_ms'))['avg'] or 0
+
+            ab_results[strategy] = {
+                'queries': strategy_count,
+                'avg_ctr': round(strategy_ctr, 4),
+                'avg_conversion_rate': round(strategy_conversion, 4),
+                'avg_response_time_ms': round(strategy_avg_time, 2)
+            }
+
+    return ab_results
+
+
 class RecommendationAnalyticsView(APIView):
     """
     GET /api/users/workers/recommendation-analytics/?days=30
@@ -81,10 +146,10 @@ class RecommendationAnalyticsView(APIView):
             })
         
         analytics_data = {
-            **self._calculate_basic_metrics(logs, total_queries),
-            **self._calculate_engagement_metrics(logs, total_queries),
+            **recommendation_basic_metrics(logs, total_queries),
+            **recommendation_engagement_metrics(logs, total_queries),
             'top_query_terms': self._get_top_query_terms(logs),
-            'ab_test_results': self._calculate_ab_test_results(logs),
+            'ab_test_results': recommendation_strategy_metrics(logs),
             'corpus_health': self._calculate_corpus_health(),
             'date_range': {
                 'from': date_from.isoformat(),
@@ -94,44 +159,7 @@ class RecommendationAnalyticsView(APIView):
         }
         
         return Response(analytics_data, status=status.HTTP_200_OK)
-    
-    def _calculate_basic_metrics(self, logs, total_queries: int) -> dict:
-        """Calculate basic system metrics."""
-        unique_users = logs.filter(user__isnull=False).values('user').distinct().count()
-        avg_response_time = logs.aggregate(avg=Avg('response_time_ms'))['avg'] or 0
-        cache_hits = logs.filter(cache_hit=True).count()
-        cache_hit_rate = cache_hits / total_queries if total_queries > 0 else 0
-        avg_results = logs.aggregate(avg=Avg('results_count'))['avg'] or 0
-        
-        return {
-            'total_queries': total_queries,
-            'unique_users': unique_users,
-            'avg_response_time_ms': round(avg_response_time, 2),
-            'cache_hit_rate': round(cache_hit_rate, 4),
-            'avg_results_per_query': round(avg_results, 2),
-        }
-    
-    def _calculate_engagement_metrics(self, logs, total_queries: int) -> dict:
-        """Calculate user engagement metrics (CTR, conversion, MRR)."""
-        logs_with_click = logs.exclude(worker_clicked__isnull=True)
-        ctr = logs_with_click.count() / total_queries if total_queries > 0 else 0
-        
-        logs_with_hire = logs.exclude(worker_hired__isnull=True)
-        conversion_rate = logs_with_hire.count() / total_queries if total_queries > 0 else 0
-        
-        # Calculate MRR (Mean Reciprocal Rank)
-        mrr_values = []
-        for log in logs_with_click:
-            if log.click_position is not None:
-                mrr_values.append(log.reciprocal_rank)
-        avg_mrr = sum(mrr_values) / len(mrr_values) if mrr_values else 0
-        
-        return {
-            'avg_ctr': round(ctr, 4),
-            'avg_conversion_rate': round(conversion_rate, 4),
-            'avg_mrr': round(avg_mrr, 4),
-        }
-    
+
     def _get_top_query_terms(self, logs) -> list:
         """Extract most common query terms."""
         all_queries = logs.values_list('processed_query', flat=True)
@@ -146,29 +174,7 @@ class RecommendationAnalyticsView(APIView):
             {'term': term, 'count': count}
             for term, count in term_counter.most_common(10)
         ]
-    
-    def _calculate_ab_test_results(self, logs) -> dict:
-        """Compare performance across different strategies."""
-        ab_results = {}
-        
-        for strategy in ['tfidf', 'fallback', 'hybrid']:
-            strategy_logs = logs.filter(strategy_used=strategy)
-            strategy_count = strategy_logs.count()
-            
-            if strategy_count > 0:
-                strategy_ctr = strategy_logs.exclude(worker_clicked__isnull=True).count() / strategy_count
-                strategy_conversion = strategy_logs.exclude(worker_hired__isnull=True).count() / strategy_count
-                strategy_avg_time = strategy_logs.aggregate(avg=Avg('response_time_ms'))['avg'] or 0
-                
-                ab_results[strategy] = {
-                    'queries': strategy_count,
-                    'avg_ctr': round(strategy_ctr, 4),
-                    'avg_conversion_rate': round(strategy_conversion, 4),
-                    'avg_response_time_ms': round(strategy_avg_time, 2)
-                }
-        
-        return ab_results
-    
+
     def _calculate_corpus_health(self) -> dict:
         """Analyze corpus quality and completeness."""
         total_workers = WorkerProfile.objects.filter(user__is_active=True).count()
