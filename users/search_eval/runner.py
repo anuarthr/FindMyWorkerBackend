@@ -54,16 +54,25 @@ def rank_queries(queries, strategy, by_profile, top_n=TOP_N):
     {query id: [(eval worker id, engine score), ...]}, in the order the engine
     returns them, which is the order the user sees.
     """
+    return rank_searches({query.id: (query.text, {}) for query in queries}, strategy, by_profile, top_n)
+
+
+def rank_searches(searches, strategy, by_profile, top_n=TOP_N):
+    """
+    Like rank_queries, for searches that carry their own filters, as the
+    endpoint receives them: searches is {id: (text, filters)}. A search
+    without text (None) is one the user never makes, and ranks nothing.
+    """
     require_test_database()
     engine = RecommendationEngine()
     engine.train_model(force_retrain=True)
     try:
         return {
-            query.id: [
+            search_id: [
                 (by_profile.get(result["worker"].pk, f"other-{result['worker'].pk}"), result["score"])
-                for result in engine.get_recommendations(query.text, strategy=strategy, top_n=top_n)
-            ]
-            for query in queries
+                for result in engine.get_recommendations(text, strategy=strategy, top_n=top_n, filters=filters)
+            ] if text is not None else []
+            for search_id, (text, filters) in searches.items()
         }
     finally:
         # The model lives in the shared cache: do not leave one trained on
