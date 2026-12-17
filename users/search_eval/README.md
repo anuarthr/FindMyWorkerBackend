@@ -10,7 +10,7 @@ Mide con cifras qué tan bien ordena el buscador de trabajadores (`users/service
 | `data/queries.json` | 100 consultas en español de Colombia, escritas como las escribiría un cliente. |
 | `dataset.py` | Carga los datos y aplica la regla de relevancia. |
 | `metrics.py` | NDCG, MRR, precisión y recall de una consulta. |
-| `runner.py` | Crea los trabajadores en la base de pruebas y pasa las consultas por el motor real. |
+| `runner.py` | Crea los trabajadores en la base de pruebas y pasa las consultas por el motor real. `rank_searches` acepta además filtros por búsqueda: lo usa la evaluación de punta a punta de «Cuéntame qué pasa» (`intake/eval/search.py`). |
 | `report.py` | Promedios por partición, tablas e informe. |
 | `baseline.json` | NDCG@5 de referencia por estrategia. |
 

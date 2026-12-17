@@ -1,0 +1,13 @@
+{
+  "about": "NDCG@5 de referencia de «Cuéntame qué pasa» de punta a punta (intake/eval/search.py), por camino y estrategia, sobre las 59 descripciones etiquetadas en data/search_labels.json, redondeado a 3 decimales. intake/tests/test_search_path.py falla si uno baja más de 0,01. text es la descripción tal cual en el buscador, rules la solicitud de las reglas y model la de las respuestas grabadas de model con prompt_version. Cuando un cambio las mejora, se suben a mano con la fecha y el commit nuevos (README.md, «De punta a punta»).",
+  "model": "openai/gpt-oss-20b",
+  "prompt_version": "v3",
+  "measured_on": "2026-12-16",
+  "code": "rama feat/intake-search-e2e-eval sobre 19b4afc, con PostGIS 15-3.3; dos pasadas con el mismo resultado",
+  "versions": {"python": "3.13.2", "scikit-learn": "1.8.0", "numpy": "2.4.1", "django": "6.0"},
+  "ndcg@5": {
+    "text": {"tfidf": 0.571, "hybrid": 0.747},
+    "rules": {"tfidf": 0.746, "hybrid": 0.748},
+    "model": {"tfidf": 0.796, "hybrid": 0.801}
+  }
+}

@@ -29,7 +29,12 @@ jobs:
 
     services:
       postgis:
-        image: postgis/postgis:15-3.3
+        # postgis/postgis:15-3.3 de Docker Hub, bajada del espejo de Docker Hub de
+        # Google: el 2026-12-16 los runners de GitHub no podían bajarla de Docker Hub
+        # («incorrect username or password», «too many failed login attempts»). El
+        # digest fija la misma imagen que publica Docker Hub con esa etiqueta; si se
+        # cambia la etiqueta, hay que cambiar también el digest.
+        image: mirror.gcr.io/postgis/postgis:15-3.3@sha256:a2fc46b52819d25add4ed93d3da83e106e17ea3ace6883cce3791631c9820bb2
         env:
           POSTGRES_USER: fmw_ci
           POSTGRES_PASSWORD: fmw_ci_only
