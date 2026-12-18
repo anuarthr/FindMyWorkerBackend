@@ -25,6 +25,7 @@ not wipe the demo on every boot.
 import io
 from datetime import date
 from decimal import Decimal
+from pathlib import Path
 
 from django.contrib.gis.geos import Point
 from django.core.files.base import ContentFile
@@ -34,6 +35,9 @@ from PIL import Image, ImageDraw, ImageFont
 
 from orders.models import Message, Review, ServiceOrder
 from users.models import PortfolioItem, User, WorkerProfile
+
+# 800x600 photos from Pexels for the demo portfolios (credits in CREDITS.md there).
+DEMO_PHOTOS_DIR = Path(__file__).resolve().parents[2] / "demo_photos"
 
 DEMO_CLIENT_EMAIL = "demo_cliente@findmyworker.com"
 DEMO_ADMIN_EMAIL = "demo_admin@findmyworker.com"
@@ -73,10 +77,12 @@ WORKERS = [
             {
                 "title": "Reparación de fuga en cocina",
                 "description": "Detección y reparación de fuga oculta bajo el lavaplatos. Se reemplazaron las conexiones y se verificó la presión del sistema.",
+                "photo": "carlos_fuga_cocina.jpg",
             },
             {
                 "title": "Instalación de calentador solar",
                 "description": "Instalación completa de calentador solar de 200 L, incluyendo tuberías de cobre y conexión al sistema existente.",
+                "photo": "carlos_calentador_solar.jpg",
             },
         ],
         "orders": [
@@ -120,10 +126,12 @@ WORKERS = [
             {
                 "title": "Instalación de panel solar doméstico",
                 "description": "Instalación eléctrica completa para sistema fotovoltaico de 3 kW. Incluye tablero de distribución y medidor bidireccional.",
+                "photo": "lucia_panel_solar.jpg",
             },
             {
                 "title": "Automatización de iluminación",
                 "description": "Instalación de sistema de iluminación inteligente con control por app en sala, cocina y habitaciones.",
+                "photo": "lucia_iluminacion.jpg",
             },
         ],
         "orders": [
@@ -167,10 +175,12 @@ WORKERS = [
             {
                 "title": "Remodelación de sala comedor",
                 "description": "Pintura completa de sala comedor con técnica de esponjado y acento de color en la pared principal. Área de 45 m².",
+                "photo": "miguel_sala_comedor.jpg",
             },
             {
                 "title": "Fachada residencial",
                 "description": "Pintura exterior de casa de dos pisos. Preparación de superficie, sellador y dos manos de pintura elastomérica.",
+                "photo": "miguel_fachada.jpg",
             },
         ],
         "orders": [
@@ -248,6 +258,16 @@ def _make_placeholder_image(label: str, color: tuple, size=(800, 600)) -> Conten
     img.save(buf, format="JPEG", quality=85)
     buf.seek(0)
     return ContentFile(buf.read())
+
+
+def _portfolio_photo(item: dict, color: tuple) -> ContentFile:
+    """The item's photo from users/demo_photos, or a placeholder if it is missing."""
+    name = item.get("photo")
+    if name:
+        path = DEMO_PHOTOS_DIR / name
+        if path.is_file():
+            return ContentFile(path.read_bytes())
+    return _make_placeholder_image(item["title"], color)
 
 
 class Command(BaseCommand):
@@ -421,7 +441,7 @@ class Command(BaseCommand):
                     description=portfolio_data["description"],
                     is_external_work=True,
                 )
-                img_content = _make_placeholder_image(portfolio_data["title"], data["color"])
+                img_content = _portfolio_photo(portfolio_data, data["color"])
                 item.image.save(
                     f"demo_{user.first_name.lower()}_{PortfolioItem.objects.filter(worker=profile).count()}.jpg",
                     img_content,

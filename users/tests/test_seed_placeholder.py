@@ -1,20 +1,28 @@
 """
-Tests de las fotos de relleno del portafolio de la demo (seed_demo).
+Tests de las fotos del portafolio de la demo (seed_demo).
 
 Cubre:
-- La foto sale en JPEG RGB de 800x600, como antes
-- La foto conserva el color del trabajador: el degradado era negro opaco
+- Cada trabajo del portafolio demo tiene su foto en users/demo_photos, en JPEG
+  RGB de 800x600, y figura en CREDITS.md
+- seed_demo usa esa foto y, si falta, dibuja un relleno
+- El relleno sale en JPEG RGB de 800x600, como antes
+- El relleno conserva el color del trabajador: el degradado era negro opaco
   (ImageDraw ignora el alfa en una imagen RGB) y la foto salía entera negra
 - La banda del título es más oscura que el fondo y lleva texto claro
 
-No usa la base de datos: solo genera la imagen en memoria.
+No usa la base de datos: solo lee y genera imágenes en memoria.
 """
 from io import BytesIO
 
 from django.test import SimpleTestCase
 from PIL import Image, ImageStat
 
-from users.management.commands.seed_demo import WORKERS, _make_placeholder_image
+from users.management.commands.seed_demo import (
+    DEMO_PHOTOS_DIR,
+    WORKERS,
+    _make_placeholder_image,
+    _portfolio_photo,
+)
 
 WIDTH, HEIGHT = 800, 600
 
@@ -28,6 +36,51 @@ def _render(label, color):
 
 def _mean(image, box):
     return ImageStat.Stat(image.crop(box)).mean
+
+
+def _portfolio_entries():
+    for worker in WORKERS:
+        for entry in worker['portfolio']:
+            yield worker, entry
+
+
+class DemoPhotoTests(SimpleTestCase):
+    def test_every_portfolio_entry_has_an_800x600_jpeg_photo(self):
+        for _worker, entry in _portfolio_entries():
+            with self.subTest(item=entry['title']):
+                path = DEMO_PHOTOS_DIR / entry['photo']
+                self.assertTrue(path.is_file(), f'missing {path}')
+                with Image.open(path) as image:
+                    self.assertEqual(image.format, 'JPEG')
+                    self.assertEqual(image.mode, 'RGB')
+                    self.assertEqual(image.size, (WIDTH, HEIGHT))
+
+    def test_every_photo_is_credited(self):
+        credits = (DEMO_PHOTOS_DIR / 'CREDITS.md').read_text(encoding='utf-8')
+        for _worker, entry in _portfolio_entries():
+            with self.subTest(photo=entry['photo']):
+                self.assertIn(f"`{entry['photo']}`", credits)
+
+    def test_portfolio_photo_returns_the_bundled_file(self):
+        worker, entry = next(_portfolio_entries())
+
+        content = _portfolio_photo(entry, worker['color'])
+
+        self.assertEqual(content.read(), (DEMO_PHOTOS_DIR / entry['photo']).read_bytes())
+
+    def test_portfolio_photo_falls_back_to_a_placeholder(self):
+        color = (39, 174, 96)
+        for entry in (
+            {'title': 'Sin foto'},
+            {'title': 'Foto que no existe', 'photo': 'no_existe.jpg'},
+        ):
+            with self.subTest(entry=entry):
+                content = _portfolio_photo(entry, color)
+                image = Image.open(BytesIO(content.read()))
+
+                self.assertEqual(image.size, (WIDTH, HEIGHT))
+                mean = _mean(image, (0, 0, WIDTH, HEIGHT // 2))
+                self.assertLessEqual(abs(mean[1] - color[1]), 30)
 
 
 class PlaceholderImageTests(SimpleTestCase):

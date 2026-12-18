@@ -6,6 +6,7 @@ Cubre:
 - Una cuenta demo no entra al admin de Django, aunque sea staff
 - seed_demo deja la demo completa en una base nueva (trabajadores verificados,
   con oficio, bio, tarifa y ubicación) y se puede repetir sin duplicar nada
+- El portafolio demo guarda las fotos de users/demo_photos
 - seed_demo crea un admin demo staff que no es superusuario y marca todo como demo
 - seed_demo --reset-passwords restaura la contraseña compartida
 - La demo vive en Santa Marta (Colombia) y restaura lo que editen los visitantes
@@ -21,6 +22,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.gis.geos import Point
 from django.core.management import call_command
 from django.test import TestCase, override_settings
+from PIL import Image, ImageChops, ImageStat
 from rest_framework import status
 from rest_framework.test import APITestCase
 
@@ -29,6 +31,7 @@ from users.management.commands.seed_demo import (
     DEMO_ADMIN_EMAIL,
     DEMO_CLIENT_EMAIL,
     DEMO_PASSWORD,
+    DEMO_PHOTOS_DIR,
     WORKERS,
 )
 from users.models import PortfolioItem, WorkerProfile
@@ -134,6 +137,24 @@ class SeedDemoTests(TestCase):
                 self.assertIsNotNone(profile.location)
                 self.assertTrue(profile.is_verified)
                 self.assertGreater(profile.average_rating, 0)
+
+    def test_seed_portfolio_uses_the_bundled_photos(self):
+        """Cada trabajo del portafolio demo guarda su foto de users/demo_photos"""
+        self._seed()
+
+        for data in WORKERS:
+            for entry in data['portfolio']:
+                with self.subTest(item=entry['title']):
+                    item = PortfolioItem.objects.get(
+                        worker__user__email=data['email'], title=entry['title']
+                    )
+                    # PortfolioItem.save() recompresses the image, so compare pixels.
+                    with item.image.open('rb') as stored, \
+                            Image.open(stored) as got, \
+                            Image.open(DEMO_PHOTOS_DIR / entry['photo']) as bundled:
+                        self.assertEqual(got.size, bundled.size)
+                        diff = ImageChops.difference(got.convert('RGB'), bundled.convert('RGB'))
+                        self.assertLess(max(ImageStat.Stat(diff).mean), 4)
 
     def test_seed_marks_demo_accounts_and_creates_demo_admin(self):
         self._seed()
