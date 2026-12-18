@@ -179,7 +179,7 @@ WORKERS = [
             },
             {
                 "title": "Fachada residencial",
-                "description": "Pintura exterior de casa de dos pisos. Preparación de superficie, sellador y dos manos de pintura elastomérica.",
+                "description": "Pintura exterior de fachada colonial de un piso. Preparación de superficie, sellador y dos manos de pintura elastomérica.",
                 "photo": "miguel_fachada.jpg",
             },
         ],
