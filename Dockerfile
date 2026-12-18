@@ -11,9 +11,12 @@ ENV PYTHONUNBUFFERED=1 \
     NLTK_DATA=/usr/share/nltk_data
 
 # System libraries required by GeoDjango (GDAL/GEOS/PROJ) + a healthcheck client.
+# fonts-dejavu-core gives seed_demo's placeholder photos a font with accents;
+# gdal-bin already pulls it in, it is listed so that does not change silently.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         binutils \
+        fonts-dejavu-core \
         gdal-bin \
         libgdal-dev \
         libgeos-dev \

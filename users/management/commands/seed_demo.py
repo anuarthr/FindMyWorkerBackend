@@ -25,6 +25,7 @@ not wipe the demo on every boot.
 import io
 from datetime import date
 from decimal import Decimal
+from pathlib import Path
 
 from django.contrib.gis.geos import Point
 from django.core.files.base import ContentFile
@@ -34,6 +35,9 @@ from PIL import Image, ImageDraw, ImageFont
 
 from orders.models import Message, Review, ServiceOrder
 from users.models import PortfolioItem, User, WorkerProfile
+
+# 800x600 photos from Pexels for the demo portfolios (credits in CREDITS.md there).
+DEMO_PHOTOS_DIR = Path(__file__).resolve().parents[2] / "demo_photos"
 
 DEMO_CLIENT_EMAIL = "demo_cliente@findmyworker.com"
 DEMO_ADMIN_EMAIL = "demo_admin@findmyworker.com"
@@ -73,10 +77,12 @@ WORKERS = [
             {
                 "title": "Reparación de fuga en cocina",
                 "description": "Detección y reparación de fuga oculta bajo el lavaplatos. Se reemplazaron las conexiones y se verificó la presión del sistema.",
+                "photo": "carlos_fuga_cocina.jpg",
             },
             {
                 "title": "Instalación de calentador solar",
                 "description": "Instalación completa de calentador solar de 200 L, incluyendo tuberías de cobre y conexión al sistema existente.",
+                "photo": "carlos_calentador_solar.jpg",
             },
         ],
         "orders": [
@@ -120,10 +126,12 @@ WORKERS = [
             {
                 "title": "Instalación de panel solar doméstico",
                 "description": "Instalación eléctrica completa para sistema fotovoltaico de 3 kW. Incluye tablero de distribución y medidor bidireccional.",
+                "photo": "lucia_panel_solar.jpg",
             },
             {
                 "title": "Automatización de iluminación",
                 "description": "Instalación de sistema de iluminación inteligente con control por app en sala, cocina y habitaciones.",
+                "photo": "lucia_iluminacion.jpg",
             },
         ],
         "orders": [
@@ -167,10 +175,12 @@ WORKERS = [
             {
                 "title": "Remodelación de sala comedor",
                 "description": "Pintura completa de sala comedor con técnica de esponjado y acento de color en la pared principal. Área de 45 m².",
+                "photo": "miguel_sala_comedor.jpg",
             },
             {
                 "title": "Fachada residencial",
-                "description": "Pintura exterior de casa de dos pisos. Preparación de superficie, sellador y dos manos de pintura elastomérica.",
+                "description": "Pintura exterior de fachada colonial de un piso. Preparación de superficie, sellador y dos manos de pintura elastomérica.",
+                "photo": "miguel_fachada.jpg",
             },
         ],
         "orders": [
@@ -196,20 +206,68 @@ def demo_emails() -> list:
     return [DEMO_CLIENT_EMAIL, DEMO_ADMIN_EMAIL] + [w["email"] for w in WORKERS]
 
 
+# Darkest point of the gradient, at the bottom edge (0 transparent, 255 opaque).
+PLACEHOLDER_GRADIENT_ALPHA = 90
+# Opacity of the band behind the title, dark enough for white text on any colour.
+PLACEHOLDER_BAND_ALPHA = 150
+PLACEHOLDER_FONT_SIZE = 32
+# DejaVu Sans (fonts-dejavu-core in the Dockerfile) has the Spanish accents.
+# Pillow's built-in font, the fallback, draws "á" or "ó" as an empty box.
+PLACEHOLDER_FONT_FILE = "DejaVuSans-Bold.ttf"
+
+
+def _placeholder_font(size: int):
+    try:
+        return ImageFont.truetype(PLACEHOLDER_FONT_FILE, size)
+    except OSError:
+        return ImageFont.load_default(size=size)
+
+
 def _make_placeholder_image(label: str, color: tuple, size=(800, 600)) -> ContentFile:
-    img = Image.new("RGB", size, color=color)
-    draw = ImageDraw.Draw(img)
-    # Gradient-like overlay
-    for i in range(size[1]):
-        alpha = int(80 * (1 - i / size[1]))
-        draw.line([(0, i), (size[0], i)], fill=(0, 0, 0, alpha))
-    # Text
-    draw.rectangle([40, size[1] - 90, size[0] - 40, size[1] - 40], fill=(0, 0, 0, 120))
-    draw.text((60, size[1] - 78), label, fill=(255, 255, 255))
+    """A portfolio photo stand-in: the worker's colour, a soft gradient and the title.
+
+    The gradient and the band are drawn on a transparent RGBA layer and then
+    composited. Drawing them straight on an RGB image, as this function used
+    to, drops the alpha: every line came out opaque black, and so did the photo.
+    """
+    width, height = size
+    base = Image.new("RGBA", size, color=(*color, 255))
+    overlay = Image.new("RGBA", size, color=(0, 0, 0, 0))
+    draw = ImageDraw.Draw(overlay)
+
+    # The colour stays as it is at the top and darkens towards the title.
+    for y in range(height):
+        alpha = round(PLACEHOLDER_GRADIENT_ALPHA * y / (height - 1))
+        draw.line([(0, y), (width, y)], fill=(0, 0, 0, alpha))
+
+    band = (40, height - 110, width - 40, height - 30)
+    draw.rounded_rectangle(band, radius=12, fill=(0, 0, 0, PLACEHOLDER_BAND_ALPHA))
+
+    # Shrink the font if a long title would not fit in the band.
+    max_text_width = band[2] - band[0] - 48
+    font_size = PLACEHOLDER_FONT_SIZE
+    font = _placeholder_font(font_size)
+    while font_size > 14 and draw.textlength(label, font=font) > max_text_width:
+        font_size -= 2
+        font = _placeholder_font(font_size)
+    band_middle = (band[1] + band[3]) / 2
+    draw.text((band[0] + 24, band_middle), label, font=font, fill=(255, 255, 255, 255), anchor="lm")
+
+    img = Image.alpha_composite(base, overlay).convert("RGB")
     buf = io.BytesIO()
     img.save(buf, format="JPEG", quality=85)
     buf.seek(0)
     return ContentFile(buf.read())
+
+
+def _portfolio_photo(item: dict, color: tuple) -> ContentFile:
+    """The item's photo from users/demo_photos, or a placeholder if it is missing."""
+    name = item.get("photo")
+    if name:
+        path = DEMO_PHOTOS_DIR / name
+        if path.is_file():
+            return ContentFile(path.read_bytes())
+    return _make_placeholder_image(item["title"], color)
 
 
 class Command(BaseCommand):
@@ -383,7 +441,7 @@ class Command(BaseCommand):
                     description=portfolio_data["description"],
                     is_external_work=True,
                 )
-                img_content = _make_placeholder_image(portfolio_data["title"], data["color"])
+                img_content = _portfolio_photo(portfolio_data, data["color"])
                 item.image.save(
                     f"demo_{user.first_name.lower()}_{PortfolioItem.objects.filter(worker=profile).count()}.jpg",
                     img_content,
