@@ -230,8 +230,13 @@ LLM_API_KEY=...           # clave de Groq (console.groq.com); activar allí «Ze
   superusuario si defines `DJANGO_SUPERUSER_EMAIL` y `DJANGO_SUPERUSER_PASSWORD` y siembra
   la demo, y daphne entrena el modelo al arrancar. Para reiniciar los datos de la demo,
   pon en `SEED_DEMO_RESET` la fecha de hoy (`AAAA-MM-DD`, hora de Colombia) y vuelve a
-  desplegar. Solo se reinicia en los arranques de ese día: si olvidas quitar la
-  variable, no vuelve a borrar nada.
+  desplegar. Se reinicia una sola vez: solo ese día y solo si los datos de la demo son
+  de antes de esa fecha. Los arranques siguientes, también al despertar, la dejan como
+  está, y pasado ese día la variable se ignora. Antes se reiniciaba en cada arranque de
+  ese día: en el registro de Render del 2026-12-18, la siembra pasó de 1 s a unos 30 s
+  en cada despertar. Para un segundo
+  reinicio el mismo día, pon también la hora (`AAAA-MM-DDTHH:MM`): se reinicia en el
+  primer arranque desde esa hora.
 - **Arranque en frío:** el plan gratuito duerme el servicio tras 15 minutos sin
   visitas, y al despertar repite el arranque entero. Con 0,1 CPU, cada
   `python manage.py` tardaba unos 20 s solo en cargar Django (log del 2026-12-08). Por

@@ -14,16 +14,20 @@ Usage:
     python manage.py seed_demo
     python manage.py seed_demo --reset            # Delete demo data and seed it again
     python manage.py seed_demo --reset-passwords  # Restore the shared demo password
-    python manage.py seed_demo --reset-on YYYY-MM-DD  # Reset only if that date is today
+    python manage.py seed_demo --reset-on YYYY-MM-DD  # Reset once on that day
+    python manage.py seed_demo --reset-on YYYY-MM-DDTHH:MM  # Reset once after that time
 
 The entrypoint passes SEED_DEMO_RESET to --reset-on, so hosts without a shell
 (Render's free plan) can trigger a one-off reset: set it to today's date and
-redeploy. On any other day the value is ignored, so a forgotten variable does
-not wipe the demo on every boot.
+redeploy. The reset runs only on that day and only while the demo data is older
+than the requested moment (midnight for a date alone), so it happens once: the
+free plan runs this command every time the instance wakes up, and a forgotten
+variable must not wipe the demo, and slow the wake-up, on every boot. A time
+allows a second reset on the same day.
 """
 
 import io
-from datetime import date
+from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
 
@@ -286,13 +290,16 @@ class Command(BaseCommand):
         )
         parser.add_argument(
             "--reset-on",
-            metavar="YYYY-MM-DD",
+            metavar="YYYY-MM-DD[THH:MM]",
             default="",
-            help="Reset only if this date is today (TIME_ZONE); otherwise it is ignored",
+            help=(
+                "Reset once: only if this date is today (TIME_ZONE), the time has come "
+                "and the demo data is older than it; otherwise it is ignored"
+            ),
         )
 
     def handle(self, *args, **options):
-        if options["reset"] or self._reset_requested_today(options["reset_on"]):
+        if options["reset"] or self._reset_requested(options["reset_on"]):
             self._reset()
 
         client = self._get_or_create_client()
@@ -314,20 +321,44 @@ class Command(BaseCommand):
             f"  Admin (demo) : {DEMO_ADMIN_EMAIL} / {DEMO_PASSWORD} (staff, not superuser)\n"
         ))
 
-    def _reset_requested_today(self, value: str) -> bool:
-        """True when --reset-on names today's date. Empty, past or bad values say no."""
+    def _reset_requested(self, value: str) -> bool:
+        """
+        True when --reset-on asks for a reset that has not happened yet.
+
+        The value is a date (its midnight) or a date and time, in TIME_ZONE. It
+        asks for a reset only on that day, once that moment has come, and only
+        while the demo data is older than it: the reset recreates the demo
+        client, so its date_joined says when the data was last created. Empty,
+        bad, past-day and future values say no.
+        """
         value = (value or "").strip()
         if not value:
             return False
         try:
-            requested = date.fromisoformat(value)
+            requested = datetime.fromisoformat(value)
         except ValueError:
             self.stderr.write(self.style.WARNING(
-                f"Ignoring --reset-on={value!r}: use YYYY-MM-DD. Demo data kept."
+                f"Ignoring --reset-on={value!r}: use YYYY-MM-DD or YYYY-MM-DDTHH:MM. Demo data kept."
             ))
             return False
-        if requested != timezone.localdate():
+        if timezone.is_naive(requested):
+            requested = timezone.make_aware(requested)
+        if timezone.localdate(requested) != timezone.localdate():
             self.stdout.write(f"--reset-on={value} is not today; demo data kept.")
+            return False
+        if requested > timezone.now():
+            self.stdout.write(f"--reset-on={value} has not come yet; demo data kept.")
+            return False
+        created = (
+            User.objects.filter(email=DEMO_CLIENT_EMAIL)
+            .values_list("date_joined", flat=True)
+            .first()
+        )
+        if created is not None and created >= requested:
+            self.stdout.write(
+                f"Demo data created at {timezone.localtime(created):%Y-%m-%d %H:%M}, "
+                f"after --reset-on={value}; demo data kept."
+            )
             return False
         return True
 
