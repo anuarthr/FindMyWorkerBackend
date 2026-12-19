@@ -122,9 +122,10 @@ class Command(BaseCommand):
                 "superuser already exists or creation skipped",
                 lambda: self.call("createsuperuser", interactive=False),
             ))
-        # SEED_DEMO_RESET=YYYY-MM-DD resets the demo data on boots of that day
-        # only: Render's free plan has no shell to run "seed_demo --reset", and
-        # on any other day the value is ignored.
+        # SEED_DEMO_RESET=YYYY-MM-DD resets the demo data once, on the first boot
+        # of that day, unless the data was already created that day: Render's
+        # free plan has no shell to run "seed_demo --reset". Later boots, wake-ups
+        # included, and any other day leave it alone (seed_demo --reset-on).
         steps.append(Step(
             "Seeding demo data",
             SEED_DEMO_SECONDS,
