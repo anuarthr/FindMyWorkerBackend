@@ -305,6 +305,9 @@ cuenta es la de test. Ahí fallan 4 de 20: «remodelar la cocina» pesa más que
 cableado y sale albañil, las tomas y la humedad no están en las listas porque tienen
 dos sentidos, y «repintarla» no casa con «pintar».
 
+Un clasificador propio, que aprende el oficio de ejemplos en vez de listas (IA-08),
+se mide contra esta detección en `intake/classifier/README.md`. Todavía no se usa.
+
 ### El filtro
 
 Medido el 2026-12-11 sobre la rama `feat/intake-injection-guardrails` (base
