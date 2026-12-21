@@ -1,0 +1,103 @@
+"""
+Who decides the agent's next step.
+
+ToolCallingModel  a real model, through the same OpenAI-compatible API as
+                  «Cuéntame qué pasa» (intake/providers.py).
+RulesModel        no model at all: search for what the person wrote and propose
+                  the best three. It is the answer when there is no provider,
+                  and the baseline a real model has to beat.
+"""
+import json
+import re
+
+from intake.providers import OpenAICompatibleProvider, ProviderError
+from intake.rules import interpret_with_rules
+from mcp_server.untrusted import fold
+from mcp_server.zones import ZONES
+
+from .loop import Reply, ToolCall
+from .tools import (
+    DESCRIPTION_MAX_CHARS,
+    DESCRIPTION_MIN_CHARS,
+    MAX_OPTIONS,
+    PROPOSE,
+    QUERY_MAX_CHARS,
+    SEARCH,
+)
+
+
+class ToolCallingModel(OpenAICompatibleProvider):
+    """Chat completions with tools: the model answers with calls or with text."""
+
+    def reply(self, messages, tools):
+        body = {
+            'model': self.model,
+            'messages': messages,
+            'tools': tools,
+            'tool_choice': 'auto',
+            'temperature': self.temperature,
+            'max_completion_tokens': self.max_completion_tokens,
+        }
+        if self.reasoning_effort:
+            body['reasoning_effort'] = self.reasoning_effort
+        payload = self.post(body)
+        try:
+            message = payload['choices'][0]['message']
+            calls = tuple(
+                ToolCall(call['id'], call['function']['name'], call['function']['arguments'])
+                for call in message.get('tool_calls') or ()
+            )
+            text = message.get('content') or ''
+        except (KeyError, IndexError, TypeError, AttributeError):
+            raise ProviderError('bad_response', 'no message in the answer') from None
+        usage = payload.get('usage') or {}
+        return Reply(
+            text=text,
+            tool_calls=calls,
+            model=payload.get('model') or self.model,
+            prompt_tokens=int(usage.get('prompt_tokens') or 0),
+            completion_tokens=int(usage.get('completion_tokens') or 0),
+        )
+
+
+_STARS = re.compile(r'(\d(?:[.,]\d)?)\s*(?:estrellas?|de calificacion)')
+
+
+class RulesModel:
+    """Two fixed steps, search and propose. It never reads reviews and asks only when the text is too short."""
+
+    def reply(self, messages, tools):
+        said = ' '.join(message['content'] for message in messages if message['role'] == 'user')
+        last = messages[-1]
+        if len(said) < DESCRIPTION_MIN_CHARS:
+            return Reply(text='Cuéntame un poco más: ¿qué hay que arreglar o hacer?')
+        if last['role'] == 'user':
+            return self._call(SEARCH, self._search(said))
+        workers = [
+            worker for worker in json.loads(last['content']).get('trabajadores', [])
+            if worker['puede_recibir_solicitudes']
+        ][:MAX_OPTIONS]
+        if not workers:
+            return Reply(text='No encontré a nadie para eso. Prueba a contarlo con otras palabras.')
+        return self._call(PROPOSE, {
+            # An empty reason makes the code write the worker's facts (tools.build_proposal).
+            'descripcion': said[:DESCRIPTION_MAX_CHARS],
+            'opciones': [{'trabajador_id': worker['trabajador_id'], 'razon': ''} for worker in workers],
+        })
+
+    @staticmethod
+    def _search(said):
+        plain = fold(said)
+        profession = interpret_with_rules(said)['profession']
+        zone = next((key for key, zone in ZONES.items() if fold(zone[2]).removeprefix('el ') in plain), None)
+        stars = _STARS.search(plain)
+        return {
+            'consulta': said[:QUERY_MAX_CHARS],
+            'oficio': None if profession == 'OTHER' else profession,
+            'zona': zone,
+            'calificacion_minima': min(float(stars.group(1).replace(',', '.')), 5.0) if stars else None,
+        }
+
+    @staticmethod
+    def _call(name, arguments):
+        return Reply(tool_calls=(ToolCall('rules', name, arguments),), model='rules')

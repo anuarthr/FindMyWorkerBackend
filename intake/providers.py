@@ -75,10 +75,11 @@ class OpenAICompatibleProvider:
             body['reasoning_effort'] = self.reasoning_effort
         return body
 
-    def complete(self, system, user):
+    def post(self, body):
+        """The provider's answer to a chat completions body, decoded, or ProviderError."""
         request = urllib.request.Request(
             self.url,
-            data=json.dumps(self.body(system, user)).encode('utf-8'),
+            data=json.dumps(body).encode('utf-8'),
             headers={
                 'Authorization': f'Bearer {self.api_key}',
                 'Content-Type': 'application/json',
@@ -88,7 +89,7 @@ class OpenAICompatibleProvider:
         )
         try:
             with urllib.request.urlopen(request, timeout=self.timeout) as response:
-                payload = json.loads(response.read().decode('utf-8'))
+                return json.loads(response.read().decode('utf-8'))
         except urllib.error.HTTPError as error:
             if error.code == 429:
                 retry_after = _seconds(error.headers.get('retry-after') if error.headers else None)
@@ -104,6 +105,9 @@ class OpenAICompatibleProvider:
             raise ProviderError('unreachable', str(error)) from None
         except (ValueError, UnicodeDecodeError):
             raise ProviderError('bad_response', 'the body is not JSON') from None
+
+    def complete(self, system, user):
+        payload = self.post(self.body(system, user))
         try:
             data = json.loads(payload['choices'][0]['message']['content'])
         except (KeyError, IndexError, TypeError, ValueError):

@@ -489,6 +489,8 @@ Para detalles de arquitectura, decisiones técnicas y fundamentos teóricos:
 
 📖 [PROBLEM_INTAKE.md](docs/PROBLEM_INTAKE.md) - «Cuéntame qué pasa»: un modelo de lenguaje convierte la descripción del cliente en una solicitud
 
+📖 [HIRING_AGENT.md](docs/HIRING_AGENT.md) - Agente que busca, compara y propone a quién contratar, sin contratar por su cuenta (en construcción)
+
 ---
 
 ## 👥 Contribuidores
