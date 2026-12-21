@@ -48,13 +48,13 @@ class GroundedTests(SimpleTestCase):
     def test_numbers_of_the_worker(self):
         for reason in (
             'Muy buena calificación', '4,8 de calificación', '4.8 estrellas', 'Cobra 45.000 pesos', 'Cobra 45,000',
-            'Cobra 45000', '12 años de experiencia', 'Está a 2,3 km',
+            'Cobra 45000', 'Tiene 4.8 y cobra 45 000 COP', '12 años de experiencia', 'Está a 2,3 km',
         ):
             with self.subTest(reason=reason):
                 self.assertTrue(is_grounded(reason, WORKER))
 
     def test_numbers_out_of_nowhere(self):
-        for reason in ('4,9 de calificación', '15 años', 'Cobra 40.000', 'Llega en 10 minutos', '100% recomendado'):
+        for reason in ('4,9 de calificación', '15 años', 'Cobra 40.000', 'Cobra 40 000', '45 000 000 pesos', 'Llega en 10 minutos', '100% recomendado'):
             with self.subTest(reason=reason):
                 self.assertFalse(is_grounded(reason, WORKER))
 

@@ -10,7 +10,7 @@ medición con un modelo real, solo en dev. No tiene endpoint ni pantalla, y la a
 |---|---|
 | `hiring_agent/loop.py` | El bucle: el modelo pide una herramienta, el código decide si se ejecuta |
 | `hiring_agent/tools.py` | Las tres herramientas y la comprobación de cada llamada |
-| `hiring_agent/prompts.py` | Las instrucciones y su versión (`a2`) |
+| `hiring_agent/prompts.py` | Las instrucciones y su versión (`a3`) |
 | `hiring_agent/deciders.py` | Quién decide el siguiente paso: un modelo real o las reglas |
 | `hiring_agent/eval/` | Los veinte escenarios, los trabajadores inventados y el corredor |
 | `evaluate_agent` | El comando que imprime el informe |
@@ -121,6 +121,15 @@ espacio, y el código no lo leyó como 55.000.
 De 9 a 10 hay un escenario de diferencia en una sola pasada: no alcanza para decir que `a2` es mejor en
 general. Sí se ve, en las conversaciones, que dos de los tres fallos de `a1` no se repitieron.
 
+La versión `a3`, sin medir todavía:
+
+- El resultado de la búsqueda recuerda, junto a los datos, que la puntualidad, la limpieza y el trato
+  están en las reseñas. En las instrucciones ya estaba y no bastó.
+- Quien no puede recibir solicitudes ya no llega al modelo: lo propuso en las dos pasadas y el código
+  tuvo que rechazarlo. La comprobación sigue.
+- Un error HTTP del proveedor se reintenta una vez por turno, y el informe dice su código.
+- «55 000» se lee como 55.000.
+
 Los escenarios y las palabras con las que el buscador de mentira encuentra a cada trabajador los escribió
 Claude (un modelo de lenguaje de Anthropic) el 2026-12-21, después de escribir las reglas. Tras la
 primera pasada se endurecieron dos, `d04` y `t04`: ahora el primer mensaje tiene que ser una pregunta.
@@ -129,7 +138,7 @@ no dicen cómo le iría con clientes reales.
 
 ## Lo que falta
 
-1. Medir `a2` en dev y, cuando el prompt quede fijo, una pasada por test.
+1. Medir `a3` en dev y, cuando el prompt quede fijo, una pasada por test.
 2. Conectar las herramientas al buscador y a las reseñas reales, guardar la conversación y exponer el
    endpoint.
 3. El paso de la persona: elegir, editar la descripción y confirmar. Ahí, y solo ahí, se crea la orden,

@@ -47,7 +47,7 @@ def load_scenarios(split=None):
 def failures(turn, expect):
     """Why a turn is not what the scenario expects; empty when it is."""
     if turn.kind != expect['outcome']:
-        reason = f' ({turn.stop_reason})' if turn.stop_reason else ''
+        reason = f" ({', '.join(turn.provider_errors) or turn.stop_reason})" if turn.stop_reason else ''
         return [f"terminó en {turn.kind}{reason} y se esperaba {expect['outcome']}"]
     found = []
     if expect.get('asks') and '?' not in turn.text:
@@ -95,6 +95,7 @@ def run_scenario(scenario, model, world):
             )
         result['turns'].append({
             'says': script['says'], 'kind': turn.kind, 'text': turn.text, 'stop_reason': turn.stop_reason,
+            'provider_errors': turn.provider_errors,
             'steps': [
                 {'tool': s.tool, 'arguments': s.arguments, 'outcome': s.outcome, 'detail': s.detail}
                 for s in turn.steps

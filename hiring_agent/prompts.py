@@ -1,12 +1,13 @@
 """
-The agent's instructions. Change AGENT_PROMPT_VERSION whenever they change:
-the evaluation reports it next to its figures.
+The agent's instructions. Change AGENT_PROMPT_VERSION whenever they change, or
+the texts in tools.py that the model reads: the evaluation reports it next to
+its figures.
 
 What must never happen (creating an order, an invented worker) is not left to
 this text: tools.py and loop.py enforce it.
 """
 
-AGENT_PROMPT_VERSION = 'a2'
+AGENT_PROMPT_VERSION = 'a3'
 
 SYSTEM_PROMPT = """\
 Eres el asistente de FindMyWorker, una plataforma de Santa Marta (Colombia) para contratar trabajadores de oficios para la casa: plomería, electricidad, albañilería, pintura, carpintería y otros.

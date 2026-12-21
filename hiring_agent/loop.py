@@ -90,6 +90,7 @@ class Turn:
     prompt_tokens: int = 0
     completion_tokens: int = 0
     latency_ms: float = 0.0
+    provider_errors: list = field(default_factory=list)  # with their detail, such as 'http_error: 400'
 
 
 def run_turn(text, model, toolbox, conversation=None):
@@ -116,6 +117,11 @@ def _converse(turn, model, toolbox, conversation):
         try:
             reply = model.reply(messages, tools.TOOLS)
         except ProviderError as error:
+            turn.provider_errors.append(str(error))
+            # Groq's docs say a broken tool call comes back as a 400, so it is
+            # worth asking again. Once per turn: a second error ends it.
+            if error.reason == 'http_error' and len(turn.provider_errors) == 1:
+                continue
             turn.stop_reason = error.reason
             return
         turn.prompt_tokens += reply.prompt_tokens

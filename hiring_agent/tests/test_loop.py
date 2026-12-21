@@ -131,6 +131,20 @@ class LoopTests(SimpleTestCase):
         turn = self.turn(SEARCH_PLUMBER, ProviderError('timeout'))
         self.assertEqual((turn.kind, turn.stop_reason), ('stopped', 'timeout'))
 
+    def test_an_http_error_is_asked_again_once(self):
+        turn = self.turn(SEARCH_PLUMBER, ProviderError('http_error', '400'), propose((101, '')))
+        self.assertEqual((turn.kind, turn.model_calls), ('proposal', 3))
+        self.assertEqual(turn.provider_errors, ['http_error: 400'])
+        turn = self.turn(ProviderError('http_error', '400'), ProviderError('http_error', '503'))
+        self.assertEqual((turn.kind, turn.stop_reason), ('stopped', 'http_error'))
+        self.assertEqual(turn.provider_errors, ['http_error: 400', 'http_error: 503'])
+
+    def test_the_model_does_not_read_workers_nobody_can_hire(self):
+        self.turn(call(tools.SEARCH, consulta='chispas', oficio='ELECTRICIAN'), 'Listo.')
+        result = self.model.last_result()
+        self.assertEqual([worker['trabajador_id'] for worker in result['trabajadores']], [201, 202])
+        self.assertEqual(result['nota'], tools.REVIEWS_HINT)
+
     def test_an_empty_answer_stops_the_turn(self):
         self.assertEqual(self.turn('  ').stop_reason, 'empty_answer')
 

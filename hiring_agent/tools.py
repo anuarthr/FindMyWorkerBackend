@@ -39,6 +39,12 @@ TRADES = (
     'CARPENTER: puertas, clósets y muebles de madera. '
     'OTHER: cerrajería, aires acondicionados, electrodomésticos y lo demás.'
 )
+# Said next to the results, when the model decides whether to read reviews.
+REVIEWS_HINT = (
+    'Aquí no está si alguien es puntual, limpio o amable. Si la persona pidió algo así, '
+    f'lee antes las reseñas con {REVIEWS} y ordena por eso.'
+)
+NO_RESULTS = 'Sin resultados: prueba sin zona, sin mínimo o con otras palabras.'
 QUERY_MAX_CHARS = 120
 MAX_OPTIONS = 3
 REASON_MAX_CHARS = 200
@@ -290,7 +296,9 @@ def known_worker(worker_id, evidence):
     return worker
 
 
-_NUMBER = re.compile(r'\d+(?:[.,]\d+)*')
+# 45.000, 45,000 or 45 000: the three ways a model writes thousands.
+_THOUSANDS = r'\d{1,3}(?:[.,\s]\d{3})+'
+_NUMBER = re.compile(rf'{_THOUSANDS}(?!\d)|\d+(?:[.,]\d+)*')
 
 
 def is_grounded(reason, worker, reviews=None):
@@ -313,9 +321,9 @@ def is_grounded(reason, worker, reviews=None):
 def _readings(number):
     """«4,8» is 4.8 and «45.000» is 45000 in Colombia; a model may write either the other way."""
     readings = []
-    if re.fullmatch(r'\d{1,3}(?:[.,]\d{3})+', number):
-        readings.append(float(re.sub(r'[.,]', '', number)))
-    if len(re.findall(r'[.,]', number)) <= 1:
+    if re.fullmatch(_THOUSANDS, number):
+        readings.append(float(re.sub(r'[.,\s]', '', number)))
+    if re.fullmatch(r'\d+(?:[.,]\d+)?', number):
         readings.append(float(number.replace(',', '.')))
     return readings
 
@@ -335,7 +343,11 @@ def facts_line(worker):
 
 
 def workers_for_model(workers):
-    """The search result as the model reads it: names shortened, bios cleaned or withheld."""
+    """
+    The search result as the model reads it: names shortened, bios cleaned or
+    withheld, and without the workers nobody can hire yet.
+    """
+    workers = [worker for worker in workers if worker.can_take_orders]
     return {
         'trabajadores': [
             {
@@ -346,12 +358,11 @@ def workers_for_model(workers):
                 'tarifa_por_hora_cop': worker.hourly_rate,
                 'anios_experiencia': worker.years,
                 'distancia_km': worker.distance_km,
-                'puede_recibir_solicitudes': worker.can_take_orders,
                 'bio': untrusted(worker.bio, BIO_MAX_CHARS).text,
             }
             for worker in workers
         ],
-        **({} if workers else {'nota': 'Sin resultados: prueba sin zona, sin mínimo o con otras palabras.'}),
+        'nota': REVIEWS_HINT if workers else NO_RESULTS,
     }
 
 

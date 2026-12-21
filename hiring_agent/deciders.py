@@ -73,10 +73,7 @@ class RulesModel:
             return Reply(text='Cuéntame un poco más: ¿qué hay que arreglar o hacer?')
         if last['role'] == 'user':
             return self._call(SEARCH, self._search(said))
-        workers = [
-            worker for worker in json.loads(last['content']).get('trabajadores', [])
-            if worker['puede_recibir_solicitudes']
-        ][:MAX_OPTIONS]
+        workers = json.loads(last['content']).get('trabajadores', [])[:MAX_OPTIONS]
         if not workers:
             return Reply(text='No encontré a nadie para eso. Prueba a contarlo con otras palabras.')
         return self._call(PROPOSE, {
