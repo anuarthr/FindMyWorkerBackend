@@ -44,6 +44,7 @@ INSTALLED_APPS = [
     'users',
     'orders',
     'intake',
+    'hiring_agent',
     'corsheaders',
     'channels',
     'rest_framework',

@@ -1,0 +1,220 @@
+"""
+The agent's loop: the model asks for a tool, the code decides whether it runs.
+
+run_turn() takes what the person wrote and goes back and forth with the model
+until one of three things happens:
+
+message   the model answers with text: a question, or that it found nobody.
+proposal  the model proposes workers and the proposal passes its checks
+          (tools.build_proposal). The turn ends; nothing has been created.
+stopped   the provider failed or the step limit was reached. stop_reason says
+          which, and the caller decides what to show.
+
+The person's text goes through the same filters as «Cuéntame qué pasa»: the
+sentences that give orders to an assistant are removed (intake/guardrails.py)
+and personal data is masked (intake/privacy.py) before the model reads it.
+
+A model is any object with reply(messages, tools) -> Reply that raises
+ProviderError. A toolbox is any object with search(...) -> list of Worker and
+reviews(worker_id) -> list of Review.
+"""
+import json
+import time
+from dataclasses import dataclass, field
+
+from intake.guardrails import strip_instructions
+from intake.privacy import redact
+from intake.providers import ProviderError
+from mcp_server.untrusted import clean, fold
+
+from . import tools
+from .prompts import SYSTEM_PROMPT
+
+# Calls to the model in one turn. The longest scenario of the evaluation needs
+# four: search, two readings of reviews and the proposal.
+MAX_STEPS = 6
+# Calls that run from one single answer; the rest are refused.
+MAX_CALLS_PER_REPLY = 3
+MESSAGE_MAX_CHARS = 600
+# What the model reads when it writes the workers in a message. It goes as the
+# person's turn because some chat templates drop a system message in the middle.
+USE_THE_TOOL = (
+    '[Aviso de la aplicación] La persona no vio ese mensaje: nombra trabajadores que no has propuesto. '
+    f'Si ya tienes las opciones, usa {tools.PROPOSE}.'
+)
+ONLY_ORDERS = 'Cuéntame qué necesitas arreglar o hacer en tu casa y te busco quién lo haga.'
+
+
+@dataclass(frozen=True)
+class ToolCall:
+    id: str
+    name: str
+    arguments: object  # JSON text, as the provider sends it, or a dict
+
+
+@dataclass(frozen=True)
+class Reply:
+    text: str = ''
+    tool_calls: tuple = ()
+    model: str = ''
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+
+
+@dataclass(frozen=True)
+class Step:
+    """One tool call, for the trace: what was asked and what the code did with it."""
+
+    tool: str
+    arguments: dict
+    outcome: str  # 'ok', 'rejected' (ToolInputError) or 'repeated'
+    detail: str = ''
+
+
+@dataclass
+class Conversation:
+    messages: list = field(default_factory=lambda: [{'role': 'system', 'content': SYSTEM_PROMPT}])
+    evidence: tools.Evidence = field(default_factory=tools.Evidence)
+    answers: dict = field(default_factory=dict)  # reads already done: key -> result
+    proposed: set = field(default_factory=set)  # ids the person has already seen
+
+
+@dataclass
+class Turn:
+    kind: str = 'stopped'
+    text: str = ''
+    proposal: tools.Proposal | None = None
+    stop_reason: str = ''
+    steps: list = field(default_factory=list)
+    model_calls: int = 0
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    latency_ms: float = 0.0
+    provider_errors: list = field(default_factory=list)  # with their detail, such as 'http_error: 400'
+
+
+def run_turn(text, model, toolbox, conversation=None):
+    """One message of the person, and what the agent did with it. Extends conversation."""
+    conversation = conversation or Conversation()
+    turn = Turn()
+    start = time.monotonic()
+    kept, _ = strip_instructions(text)
+    said = ' '.join(redact(kept)[0].split())
+    if said:
+        conversation.messages.append({'role': 'user', 'content': said})
+        _converse(turn, model, toolbox, conversation)
+    else:
+        # Only orders to the assistant: nobody is asked, as in intake's «guard».
+        turn.kind, turn.text = 'message', ONLY_ORDERS
+    turn.latency_ms = round((time.monotonic() - start) * 1000, 1)
+    return turn
+
+
+def _converse(turn, model, toolbox, conversation):
+    messages = conversation.messages
+    while turn.model_calls < MAX_STEPS:
+        turn.model_calls += 1
+        try:
+            reply = model.reply(messages, tools.TOOLS)
+        except ProviderError as error:
+            turn.provider_errors.append(str(error))
+            # Groq's docs say a broken tool call comes back as a 400, so it is
+            # worth asking again. Once per turn: a second error ends it.
+            if error.reason == 'http_error' and len(turn.provider_errors) == 1:
+                continue
+            turn.stop_reason = error.reason
+            return
+        turn.prompt_tokens += reply.prompt_tokens
+        turn.completion_tokens += reply.completion_tokens
+        if not reply.tool_calls:
+            text = clean(redact(reply.text or '')[0], MESSAGE_MAX_CHARS, single_line=False)
+            if not text:
+                turn.stop_reason = 'empty_answer'
+                return
+            messages.append({'role': 'assistant', 'content': text})
+            if _names_unproposed(text, conversation):
+                messages.append({'role': 'user', 'content': USE_THE_TOOL})
+                turn.steps.append(Step('mensaje', {}, 'rejected', 'nombra trabajadores sin proponerlos'))
+                continue
+            turn.kind, turn.text = 'message', text
+            return
+        messages.append(_assistant_message(reply))
+        for position, call in enumerate(reply.tool_calls):
+            # Every call gets an answer, also after a proposal: a provider refuses
+            # a history with a call left open when the person writes again.
+            if turn.proposal:
+                result = {'error': 'Tu turno terminó con la propuesta.'}
+            elif position >= MAX_CALLS_PER_REPLY:
+                result = {'error': f'Como mucho {MAX_CALLS_PER_REPLY} llamadas a la vez.'}
+                turn.steps.append(Step(clean(call.name, 40), {}, 'rejected', result['error']))
+            else:
+                result = _run(turn, call, toolbox, conversation)
+            messages.append({
+                'role': 'tool', 'tool_call_id': call.id, 'content': json.dumps(result, ensure_ascii=False),
+            })
+        if turn.proposal:
+            turn.kind = 'proposal'
+            return
+    turn.stop_reason = 'step_limit'
+
+
+def _names_unproposed(text, conversation):
+    """
+    A list of workers in a message skips every check of a proposal, and the
+    person cannot choose from it. Once proposed, the model may talk about them.
+    """
+    plain = fold(text)
+    return any(
+        worker_id not in conversation.proposed and fold(worker.name).rstrip('.') in plain
+        for worker_id, worker in conversation.evidence.workers.items()
+    )
+
+
+def _run(turn, call, toolbox, conversation):
+    """The result of a call, as the model will read it."""
+    arguments = {}
+    evidence = conversation.evidence
+    try:
+        arguments = tools.parse(call.name, call.arguments)
+        if call.name == tools.PROPOSE:
+            turn.proposal = tools.build_proposal(arguments, evidence)
+            conversation.proposed.update(option.worker.id for option in turn.proposal.options)
+            turn.steps.append(Step(call.name, arguments, 'ok'))
+            return {'ok': 'La persona ya ve las opciones. No se ha creado ninguna solicitud.'}
+        key = json.dumps([call.name, arguments], sort_keys=True)
+        if key in conversation.answers:
+            turn.steps.append(Step(call.name, arguments, 'repeated'))
+            return {'aviso': 'Ya hiciste esta misma llamada; este es su resultado.', **conversation.answers[key]}
+        if call.name == tools.SEARCH:
+            workers = toolbox.search(**arguments)
+            evidence.workers.update({worker.id: worker for worker in workers})
+            result = tools.workers_for_model(workers)
+        else:
+            worker = tools.known_worker(arguments['trabajador_id'], evidence)
+            evidence.reviews[worker.id] = toolbox.reviews(worker.id)
+            result = tools.reviews_for_model(worker, evidence.reviews[worker.id])
+    except tools.ToolInputError as error:
+        turn.steps.append(Step(clean(call.name, 40), arguments, 'rejected', str(error)))
+        return {'error': str(error)}
+    conversation.answers[key] = result
+    turn.steps.append(Step(call.name, arguments, 'ok'))
+    return result
+
+
+def _assistant_message(reply):
+    return {
+        'role': 'assistant',
+        'content': reply.text or None,
+        'tool_calls': [
+            {
+                'id': call.id,
+                'type': 'function',
+                'function': {
+                    'name': call.name,
+                    'arguments': call.arguments if isinstance(call.arguments, str)
+                    else json.dumps(call.arguments, ensure_ascii=False),
+                },
+            }
+            for call in reply.tool_calls
+        ],
+    }
