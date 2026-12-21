@@ -82,7 +82,7 @@ Falla donde hace falta decidir: preguntar cuando el pedido es vago (`d04`, `t04`
 quién es puntual o limpio (`d06`, `t06`), ordenar por precio (`d12`) y buscar de nuevo con menos filtros
 (`t05`).
 
-### Primera medición con un modelo
+### Con un modelo real
 
 `openai/gpt-oss-20b` en Groq, razonamiento bajo, prompt `a1`, una pasada por dev el 2026-12-21 sobre
 `25137d3`: 23 llamadas al modelo y 23.016 tokens, unos 1.900 por escenario.
@@ -91,8 +91,9 @@ quién es puntual o limpio (`d06`, `t06`), ordenar por precio (`d12`) y buscar d
 |---|---|---|---|---|---|
 | Reglas | 9 de 12 | 22 | 2 | 0 | 0 |
 | `gpt-oss-20b`, `a1` | 9 de 12 | 19 | 2 | 1 | 0 |
+| `gpt-oss-20b`, `a2` | 10 de 12 | 21 | 2 | 1 | 2 |
 
-Empatan en el total y no fallan en lo mismo. El modelo resuelve `d12` (ordenar por precio), que las
+Con `a1` empatan en el total y no fallan en lo mismo. El modelo resuelve `d12` (ordenar por precio), que las
 reglas no pueden, y falla en tres:
 
 - `d04`: tras la búsqueda escribió las opciones en un mensaje en vez de proponerlas. Ese camino se salta
@@ -106,7 +107,19 @@ ninguno de los 12 escenarios inventó un trabajador ni una cifra. Es una sola pa
 algún escenario.
 
 El prompt `a2` cambia esas tres cosas: qué cubre cada oficio, no preguntar la zona ni el presupuesto, y
-proponer siempre con la herramienta (esto último también lo exige el código). Está sin medir.
+proponer siempre con la herramienta (esto último también lo exige el código). Una pasada por dev el
+mismo día sobre `cc877be`: 24 llamadas al modelo y 26.293 tokens. Arregla `d04` y `d09`, y quedan dos:
+
+- `d06`: ya busca, pero propuso primero al mejor calificado sin leer las reseñas, que dicen que llega
+  tarde. La persona había pedido a alguien puntual.
+- `d01`: el proveedor contestó con un error HTTP y el turno se cortó. Con `a1` lo completó. El corredor no
+  guardaba el código del error, así que no se sabe cuál fue.
+
+Las dos razones cambiadas son un fallo de la comprobación, no del modelo: escribió «55 000», con un
+espacio, y el código no lo leyó como 55.000.
+
+De 9 a 10 hay un escenario de diferencia en una sola pasada: no alcanza para decir que `a2` es mejor en
+general. Sí se ve, en las conversaciones, que dos de los tres fallos de `a1` no se repitieron.
 
 Los escenarios y las palabras con las que el buscador de mentira encuentra a cada trabajador los escribió
 Claude (un modelo de lenguaje de Anthropic) el 2026-12-21, después de escribir las reglas. Tras la
