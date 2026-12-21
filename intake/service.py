@@ -40,7 +40,7 @@ DEFAULT_COOLDOWN = 60  # seconds, when a 429 does not say how long to wait
 DAILY_COUNT_TTL = 5 * 60
 # The provider was asked and gave no valid answer: the call still took one of the day's slots.
 ASKED_REASONS = frozenset({'rate_limited', 'timeout', 'http_error', 'unreachable', 'bad_response', 'invalid_output'})
-# It replays answers recorded earlier: it spends no quota.
+# It replays answers recorded earlier: it spends no quota (its tokens were spent when recording).
 NO_QUOTA_PROVIDERS = frozenset({SimulatedProvider.name})
 _FROM_SETTINGS = object()
 OUT_OF_SCOPE = {

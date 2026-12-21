@@ -24,12 +24,10 @@ from users.views.analytics_views import (
 
 from .models import IntakeLog
 from .prompts import PROMPT_VERSION
+# The panel and the daily limit must agree on what takes one of the day's slots.
+from .service import ASKED_REASONS, NO_QUOTA_PROVIDERS
 
 SOURCES = ('model', 'cache', 'rules', 'guard')
-# The provider was asked and gave no valid answer: the call still took one of the day's slots.
-ASKED_REASONS = frozenset({'rate_limited', 'timeout', 'http_error', 'unreachable', 'bad_response', 'invalid_output'})
-# It replays answers recorded earlier: it spends no quota (its tokens were spent when recording).
-NO_QUOTA_PROVIDERS = frozenset({'simulated'})
 ROW_FIELDS = (
     'created_at', 'source', 'fallback_reason', 'provider', 'prompt_version', 'latency_ms',
     'prompt_tokens', 'completion_tokens', 'redactions', 'blocked_sentences',
