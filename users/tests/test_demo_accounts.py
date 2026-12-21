@@ -10,11 +10,12 @@ Cubre:
 - seed_demo crea un admin demo staff que no es superusuario y marca todo como demo
 - seed_demo --reset-passwords restaura la contraseña compartida
 - La demo vive en Santa Marta (Colombia) y restaura lo que editen los visitantes
-- seed_demo --reset-on (SEED_DEMO_RESET en el arranque) reinicia la demo solo el día indicado
+- seed_demo --reset-on (SEED_DEMO_RESET en el arranque) reinicia la demo una sola vez, el
+  día indicado
 """
 import shutil
 import tempfile
-from datetime import date
+from datetime import datetime
 from io import StringIO
 from unittest.mock import patch
 
@@ -22,6 +23,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.gis.geos import Point
 from django.core.management import call_command
 from django.test import TestCase, override_settings
+from django.utils import timezone
 from PIL import Image, ImageChops, ImageStat
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -259,38 +261,66 @@ class SeedDemoTests(TestCase):
     def _demo_worker_pk(self):
         return User.objects.get(email=WORKERS[0]['email']).pk
 
-    def _seed_on(self, today, *args, stderr=None):
-        with patch('django.utils.timezone.localdate', return_value=today):
+    def _seed_at(self, year, month, day, hour, *args, stderr=None):
+        """Siembra con el reloj en ese momento (hora de Colombia), como un arranque."""
+        moment = timezone.make_aware(datetime(year, month, day, hour))
+        with patch('django.utils.timezone.now', return_value=moment):
             call_command('seed_demo', *args, stdout=StringIO(), stderr=stderr or StringIO())
 
     def test_reset_on_today_resets_the_demo(self):
         """Con la fecha de hoy, borra la demo y la vuelve a crear completa"""
-        self._seed()
+        self._seed_at(2026, 12, 4, 10)
         before = self._demo_worker_pk()
         ServiceOrder.objects.filter(worker__user__email=WORKERS[0]['email']).delete()
 
-        self._seed_on(date(2026, 12, 5), '--reset-on', '2026-12-05')
+        self._seed_at(2026, 12, 5, 9, '--reset-on', '2026-12-05')
 
         self.assertNotEqual(self._demo_worker_pk(), before)
         self.assertTrue(ServiceOrder.objects.filter(worker__user__email=WORKERS[0]['email']).exists())
 
-    def test_reset_on_another_day_keeps_the_demo(self):
-        """Pasado ese día se ignora: olvidar la variable no borra la demo en cada arranque"""
-        self._seed()
+    def test_reset_on_today_resets_only_once(self):
+        """Los arranques siguientes de ese día no vuelven a borrar la demo"""
+        self._seed_at(2026, 12, 4, 10)
+        self._seed_at(2026, 12, 5, 9, '--reset-on', '2026-12-05')
+        after_reset = self._demo_worker_pk()
+
+        self._seed_at(2026, 12, 5, 11, '--reset-on', '2026-12-05')
+        self._seed_at(2026, 12, 5, 20, '--reset-on', '2026-12-05')
+
+        self.assertEqual(self._demo_worker_pk(), after_reset)
+
+    def test_reset_on_a_time_resets_once_after_it(self):
+        """Con hora, reinicia en el primer arranque desde esa hora, aunque ya hubo uno ese día"""
+        self._seed_at(2026, 12, 5, 8)
         before = self._demo_worker_pk()
 
-        self._seed_on(date(2026, 12, 6), '--reset-on', '2026-12-05')
+        self._seed_at(2026, 12, 5, 9, '--reset-on', '2026-12-05T10:00')
+        self.assertEqual(self._demo_worker_pk(), before)
+
+        self._seed_at(2026, 12, 5, 11, '--reset-on', '2026-12-05T10:00')
+        after_reset = self._demo_worker_pk()
+        self.assertNotEqual(after_reset, before)
+
+        self._seed_at(2026, 12, 5, 12, '--reset-on', '2026-12-05T10:00')
+        self.assertEqual(self._demo_worker_pk(), after_reset)
+
+    def test_reset_on_another_day_keeps_the_demo(self):
+        """Pasado ese día se ignora: olvidar la variable no borra la demo en cada arranque"""
+        self._seed_at(2026, 12, 4, 10)
+        before = self._demo_worker_pk()
+
+        self._seed_at(2026, 12, 6, 9, '--reset-on', '2026-12-05')
 
         self.assertEqual(self._demo_worker_pk(), before)
 
     def test_reset_on_empty_or_invalid_value_keeps_the_demo(self):
         """Sin variable, o con un valor que no es fecha, no se borra nada"""
-        self._seed()
+        self._seed_at(2026, 12, 4, 10)
         before = self._demo_worker_pk()
         stderr = StringIO()
 
-        self._seed_on(date(2026, 12, 5), '--reset-on', '')
-        self._seed_on(date(2026, 12, 5), '--reset-on', 'mañana', stderr=stderr)
+        self._seed_at(2026, 12, 5, 9, '--reset-on', '')
+        self._seed_at(2026, 12, 5, 9, '--reset-on', 'mañana', stderr=stderr)
 
         self.assertEqual(self._demo_worker_pk(), before)
         self.assertIn('YYYY-MM-DD', stderr.getvalue())
