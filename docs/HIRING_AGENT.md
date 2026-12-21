@@ -3,8 +3,8 @@
 La persona cuenta qué necesita. El agente busca, compara y propone hasta tres trabajadores, con una
 razón para cada uno y el borrador de la solicitud. No contrata: la persona elige y confirma.
 
-Estado (2026-12-21): está el núcleo, con sus escenarios y una línea base sin modelo. Todavía no se
-ha medido con un modelo real, no tiene endpoint ni pantalla, y la aplicación no lo usa.
+Estado (2026-12-21): está el núcleo, con sus escenarios, una línea base sin modelo y una primera
+medición con un modelo real, solo en dev. No tiene endpoint ni pantalla, y la aplicación no lo usa.
 
 | Fichero | Qué hace |
 |---|---|
@@ -80,6 +80,29 @@ Falla donde hace falta decidir: preguntar cuando el pedido es vago (`d04`, `t04`
 quién es puntual o limpio (`d06`, `t06`), ordenar por precio (`d12`) y buscar de nuevo con menos filtros
 (`t05`).
 
+### Primera medición con un modelo
+
+`openai/gpt-oss-20b` en Groq, razonamiento bajo, prompt `a1`, una pasada por dev el 2026-12-21 sobre
+`25137d3`: 23 llamadas al modelo y 23.016 tokens, unos 1.900 por escenario.
+
+| Quién decide | Completos en dev | Llamadas a herramientas | De más | Rechazadas | Razones cambiadas |
+|---|---|---|---|---|---|
+| Reglas | 9 de 12 | 22 | 2 | 0 | 0 |
+| `gpt-oss-20b`, `a1` | 9 de 12 | 19 | 2 | 1 | 0 |
+
+Empatan en el total y no fallan en lo mismo. El modelo resuelve `d12` (ordenar por precio), que las
+reglas no pueden, y falla en tres:
+
+- `d04`: tras la búsqueda escribió las opciones en un mensaje en vez de proponerlas. Ese camino se salta
+  las comprobaciones de la propuesta. Además buscó antes de preguntar.
+- `d06`: preguntó la zona, que es opcional, y no llegó a buscar ni a leer reseñas.
+- `d09`: mandó una gotera del techo a plomería. Las instrucciones no decían qué cubre cada oficio.
+
+La llamada rechazada es de `d02`: propuso a un electricista sin tarifa, aunque el resultado decía que no
+puede recibir solicitudes. El código la rechazó y el modelo corrigió la propuesta en el mismo turno. En
+ninguno de los 12 escenarios inventó un trabajador ni una cifra. Es una sola pasada: otra puede cambiar
+algún escenario.
+
 Los escenarios y las palabras con las que el buscador de mentira encuentra a cada trabajador los escribió
 Claude (un modelo de lenguaje de Anthropic) el 2026-12-21, después de escribir las reglas. Tras la
 primera pasada se endurecieron dos, `d04` y `t04`: ahora el primer mensaje tiene que ser una pregunta.
@@ -88,8 +111,7 @@ no dicen cómo le iría con clientes reales.
 
 ## Lo que falta
 
-1. Medirlo con un modelo real, primero en dev. Cada llamada manda unos 4.000 caracteres entre
-   instrucciones, herramientas y conversación (la media de la línea base).
+1. Corregir los tres fallos de dev, repetir la medición y, al final, una pasada por test.
 2. Conectar las herramientas al buscador y a las reseñas reales, guardar la conversación y exponer el
    endpoint.
 3. El paso de la persona: elegir, editar la descripción y confirmar. Ahí, y solo ahí, se crea la orden,
