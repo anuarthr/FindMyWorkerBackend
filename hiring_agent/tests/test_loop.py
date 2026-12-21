@@ -114,6 +114,19 @@ class LoopTests(SimpleTestCase):
         roles = [message['role'] for message in self.conversation.messages]
         self.assertEqual(roles, ['system', 'user', 'assistant', 'tool', 'tool', 'tool'])
 
+    def test_workers_in_a_message_go_back_to_the_model(self):
+        turn = self.turn(SEARCH_PLUMBER, '1. **Carlos R.**, 4,8 de calificación', propose((101, 'Cobra 45.000')))
+        self.assertEqual([step.outcome for step in turn.steps], ['ok', 'rejected', 'ok'])
+        self.assertIn(tools.PROPOSE, self.model.seen[-1][-1]['content'])
+        self.assertEqual(turn.kind, 'proposal')
+
+    def test_after_proposing_a_worker_the_model_may_talk_about_them(self):
+        self.turn(SEARCH_PLUMBER, propose((101, '')))
+        turn = self.turn('Carlos R. cobra 45.000 pesos por hora.', says='¿Cuánto cobra?', conversation=self.conversation)
+        self.assertEqual(turn.kind, 'message')
+        turn = self.turn('Marta P. cobra menos.', 'Puedo proponerte otra opción.', says='¿Y otra?', conversation=self.conversation)
+        self.assertEqual((turn.steps[0].outcome, turn.text), ('rejected', 'Puedo proponerte otra opción.'))
+
     def test_a_provider_error_stops_the_turn(self):
         turn = self.turn(SEARCH_PLUMBER, ProviderError('timeout'))
         self.assertEqual((turn.kind, turn.stop_reason), ('stopped', 'timeout'))

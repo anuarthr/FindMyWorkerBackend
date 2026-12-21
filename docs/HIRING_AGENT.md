@@ -10,7 +10,7 @@ medición con un modelo real, solo en dev. No tiene endpoint ni pantalla, y la a
 |---|---|
 | `hiring_agent/loop.py` | El bucle: el modelo pide una herramienta, el código decide si se ejecuta |
 | `hiring_agent/tools.py` | Las tres herramientas y la comprobación de cada llamada |
-| `hiring_agent/prompts.py` | Las instrucciones y su versión (`a1`) |
+| `hiring_agent/prompts.py` | Las instrucciones y su versión (`a2`) |
 | `hiring_agent/deciders.py` | Quién decide el siguiente paso: un modelo real o las reglas |
 | `hiring_agent/eval/` | Los veinte escenarios, los trabajadores inventados y el corredor |
 | `evaluate_agent` | El comando que imprime el informe |
@@ -31,6 +31,7 @@ por eso las reglas importantes están en el código y no en las instrucciones.
 | **No inventa trabajadores.** Solo se propone a quien devolvió una búsqueda de esa conversación | `build_proposal` |
 | **Solo propone a quien puede recibir la solicitud**: verificado y con tarifa, las mismas condiciones de la API | `can_take_orders` |
 | **Los números de las razones son reales.** Si la razón trae una cifra que no es del trabajador, se cambia por sus datos | `is_grounded` |
+| **Las opciones solo llegan por la propuesta.** Un mensaje que nombra a un trabajador encontrado y sin proponer vuelve al modelo, que tiene que usar la herramienta | `_names_unproposed` |
 | **Tiene un límite.** Seis llamadas al modelo por turno y tres herramientas por respuesta; una búsqueda repetida no se ejecuta otra vez | `loop.py` |
 | **El texto ajeno es un dato.** Las bios y reseñas que le hablan al asistente se retienen | `mcp_server/untrusted.py` |
 | **Los datos personales se tapan** antes de llegar al modelo y también en lo que el modelo escribe | `intake/privacy.py` |
@@ -39,7 +40,8 @@ Cuando una llamada se rechaza, el error le dice al modelo qué cambiar, y puede 
 mismo turno.
 
 La comprobación de las razones solo mira números. «Muy puntual» no se comprueba, y un número que
-coincide por casualidad con otro dato del trabajador pasa.
+coincide por casualidad con otro dato del trabajador pasa. Los mensajes de texto no pasan por ella: uno
+podría dar mal un dato de alguien ya propuesto, o nombrar a alguien que nunca salió en la búsqueda.
 
 ### Por qué no usa el servidor MCP
 
@@ -103,6 +105,9 @@ puede recibir solicitudes. El código la rechazó y el modelo corrigió la propu
 ninguno de los 12 escenarios inventó un trabajador ni una cifra. Es una sola pasada: otra puede cambiar
 algún escenario.
 
+El prompt `a2` cambia esas tres cosas: qué cubre cada oficio, no preguntar la zona ni el presupuesto, y
+proponer siempre con la herramienta (esto último también lo exige el código). Está sin medir.
+
 Los escenarios y las palabras con las que el buscador de mentira encuentra a cada trabajador los escribió
 Claude (un modelo de lenguaje de Anthropic) el 2026-12-21, después de escribir las reglas. Tras la
 primera pasada se endurecieron dos, `d04` y `t04`: ahora el primer mensaje tiene que ser una pregunta.
@@ -111,7 +116,7 @@ no dicen cómo le iría con clientes reales.
 
 ## Lo que falta
 
-1. Corregir los tres fallos de dev, repetir la medición y, al final, una pasada por test.
+1. Medir `a2` en dev y, cuando el prompt quede fijo, una pasada por test.
 2. Conectar las herramientas al buscador y a las reseñas reales, guardar la conversación y exponer el
    endpoint.
 3. El paso de la persona: elegir, editar la descripción y confirmar. Ahí, y solo ahí, se crea la orden,

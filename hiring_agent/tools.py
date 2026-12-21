@@ -29,6 +29,16 @@ SEARCH = 'buscar_trabajadores'
 REVIEWS = 'ver_resenas_trabajador'
 PROPOSE = 'proponer_opciones'
 
+# What each trade covers, for the model. A short form of the list in intake/prompts.py.
+TRADES = (
+    'El oficio que resuelve el problema, solo si está claro. '
+    'PLUMBER: fugas, tubos, desagües, sanitarios y grifería. '
+    'ELECTRICIAN: luz, tacos, cortos, enchufes y lámparas. '
+    'MASON: paredes, pisos, enchapes, techos y sus goteras. '
+    'PAINTER: pintura, fachadas y resanes. '
+    'CARPENTER: puertas, clósets y muebles de madera. '
+    'OTHER: cerrajería, aires acondicionados, electrodomésticos y lo demás.'
+)
 QUERY_MAX_CHARS = 120
 MAX_OPTIONS = 3
 REASON_MAX_CHARS = 200
@@ -119,7 +129,7 @@ TOOLS = [
         'Devuelve hasta cinco, con calificación, tarifa y experiencia.',
         {
             'consulta': {'type': 'string', 'description': 'El problema o el trabajo, en pocas palabras'},
-            'oficio': {'type': 'string', 'enum': list(PROFESSIONS), 'description': 'Solo si está claro'},
+            'oficio': {'type': 'string', 'enum': list(PROFESSIONS), 'description': TRADES},
             'zona': {'type': 'string', 'enum': list(ZONES), 'description': 'Solo si la persona dijo dónde'},
             'calificacion_minima': {
                 'type': 'number', 'description': 'De 0 a 5. Solo si la persona pidió un mínimo',

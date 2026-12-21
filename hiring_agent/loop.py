@@ -25,7 +25,7 @@ from dataclasses import dataclass, field
 from intake.guardrails import strip_instructions
 from intake.privacy import redact
 from intake.providers import ProviderError
-from mcp_server.untrusted import clean
+from mcp_server.untrusted import clean, fold
 
 from . import tools
 from .prompts import SYSTEM_PROMPT
@@ -36,6 +36,12 @@ MAX_STEPS = 6
 # Calls that run from one single answer; the rest are refused.
 MAX_CALLS_PER_REPLY = 3
 MESSAGE_MAX_CHARS = 600
+# What the model reads when it writes the workers in a message. It goes as the
+# person's turn because some chat templates drop a system message in the middle.
+USE_THE_TOOL = (
+    '[Aviso de la aplicación] La persona no vio ese mensaje: nombra trabajadores que no has propuesto. '
+    f'Si ya tienes las opciones, usa {tools.PROPOSE}.'
+)
 ONLY_ORDERS = 'Cuéntame qué necesitas arreglar o hacer en tu casa y te busco quién lo haga.'
 
 
@@ -70,6 +76,7 @@ class Conversation:
     messages: list = field(default_factory=lambda: [{'role': 'system', 'content': SYSTEM_PROMPT}])
     evidence: tools.Evidence = field(default_factory=tools.Evidence)
     answers: dict = field(default_factory=dict)  # reads already done: key -> result
+    proposed: set = field(default_factory=set)  # ids the person has already seen
 
 
 @dataclass
@@ -119,6 +126,10 @@ def _converse(turn, model, toolbox, conversation):
                 turn.stop_reason = 'empty_answer'
                 return
             messages.append({'role': 'assistant', 'content': text})
+            if _names_unproposed(text, conversation):
+                messages.append({'role': 'user', 'content': USE_THE_TOOL})
+                turn.steps.append(Step('mensaje', {}, 'rejected', 'nombra trabajadores sin proponerlos'))
+                continue
             turn.kind, turn.text = 'message', text
             return
         messages.append(_assistant_message(reply))
@@ -141,6 +152,18 @@ def _converse(turn, model, toolbox, conversation):
     turn.stop_reason = 'step_limit'
 
 
+def _names_unproposed(text, conversation):
+    """
+    A list of workers in a message skips every check of a proposal, and the
+    person cannot choose from it. Once proposed, the model may talk about them.
+    """
+    plain = fold(text)
+    return any(
+        worker_id not in conversation.proposed and fold(worker.name).rstrip('.') in plain
+        for worker_id, worker in conversation.evidence.workers.items()
+    )
+
+
 def _run(turn, call, toolbox, conversation):
     """The result of a call, as the model will read it."""
     arguments = {}
@@ -149,6 +172,7 @@ def _run(turn, call, toolbox, conversation):
         arguments = tools.parse(call.name, call.arguments)
         if call.name == tools.PROPOSE:
             turn.proposal = tools.build_proposal(arguments, evidence)
+            conversation.proposed.update(option.worker.id for option in turn.proposal.options)
             turn.steps.append(Step(call.name, arguments, 'ok'))
             return {'ok': 'La persona ya ve las opciones. No se ha creado ninguna solicitud.'}
         key = json.dumps([call.name, arguments], sort_keys=True)
