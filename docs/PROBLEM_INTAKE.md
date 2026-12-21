@@ -454,10 +454,11 @@ Lo que el panel no ve o puede confundir:
   gastó la grabación).
 - La evaluación (`evaluate_intake`) no pasa por el endpoint ni deja `IntakeLog`, pero
   sus tokens salen de la misma cuota de Groq.
-- El contador del tope diario vive en la caché. Sin Redis (`USE_REDIS=False`) es la
-  memoria del proceso: si el servicio se reinicia (con cada despliegue y, en el plan
-  gratuito de Render, al despertar tras 15 minutos sin visitas), empieza de cero y ese
-  día puede pasar del tope. El panel lo cuenta en `days_over_call_limit`.
+- Hasta el 2026-12-15 el contador del tope diario vivía en la caché y empezaba de cero
+  con cada reinicio, así que un día de esas fechas puede haber pasado del tope. Desde el
+  2026-12-16 el recuento sale de `IntakeLog`, como se explica arriba, y solo puede
+  pasarse por las pocas llamadas que esperaban al proveedor al releer la tabla. El panel
+  cuenta los días que pasaron del tope en `days_over_call_limit`.
 - Las búsquedas del servidor MCP (IA-03) entran como anónimas y sin clic: bajan el CTR
   y la conversión (ver `docs/MCP_SERVER.md`).
 - Lee todos los registros del rango en cada llamada; por eso el rango tiene tope y el
