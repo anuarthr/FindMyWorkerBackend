@@ -30,10 +30,11 @@ from intake.providers import ProviderError
 from mcp_server.untrusted import clean, fold
 
 from . import memory, tools
+from .asked import Asked
 from .prompts import SYSTEM_PROMPT
 
-# Calls to the model in one turn. The longest scenario of the evaluation needs
-# four: search, two readings of reviews and the proposal.
+# Calls to the model in one turn. The longest path without a mistake is three:
+# search, reviews and the proposal.
 MAX_STEPS = 6
 # Calls that run from one single answer; the rest are refused.
 MAX_CALLS_PER_REPLY = 3
@@ -82,6 +83,7 @@ class Conversation:
     noted: int = 0  # and up to here, as notes
     notes: str = ''
     evidence: tools.Evidence = field(default_factory=tools.Evidence)
+    asked: Asked = field(default_factory=Asked)
     answers: dict = field(default_factory=dict)  # reads already done: key -> result
     proposed: set = field(default_factory=set)  # ids the person has already seen
 
@@ -110,6 +112,7 @@ def run_turn(text, model, toolbox, conversation=None):
     if said:
         conversation.starts.append(len(conversation.messages))
         conversation.messages.append({'role': 'user', 'content': said})
+        conversation.asked.listen(said)
         _converse(turn, model, toolbox, conversation)
     else:
         # Only orders to the assistant: nobody is asked, as in intake's «guard».
@@ -187,10 +190,15 @@ def _run(turn, call, toolbox, conversation):
     try:
         arguments = tools.parse(call.name, call.arguments)
         if call.name == tools.PROPOSE:
-            turn.proposal = tools.build_proposal(arguments, evidence)
-            conversation.proposed.update(option.worker.id for option in turn.proposal.options)
+            turn.proposal = tools.build_proposal(arguments, evidence, conversation.asked)
+            shown = [option.worker.id for option in turn.proposal.options]
+            conversation.proposed.update(shown)
             turn.steps.append(Step(call.name, arguments, 'ok'))
-            return {'ok': 'La persona ya ve las opciones. No se ha creado ninguna solicitud.'}
+            return {
+                'ok': 'La persona ya ve las opciones. No se ha creado ninguna solicitud.',
+                'orden': shown,  # the code may have moved or left out some
+                'aviso': turn.proposal.notice,
+            }
         key = json.dumps([call.name, arguments], sort_keys=True)
         if key in conversation.answers:
             turn.steps.append(Step(call.name, arguments, 'repeated'))
@@ -198,11 +206,14 @@ def _run(turn, call, toolbox, conversation):
         if call.name == tools.SEARCH:
             workers = toolbox.search(**arguments)
             evidence.workers.update({worker.id: worker for worker in workers})
-            result = tools.workers_for_model(workers)
+            evidence.last_found = workers or evidence.last_found
+            result = tools.workers_for_model(workers, conversation.asked.quality)
         else:
-            worker = tools.known_worker(arguments['trabajador_id'], evidence)
-            evidence.reviews[worker.id] = toolbox.reviews(worker.id)
-            result = tools.reviews_for_model(worker, evidence.reviews[worker.id])
+            workers = [tools.known_worker(worker_id, evidence) for worker_id in arguments['trabajador_ids']]
+            evidence.reviews.update({worker.id: toolbox.reviews(worker.id) for worker in workers})
+            result = {
+                'trabajadores': [tools.reviews_for_model(worker, evidence.reviews[worker.id]) for worker in workers],
+            }
     except tools.ToolInputError as error:
         turn.steps.append(Step(clean(call.name, 40), arguments, 'rejected', str(error)))
         return {'error': str(error)}

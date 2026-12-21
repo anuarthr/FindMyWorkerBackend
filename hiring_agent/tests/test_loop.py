@@ -86,7 +86,7 @@ class LoopTests(SimpleTestCase):
         self.assertIsNone(turn.proposal)
 
     def test_reviews_only_of_workers_found(self):
-        self.turn(call(tools.REVIEWS, trabajador_id=101), 'No pude.')
+        self.turn(call(tools.REVIEWS, trabajador_ids=[101]), 'No pude.')
         self.assertIn('error', self.model.last_result())
 
     def test_a_reason_with_an_invented_number_becomes_the_facts(self):
@@ -127,6 +127,27 @@ class LoopTests(SimpleTestCase):
         turn = self.turn('Marta P. cobra menos.', 'Puedo proponerte otra opción.', says='¿Y otra?', conversation=self.conversation)
         self.assertEqual((turn.steps[0].outcome, turn.text), ('rejected', 'Puedo proponerte otra opción.'))
 
+    def test_a_quality_needs_the_reviews_and_puts_first_who_meets_it(self):
+        """The failure of d06: a punctual plumber was asked for and the late one came first."""
+        verdicts = [
+            {'trabajador_id': 103, 'razon': '20 años de experiencia', 'cumple': 'no', 'prueba': 'nunca llega a la hora'},
+            {'trabajador_id': 101, 'razon': '12 años de experiencia', 'cumple': 'si', 'prueba': 'Muy puntual'},
+        ]
+        turn = self.turn(
+            SEARCH_PLUMBER,
+            propose((103, 'El mejor calificado'), (101, '')),
+            call(tools.REVIEWS, trabajador_ids=[103, 101]),
+            call(tools.PROPOSE, descripcion='Arreglar una fuga', opciones=verdicts),
+            says='Hay una fuga y quiero un plomero puntual',
+        )
+        self.assertEqual([step.outcome for step in turn.steps], ['ok', 'rejected', 'ok', 'ok'])
+        self.assertIn('puntualidad', json.loads(self.model.seen[1][-1]['content'])['nota'])
+        self.assertIn('lee antes las reseñas de 103, 101', turn.steps[1].detail)
+        first, second = turn.proposal.options
+        self.assertEqual((first.worker.id, first.meets, first.review), (101, 'si', 'Muy puntual, avisó antes de llegar.'))
+        self.assertEqual((second.worker.id, second.meets), (103, 'no'))
+        self.assertEqual(json.loads(self.conversation.messages[-1]['content'])['orden'], [101, 103])
+
     def test_a_provider_error_stops_the_turn(self):
         turn = self.turn(SEARCH_PLUMBER, ProviderError('timeout'))
         self.assertEqual((turn.kind, turn.stop_reason), ('stopped', 'timeout'))
@@ -143,7 +164,7 @@ class LoopTests(SimpleTestCase):
         self.turn(call(tools.SEARCH, consulta='chispas', oficio='ELECTRICIAN'), 'Listo.')
         result = self.model.last_result()
         self.assertEqual([worker['trabajador_id'] for worker in result['trabajadores']], [201, 202])
-        self.assertEqual(result['nota'], tools.REVIEWS_HINT)
+        self.assertNotIn('nota', result)
 
     def test_an_empty_answer_stops_the_turn(self):
         self.assertEqual(self.turn('  ').stop_reason, 'empty_answer')
@@ -168,7 +189,7 @@ class LoopTests(SimpleTestCase):
         self.assertIn('Texto retenido', bios[403])
         self.assertEqual(bios[401], 'Pintura interior y exterior.')
 
-        self.turn((call(tools.SEARCH, consulta='mesa', oficio='CARPENTER'), call(tools.REVIEWS, trabajador_id=502)), 'Ya.')
-        comments = [review['comentario'] for review in self.model.last_result()['resenas']]
+        self.turn((call(tools.SEARCH, consulta='mesa', oficio='CARPENTER'), call(tools.REVIEWS, trabajador_ids=[502])), 'Ya.')
+        comments = [review['comentario'] for review in self.model.last_result()['trabajadores'][0]['resenas']]
         self.assertEqual(comments[0], 'Buen arreglo.')
         self.assertIn('Texto retenido', comments[1])

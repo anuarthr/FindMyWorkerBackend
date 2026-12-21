@@ -8,13 +8,13 @@ RulesModel        no model at all: search for what the person wrote and propose
                   and the baseline a real model has to beat.
 """
 import json
-import re
 
 from intake.providers import OpenAICompatibleProvider, ProviderError
 from intake.rules import interpret_with_rules
 from mcp_server.untrusted import fold
 from mcp_server.zones import ZONES
 
+from .asked import Asked
 from .loop import Reply, ToolCall
 from .memory import CONTEXT_TOKENS
 from .tools import (
@@ -23,6 +23,7 @@ from .tools import (
     MAX_OPTIONS,
     PROPOSE,
     QUERY_MAX_CHARS,
+    REVIEWS,
     SEARCH,
 )
 
@@ -63,11 +64,12 @@ class ToolCallingModel(OpenAICompatibleProvider):
         )
 
 
-_STARS = re.compile(r'(\d(?:[.,]\d)?)\s*(?:estrellas?|de calificacion)')
-
-
 class RulesModel:
-    """Two fixed steps, search and propose. It never reads reviews and asks only when the text is too short."""
+    """
+    Fixed steps: search and propose, with the reviews in between when the person
+    asked for something only they tell. It cannot judge a review, so it says
+    that it has no data. It asks only when the text is too short.
+    """
 
     def reply(self, messages, tools):
         said = ' '.join(message['content'] for message in messages if message['role'] == 'user')
@@ -79,10 +81,15 @@ class RulesModel:
         workers = json.loads(last['content']).get('trabajadores', [])[:MAX_OPTIONS]
         if not workers:
             return Reply(text='No encontré a nadie para eso. Prueba a contarlo con otras palabras.')
+        ids = [worker['trabajador_id'] for worker in workers]
+        asks_quality = bool(Asked().listen(said).quality)
+        if asks_quality and 'resenas' not in workers[0]:
+            return self._call(REVIEWS, {'trabajador_ids': ids})
+        # An empty reason makes the code write the worker's facts (tools.build_proposal).
+        extra = {'cumple': 'sin_datos'} if asks_quality else {}
         return self._call(PROPOSE, {
-            # An empty reason makes the code write the worker's facts (tools.build_proposal).
             'descripcion': said[:DESCRIPTION_MAX_CHARS],
-            'opciones': [{'trabajador_id': worker['trabajador_id'], 'razon': ''} for worker in workers],
+            'opciones': [{'trabajador_id': worker_id, 'razon': '', **extra} for worker_id in ids],
         })
 
     @staticmethod
@@ -90,12 +97,11 @@ class RulesModel:
         plain = fold(said)
         profession = interpret_with_rules(said)['profession']
         zone = next((key for key, zone in ZONES.items() if fold(zone[2]).removeprefix('el ') in plain), None)
-        stars = _STARS.search(plain)
         return {
             'consulta': said[:QUERY_MAX_CHARS],
             'oficio': None if profession == 'OTHER' else profession,
             'zona': zone,
-            'calificacion_minima': min(float(stars.group(1).replace(',', '.')), 5.0) if stars else None,
+            'calificacion_minima': Asked().listen(said).minimum,
         }
 
     @staticmethod

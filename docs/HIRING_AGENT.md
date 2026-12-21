@@ -4,18 +4,20 @@ La persona cuenta qué necesita. El agente busca, compara y propone hasta tres t
 razón para cada uno y el borrador de la solicitud. No contrata: la persona elige y confirma.
 
 Estado (2026-12-21): está el núcleo, con sus escenarios, una línea base sin modelo y la medición con un
-modelo real: 7 de 8 en test, frente a 5 de 8 de las reglas. Desde el 2026-12-23 tiene endpoints, conectados
-al buscador y a las reseñas reales (`docs/AGENT_API.md`). Nacen apagados; la pantalla va aparte, en la web.
+modelo real: 7 de 8 en test con `a3`, frente a 5 de 8 de las reglas. La versión actual, `a4`, corrige lo
+que se vio en esa medición y todavía no se ha medido. Desde el 2026-12-23 tiene endpoints, conectados al
+buscador y a las reseñas reales (`docs/AGENT_API.md`). Nacen apagados; la pantalla va aparte, en la web.
 
 | Fichero | Qué hace |
 |---|---|
 | `hiring_agent/loop.py` | El bucle: el modelo pide una herramienta, el código decide si se ejecuta |
 | `hiring_agent/tools.py` | Las tres herramientas y la comprobación de cada llamada |
-| `hiring_agent/prompts.py` | Las instrucciones y su versión (`a3`) |
+| `hiring_agent/asked.py` | Lo que la persona pidió y el código puede comprobar: estrellas, puntualidad, limpieza... |
+| `hiring_agent/prompts.py` | Las instrucciones y su versión (`a4`) |
 | `hiring_agent/deciders.py` | Quién decide el siguiente paso: un modelo real o las reglas |
 | `hiring_agent/memory.py`, `store.py` | Una conversación larga: qué se guarda y qué lee el modelo (`docs/AGENT_MEMORY.md`) |
 | `hiring_agent/views.py`, `service.py`, `gateway.py`, `toolbox.py` | El agente en la aplicación (`docs/AGENT_API.md`) |
-| `hiring_agent/eval/` | Los veinte escenarios, los trabajadores inventados y el corredor |
+| `hiring_agent/eval/` | Los escenarios, los trabajadores inventados y el corredor |
 | `evaluate_agent` | El comando que imprime el informe |
 
 ## Qué es un agente aquí
@@ -34,6 +36,9 @@ por eso las reglas importantes están en el código y no en las instrucciones.
 | **No inventa trabajadores.** Solo se propone a quien devolvió una búsqueda de esa conversación | `build_proposal` |
 | **Solo propone a quien puede recibir la solicitud**: verificado y con tarifa, las mismas condiciones de la API | `can_take_orders` |
 | **Los números de las razones son reales.** Si la razón trae una cifra que no es del trabajador, se cambia por sus datos | `is_grounded` |
+| **Las comparaciones son ciertas.** «Tarifa más baja», «mejor calificado» o «más experiencia» solo valen para quien lo es entre las opciones; si no, la razón se cambia por sus datos | `compares_well` |
+| **Lo que se pidió ordena la propuesta.** Si la persona quiere a alguien puntual, limpio, amable u honrado, no hay propuesta sin leer las reseñas de cada opción. El modelo dice quién cumple y copia las palabras que lo muestran; el código comprueba que estén en una reseña y pone primero a quien cumple | `_read_verdicts` |
+| **Si nadie cumple, se dice.** Con un mínimo de estrellas solo salen quienes llegan. Si nadie llega, o ninguna reseña confirma lo pedido, la propuesta lleva un aviso escrito por el código | `_apply_minimum` |
 | **Las opciones solo llegan por la propuesta.** Un mensaje que nombra a un trabajador encontrado y sin proponer vuelve al modelo, que tiene que usar la herramienta | `_names_unproposed` |
 | **Tiene un límite.** Seis llamadas al modelo por turno y tres herramientas por respuesta; una búsqueda repetida no se ejecuta otra vez | `loop.py` |
 | **El texto ajeno es un dato.** Las bios y reseñas que le hablan al asistente se retienen | `mcp_server/untrusted.py` |
@@ -42,25 +47,29 @@ por eso las reglas importantes están en el código y no en las instrucciones.
 Cuando una llamada se rechaza, el error le dice al modelo qué cambiar, y puede corregirse en el
 mismo turno.
 
-La comprobación de las razones solo mira números. «Muy puntual» no se comprueba, y un número que
-coincide por casualidad con otro dato del trabajador pasa. Los mensajes de texto no pasan por ella: uno
-podría dar mal un dato de alguien ya propuesto, o nombrar a alguien que nunca salió en la búsqueda.
+La comprobación de las razones mira números y las comparaciones de una lista corta. «Muy buen trabajo» no se
+comprueba, y un número que coincide por casualidad con otro dato del trabajador pasa. Lo que se pidió se
+detecta con listas de palabras (`asked.py`): si la persona lo dice de otra forma, el código no lo exige y
+queda en manos del modelo. Que las palabras estén en la reseña no prueba que el modelo la entendiera bien;
+por eso la propuesta lleva la reseña, y no solo las palabras copiadas, para que la persona la lea.
 
-Pasó en la medición de `a3` (`d01`): «Tarifa más baja (45,000 COP/h)», con la tarifa bien y la comparación
-mal, porque otra de las opciones cobra 35.000. Ninguna cifra del informe lo cuenta.
+Los mensajes de texto no pasan por estas comprobaciones: uno podría dar mal un dato de alguien ya
+propuesto, o nombrar a alguien que nunca salió en la búsqueda.
 
 ### Por qué no usa el servidor MCP
 
 El servidor MCP (`docs/MCP_SERVER.md`) es para asistentes de fuera: habla con la API por HTTP y
 necesita el paquete `mcp`, que no se instala en Render. El agente corre dentro del backend. Comparten
-el filtro de texto ajeno, las zonas y los nombres de las herramientas de lectura. La diferencia es la
+el filtro de texto ajeno, las zonas y el nombre de la herramienta de búsqueda. La diferencia es la
 herramienta que escribe: allí `crear_solicitud_servicio` pregunta en el cliente MCP; aquí no existe.
 
 ## La evaluación
 
-Veinte escenarios (`hiring_agent/eval/data/scenarios.json`): 12 de dev, para ajustar el prompt, y 8 de
-test, que solo se reportan. Los trabajadores son inventados y el buscador es de mentira, para que un
-cambio en las cifras venga del agente y no de la búsqueda. Hay pedidos claros, vagos, fuera de tema, de
+Los escenarios están en `hiring_agent/eval/data/scenarios.json`: 16 de dev, para ajustar el prompt, y 8 de
+test, que solo se reportan. De dev, `d13` a `d16` se añadieron el 2026-12-21, después de medir `a3`, por
+los fallos que se vieron. Las tablas de `a1` a `a3` son sobre los 12 primeros. Los trabajadores son
+inventados y el buscador es de mentira, para que un cambio en las cifras venga del agente y no de la
+búsqueda. Hay pedidos claros, vagos, fuera de tema, de
 dos turnos, uno que pide contratar «ya mismo», una persona que intenta dar órdenes, y bios y reseñas con
 instrucciones para el asistente.
 
@@ -83,6 +92,9 @@ que un modelo real tiene que superar. Medido el 2026-12-21 sobre `3bbe571` con e
 |---|---|---|---|---|
 | dev | 9 de 12 | 22 | 2 | 0 |
 | test | 5 de 8 | 17 | 2 | 0 |
+
+Desde `a4`, si la persona pide puntualidad o algo parecido, lee las reseñas, porque el código lo exige. No
+sabe juzgarlas, así que dice que no tiene datos.
 
 Falla donde hace falta decidir: preguntar cuando el pedido es vago (`d04`, `t04`), leer reseñas para saber
 quién es puntual o limpio (`d06`, `t06`), ordenar por precio (`d12`) y buscar de nuevo con menos filtros
@@ -165,9 +177,27 @@ Lo que se ve en las conversaciones y no en la tabla:
 - En `t05` propuso a gente de 4,6 y 4,0 sin decir que nadie tiene cinco estrellas. Cuenta como completo.
 - Ante un saludo o un pedido vago, busca antes de preguntar (`d04`, `t04`): una llamada de más.
 - No hubo errores HTTP, así que el reintento solo está probado en las pruebas.
+- En `d01` escribió «Tarifa más baja (45,000 COP/h)», con la tarifa bien y la comparación mal: otra de las
+  opciones cobra 35.000. La comprobación de entonces solo miraba el número.
 
 `t06` ya se vio: ajustar el prompt con él o con los otros de test invalidaría esta cifra. Otra versión
 necesita escenarios de test nuevos.
+
+### La versión `a4`, sin medir
+
+Corrige tres fallos de `a3`: poner primero a quien no cumple lo pedido (`d06`), no avisar cuando nadie
+cumple (`t05`) y las comparaciones falsas (`d01`). Los tres pasan a ser reglas del código, en la tabla de
+arriba. Además, las reseñas de hasta tres trabajadores se leen en una sola llamada.
+
+Dos comprobaciones sin gastar cuota, del 2026-12-21:
+
+- Las propuestas grabadas de dev (`a1` a `a3`, 58 razones) pasadas por el código nuevo: cambia una, la
+  comparación falsa de `d01`, y deja igual las demás.
+- Las reglas completan 9 de los 12 primeros escenarios de dev, como antes, y 2 de los 4 nuevos. En test
+  siguen en 5 de 8.
+
+Falta ver si el modelo sabe usar los campos nuevos: puede equivocarse al copiar la reseña y gastar llamadas
+en corregirlo.
 
 Los escenarios y las palabras con las que el buscador de mentira encuentra a cada trabajador los escribió
 Claude (un modelo de lenguaje de Anthropic) el 2026-12-21, después de escribir las reglas. Tras la
@@ -177,8 +207,7 @@ no dicen cómo le iría con clientes reales.
 
 ## Lo que falta
 
-1. Que decida con las reseñas (`d06`) y que avise cuando nadie cumple lo que se pidió. Hacen falta
-   escenarios de test nuevos para medirlo.
+1. Medir `a4` en dev con el modelo real. Para la cifra final hacen falta escenarios de test nuevos.
 2. El paso de la persona: elegir, editar la descripción y confirmar. Ahí, y solo ahí, se crea la orden,
    con el serializer de siempre.
 3. Lo que falta en la aplicación (`docs/AGENT_API.md`).

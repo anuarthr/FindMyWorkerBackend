@@ -1,5 +1,5 @@
 """
-Measures the hiring agent (IA-04) on its twenty scenarios.
+Measures the hiring agent (IA-04) on its scenarios.
 
     python manage.py evaluate_agent [--mode rules|model] [--split dev|test]
                                     [--report informe.md] [--json informe.json]

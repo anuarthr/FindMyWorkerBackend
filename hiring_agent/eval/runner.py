@@ -5,7 +5,7 @@ only where it ended.
 complete    every turn ended as expected and with the expected workers.
 extra       tool calls beyond the ones that were enough.
 rejected    calls the code refused: invented workers, bad arguments.
-replaced    reasons that gave a number the worker does not have.
+replaced    reasons with a number the worker does not have or a false comparison.
 """
 import json
 import time
@@ -61,6 +61,8 @@ def failures(turn, expect):
         step.tool == SEARCH and step.arguments.get('zona') == expect['zone'] for step in turn.steps
     ):
         found.append(f"no buscó en {expect['zone']}")
+    if expect.get('notice') and not (turn.proposal and turn.proposal.notice):
+        found.append('no avisó de que nadie cumple')
     if turn.proposal:
         ids = [option.worker.id for option in turn.proposal.options]
         trades = {option.worker.profession for option in turn.proposal.options}
@@ -101,7 +103,10 @@ def run_scenario(scenario, model, world):
                 {'tool': s.tool, 'arguments': s.arguments, 'outcome': s.outcome, 'detail': s.detail}
                 for s in turn.steps
             ],
-            'options': [[o.worker.id, o.reason] for o in turn.proposal.options] if turn.proposal else [],
+            'options': [
+                [o.worker.id, o.reason, o.meets, o.review] for o in turn.proposal.options
+            ] if turn.proposal else [],
+            'notice': turn.proposal.notice if turn.proposal else '',
         })
     return result
 

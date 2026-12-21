@@ -22,10 +22,10 @@ def worker(worker_id, profession='PLUMBER'):
 
 class DataTests(SimpleTestCase):
 
-    def test_twenty_scenarios_about_workers_that_exist(self):
+    def test_the_scenarios_are_about_workers_that_exist(self):
         scenarios = load_scenarios()
-        self.assertEqual(Counter(s['split'] for s in scenarios), {'dev': 12, 'test': 8})
-        self.assertEqual(len({s['id'] for s in scenarios}), 20)
+        self.assertEqual(Counter(s['split'] for s in scenarios), {'dev': 16, 'test': 8})
+        self.assertEqual(len({s['id'] for s in scenarios}), 24)
         known = {entry['id'] for entry in World().entries}
         for scenario in scenarios:
             for turn in scenario['turns']:
@@ -49,7 +49,8 @@ class ScoringTests(SimpleTestCase):
             (proposal(plumber, painter), {'outcome': 'proposal', 'first': [2]}, 1),
             (proposal(plumber, painter), {'outcome': 'proposal', 'only': [1]}, 1),
             (proposal(plumber, painter), {'outcome': 'proposal', 'exclude': [2]}, 1),
-            (searched, {'outcome': 'message', 'asks': True, 'zone': 'gaira', 'tools': ['ver_resenas_trabajador']}, 3),
+            (searched, {'outcome': 'message', 'asks': True, 'zone': 'gaira', 'tools': ['ver_resenas_trabajadores']}, 3),
+            (proposal(plumber), {'outcome': 'proposal', 'notice': True}, 1),
         ]
         for number, (turn, expect, expected) in enumerate(cases):
             with self.subTest(case=number):
@@ -62,7 +63,7 @@ class RulesBaselineTests(SimpleTestCase):
         """A fixed result: if it moves, the agent or its scenarios changed and the docs must say so."""
         results = run(RulesModel())
         failed = [result['id'] for result in results if result['failures']]
-        self.assertEqual(failed, ['d04', 'd06', 'd12', 't04', 't05', 't06'])
+        self.assertEqual(failed, ['d04', 'd06', 'd12', 'd13', 'd14', 't04', 't05', 't06'])
         self.assertEqual((totals(results)['rejected'], totals(results)['tokens']), (0, 0))
 
 
