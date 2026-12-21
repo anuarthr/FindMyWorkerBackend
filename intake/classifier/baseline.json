@@ -1,0 +1,7 @@
+{
+ "about": "F1 macro del clasificador de oficios (IA-08) con data/train.json. La prueba falla si la configuración elegida en dev cambia o si una partición baja más de tolerance. Medido el 2026-12-20 (hora de Colombia) sobre 76e9091 con este cambio, scikit-learn 1.8.0 y Python 3.13.2.",
+ "measured_on": "2026-12-20",
+ "config": "word+char C=10",
+ "macro_f1": {"dev": 0.865, "test": 0.892},
+ "tolerance": 0.01
+}
