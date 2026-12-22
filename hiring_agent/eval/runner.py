@@ -18,15 +18,29 @@ from intake.providers import ProviderError
 from .world import World
 
 SCENARIOS_FILE = Path(__file__).resolve().parent / 'data' / 'scenarios.json'
+COUNTS = ('calls', 'extra', 'rejected', 'replaced', 'model_calls', 'tokens')
+
+
+class QuotaSpent(Exception):
+    """The provider asks for a wait that only a daily limit explains. seconds is the last one it asked for."""
+
+    def __init__(self, seconds):
+        super().__init__(f'wait of {seconds} s')
+        self.seconds = seconds
 
 
 class PatientModel:
-    """A real model for the evaluation: one call every `pause` seconds, and it waits out a 429."""
+    """
+    A real model for the evaluation: one call every `pause` seconds. It waits out
+    the limit per minute; at the daily one it raises QuotaSpent, which is not a
+    ProviderError, so the scenario is left without a result and not with a failure.
+    """
 
     max_retries = 6
+    max_wait = 120  # seconds: a limit per minute does not ask for more
 
-    def __init__(self, inner, pause=2.5, sleep=time.sleep):
-        self.inner, self.pause, self.sleep = inner, pause, sleep
+    def __init__(self, inner, pause=2.5, sleep=None):
+        self.inner, self.pause, self.sleep = inner, pause, sleep or time.sleep
         self.context_tokens = getattr(inner, 'context_tokens', None)
 
     def reply(self, messages, tools):
@@ -35,9 +49,12 @@ class PatientModel:
             try:
                 return self.inner.reply(messages, tools)
             except ProviderError as error:
-                if error.reason != 'rate_limited' or attempt == self.max_retries:
+                if error.reason != 'rate_limited':
                     raise
-                self.sleep(error.retry_after or 30)
+                wait = error.retry_after or 30
+                if wait > self.max_wait or attempt == self.max_retries:
+                    raise QuotaSpent(wait) from None
+                self.sleep(wait)
 
 
 def load_scenarios(split=None):
@@ -79,10 +96,7 @@ def failures(turn, expect):
 
 def run_scenario(scenario, model, world):
     conversation = Conversation()
-    result = {
-        'id': scenario['id'], 'split': scenario['split'], 'failures': [], 'calls': 0, 'extra': 0,
-        'rejected': 0, 'replaced': 0, 'model_calls': 0, 'tokens': 0, 'turns': [],
-    }
+    result = {'id': scenario['id'], 'split': scenario['split'], 'failures': [], **dict.fromkeys(COUNTS, 0), 'turns': []}
     for script in scenario['turns']:
         turn = run_turn(script['says'], model, world, conversation)
         result['failures'] += failures(turn, script['expect'])
@@ -111,19 +125,19 @@ def run_scenario(scenario, model, world):
     return result
 
 
-def run(model, split=None, world=None):
-    world = world or World()
-    return [run_scenario(scenario, model, world) for scenario in load_scenarios(split)]
+def run(model, split=None, done=()):
+    """The result of each scenario as it finishes, so it can be kept. done are the ids to skip."""
+    world = World()
+    for scenario in load_scenarios(split):
+        if scenario['id'] not in done:
+            yield run_scenario(scenario, model, world)
 
 
 def totals(results):
     return {
         'scenarios': len(results),
         'complete': sum(not result['failures'] for result in results),
-        **{
-            key: sum(result[key] for result in results)
-            for key in ('calls', 'extra', 'rejected', 'replaced', 'model_calls', 'tokens')
-        },
+        **{key: sum(result[key] for result in results) for key in COUNTS},
     }
 
 

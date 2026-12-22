@@ -5,7 +5,7 @@ from unittest import mock
 from django.test import SimpleTestCase
 
 from hiring_agent.deciders import RulesModel
-from hiring_agent.eval.runner import PatientModel, failures, load_scenarios, run, totals
+from hiring_agent.eval.runner import PatientModel, QuotaSpent, failures, load_scenarios, run, totals
 from hiring_agent.eval.world import World
 from hiring_agent.loop import Reply, Step, Turn
 from hiring_agent.tools import Option, Proposal, Worker
@@ -61,7 +61,7 @@ class RulesBaselineTests(SimpleTestCase):
 
     def test_what_the_rules_complete(self):
         """A fixed result: if it moves, the agent or its scenarios changed and the docs must say so."""
-        results = run(RulesModel())
+        results = list(run(RulesModel()))
         failed = [result['id'] for result in results if result['failures']]
         self.assertEqual(failed, ['d04', 'd06', 'd12', 'd13', 'd14', 't04', 't05', 't06'])
         self.assertEqual((totals(results)['rejected'], totals(results)['tokens']), (0, 0))
@@ -75,6 +75,15 @@ class PatientModelTests(SimpleTestCase):
         sleep = mock.Mock()
         self.assertEqual(PatientModel(inner, pause=2, sleep=sleep).reply([], []).text, 'Hola')
         self.assertEqual([c.args[0] for c in sleep.call_args_list], [2, 9, 2])
+
+    def test_a_daily_limit_is_not_waited_out(self):
+        long_wait = ProviderError('rate_limited', retry_after=840)
+        for errors, waits in (([long_wait], 0), ([ProviderError('rate_limited')] * 7, 6)):
+            inner, sleep = mock.Mock(), mock.Mock()
+            inner.reply.side_effect = errors
+            with self.subTest(errors=len(errors)), self.assertRaises(QuotaSpent):
+                PatientModel(inner, pause=2, sleep=sleep).reply([], [])
+            self.assertEqual(sum(c.args[0] != 2 for c in sleep.call_args_list), waits)
 
     def test_other_errors_go_through(self):
         inner = mock.Mock()
