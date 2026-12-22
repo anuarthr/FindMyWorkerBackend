@@ -408,12 +408,17 @@ alguna palabra con ella (`docs/RECOMMENDATION_ARCHITECTURE.md`, sección 5.1).
 En las 23 de test, con `tfidf`: 0,588 tal cual, 0,708 con las reglas y 0,804 con el
 modelo. Con `hybrid`: 0,772, 0,770 y 0,850. Ninguna búsqueda se quedó sin resultados.
 
-- **Sin la ubicación del cliente (`tfidf`), el modelo mejora la búsqueda.** Pasar por
+La web pide siempre `hybrid` desde el 2026-12-22 (PR 34 del frontend). Hasta ese día
+pedía `tfidf` cuando el cliente no compartía su ubicación. La mejora clara del modelo se
+midió con `tfidf`, que la web ya no pide. Con `hybrid`, la diferencia entre usar el
+modelo y buscar el texto tal cual no se distingue del ruido:
+
+- **Con `tfidf`, el modelo mejora la búsqueda.** Pasar por
   «Cuéntame qué pasa» sube el NDCG@5 de 0,571 a 0,796, y la parte de los 5 primeros que
   sirve, de 0,441 a 0,763. La diferencia de NDCG@5 es de +0,225, con un intervalo del
   95 % de +0,146 a +0,304 (remuestreo pareado por descripción). Mejoran 43, empeoran 8 y
   quedan igual 8.
-- **Con ubicación (`hybrid`), no se nota que el modelo mejore la búsqueda.** La
+- **Con `hybrid`, lo que pide la web, no se nota que el modelo mejore la búsqueda.** La
   descripción tal cual llega a 0,817 y el modelo, a 0,827. Esa diferencia, +0,010 (de
   -0,065 a +0,084), no se distingue del ruido: mejoran 20, empeoran 20 y quedan igual 19.
   Tampoco en dev (-0,033, de -0,141 a +0,067) ni en test (+0,078, de -0,011 a +0,185).
@@ -503,6 +508,9 @@ Lo que el panel no ve o puede confundir:
   cuenta los días que pasaron del tope en `days_over_call_limit`.
 - Las búsquedas del servidor MCP (IA-03) entran como anónimas y sin clic: bajan el CTR
   y la conversión (ver `docs/MCP_SERVER.md`).
+- «Por estrategia» no dice cuál ordena mejor. Desde el 2026-12-22 la web pide siempre
+  `hybrid` (PR 34 del frontend), así que en `tfidf` quedan casi solo búsquedas de antes
+  (`docs/RECOMMENDATION_ARCHITECTURE.md`, sección 6.2).
 - Lee todos los registros del rango en cada llamada; por eso el rango tiene tope y el
   endpoint, 30 peticiones por minuto.
 

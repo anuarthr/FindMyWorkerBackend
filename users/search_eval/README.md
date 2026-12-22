@@ -113,7 +113,7 @@ test (40 consultas):
 | hybrid | 0.861 | 0.966 | 0.765 | 0.883 | 0% |
 | fallback | 0.487 | 0.670 | 0.620 | 0.676 | 0% |
 
-El frontend usa `tfidf` cuando el cliente no comparte su ubicación y `hybrid` cuando sí. Sin ubicación, la proximidad vale 0 para todos, así que esta medición no cubre esa parte del híbrido.
+El frontend pide siempre `hybrid`, con ubicación o sin ella. Hasta el 22 de diciembre de 2026 (su PR 34) pedía `tfidf` cuando el cliente no compartía su ubicación, y cambió por esta medición: en `test`, el NDCG@5 pasa de 0.755 con tfidf a 0.861 con el híbrido (+0.107, de +0.027 a +0.179 con el intervalo del 95 % de «Búsqueda por vectores»; mejoran 21 consultas y empeoran 7). Sin ubicación, la proximidad vale 0 para todos, así que esta medición no cubre esa parte del híbrido.
 
 ## Lo que muestra la medición
 
@@ -129,7 +129,7 @@ El frontend usa `tfidf` cuando el cliente no comparte su ubicación y `hybrid` c
    | dev (60) | 0.791 → 0.917 | 0.992 → 0.992 | 0.527 → 0.800 | 0.609 → 0.930 | 27 y 2 |
    | test (40) | 0.795 → 0.861 | 0.975 → 0.966 | 0.580 → 0.765 | 0.643 → 0.883 | 14 y 1 |
 
-   El NDCG@5 sube de media 0.125 en `dev` (de +0.081 a +0.170) y 0.067 en `test` (de +0.009 a +0.120), con el intervalo del 95 % de «Búsqueda por vectores». La cifra que vale es la de `test`, porque las palabras con las que se detecta el oficio se ajustaron con `dev`. Las 32 consultas en las que no se detecta un oficio reciben la misma lista que antes. Las que reciben menos de cinco trabajadores bajan de 25 a 10, y ninguna de esas 10 tiene un oficio detectado. Lo notan las búsquedas que usan el híbrido: las de la web cuando el cliente comparte su ubicación y todas las del servidor MCP.
+   El NDCG@5 sube de media 0.125 en `dev` (de +0.081 a +0.170) y 0.067 en `test` (de +0.009 a +0.120), con el intervalo del 95 % de «Búsqueda por vectores». La cifra que vale es la de `test`, porque las palabras con las que se detecta el oficio se ajustaron con `dev`. Las 32 consultas en las que no se detecta un oficio reciben la misma lista que antes. Las que reciben menos de cinco trabajadores bajan de 25 a 10, y ninguna de esas 10 tiene un oficio detectado. Lo notan las búsquedas que usan el híbrido: todas las del servidor MCP y todas las de la web (hasta el PR 34 del frontend, solo cuando el cliente compartía su ubicación).
 
    **El riesgo es leer mal el oficio, porque la lista se llena de ese oficio.** Pasa en 2 de las 100 consultas. «soldar la bisagra del portón» (`test`) se lee como carpintería: los dos herreros bajan de los puestos 2 y 4 al 7 y al 9, y el NDCG@5, de 0.651 a 0. «voy a remodelar el baño y hay que mover los puntos de agua» (`dev`) se lee como albañilería y baja de 0.512 a 0.161. La tercera que empeora lee bien el oficio: en «se está saliendo el agua por debajo del sanitario» (`dev`, de 0.989 a 0.893), un plomero sin palabras en común pero mejor valorado se pone por delante de uno que sí hace ese trabajo.
 
