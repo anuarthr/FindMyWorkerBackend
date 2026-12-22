@@ -207,9 +207,11 @@ El endpoint `/api/users/recommendation-health/` usa status `"ready"` en lugar de
 | Status Interno                    | Status API        | Significado            |
 | --------------------------------- | ----------------- | ---------------------- |
 | `model_trained=True, no_errors` | `"ready"`       | Sistema listo para uso |
-| `model_trained=False`           | `"not_trained"` | Modelo sin entrenar    |
+| `model_trained=False`           | `"not_trained"` | Nadie con quien entrenar el modelo |
 | `errors but functional`         | `"degraded"`    | Funcional con warnings |
 | `critical errors`               | `"unhealthy"`   | No funcional           |
+
+Si falta el modelo, el endpoint lo entrena antes de contestar (desde diciembre de 2026). Guardar un perfil o una reseña lo borra de la caché, y el frontend no deja buscar mientras el endpoint responda 503: sin esto, el buscador se quedaría cerrado hasta que otra petición lo entrenara o se reiniciara el servidor.
 
 ### Razones
 

@@ -216,7 +216,7 @@ class RecommendationHealthView(APIView):
     Health check endpoint for recommendation system.
     
     Verifies:
-        - TF-IDF model training status
+        - TF-IDF model training status (it trains the model if it is missing)
         - Redis cache connectivity
         - Recent system performance
         - Corpus size and quality
@@ -261,9 +261,20 @@ class RecommendationHealthView(APIView):
         return Response(health_data, status=http_status)
     
     def _check_model_health(self, health_data: dict):
-        """Verify TF-IDF model is trained and loaded."""
+        """
+        Verify TF-IDF model is trained and loaded, and train it if it is missing.
+
+        Saving a worker profile drops the model (users/signals.py), also when a review
+        changes its rating. The next search would train it, but the web does not let
+        anyone search while this endpoint answers 503.
+        """
         try:
             engine = RecommendationEngine()
+            if engine.vectorizer is None:
+                try:
+                    engine.train_model()
+                except ValueError as e:  # nobody verified with a bio to train it on
+                    logger.warning(f"Recommendation model not trained: {e}")
             model_trained = engine.vectorizer is not None and engine.tfidf_matrix is not None
             
             health_data['model_trained'] = model_trained

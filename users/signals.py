@@ -60,8 +60,9 @@ def invalidate_recommendation_cache(sender, instance, **kwargs):
                 f"No se pudo invalidar cache (Redis no disponible): {e}"
             )
         
-        # Nota: El modelo se reentrenará automáticamente en la próxima query
-        # o puede reentrenarse manualmente con: python manage.py train_recommendation_model
+        # Nota: El modelo se reentrenará automáticamente en la próxima query o cuando la
+        # web pregunte por la salud del buscador, que es lo que hace al abrirlo.
+        # También puede reentrenarse a mano con: python manage.py train_recommendation_model
 
 
 @receiver(post_save, sender=WorkerProfile)

@@ -1120,7 +1120,7 @@ GET /api/users/workers/recommendation-health/
 **Estados Posibles:**
 
 - `"ready"` - Sistema listo para uso (200)
-- `"not_trained"` - Modelo sin entrenar (200)
+- `"not_trained"` - No hay modelo ni trabajadores con quienes entrenarlo (503). Si solo falta el modelo, esta llamada lo entrena y responde `"ready"`
 - `"degraded"` - Funcional con warnings (200)
 - `"unhealthy"` - Sistema con errores críticos (503)
 
