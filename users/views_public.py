@@ -1,4 +1,3 @@
-import logging
 from rest_framework import viewsets, filters
 from django_filters.rest_framework import DjangoFilterBackend
 from django.contrib.gis.geos import Point
@@ -9,14 +8,19 @@ from .models import WorkerProfile
 from .serializers import WorkerProfileSerializer
 from .filters import WorkerFilter
 
-logger = logging.getLogger(__name__)
-
 class WorkerDiscoveryViewSet(viewsets.ReadOnlyModelViewSet):
     # Catálogo público: todos los trabajadores de cuentas activas.
     # Regla de negocio: los NO verificados no se excluyen, aparecen al final
     # (ordenamiento por defecto -is_verified). select_related evita N+1 al
     # serializar el usuario anidado. Solo cuentas con rol WORKER: un perfil
     # creado por error para otro rol no debe aparecer como trabajador.
+    #
+    # Con ?search= tampoco manda porcentaje de coincidencia: el único es el de la
+    # búsqueda (WorkerRecommendationView). Ese número suma la cercanía, y las dos
+    # pantallas no conocen la misma ubicación: el inicio del cliente manda una por su
+    # cuenta (la guardada, la del GPS o la de Santa Marta) y el buscador, solo la que el
+    # cliente elige. Con un porcentaje también aquí, la misma persona saldría con dos
+    # números (tests/test_match_percentage.py).
     queryset = (
         WorkerProfile.objects
         .filter(user__is_active=True, user__role='WORKER')
@@ -79,23 +83,3 @@ class WorkerDiscoveryViewSet(viewsets.ReadOnlyModelViewSet):
             qs = qs.order_by('-is_verified', '-average_rating')
 
         return qs
-
-    def get_serializer_context(self):
-        ctx = super().get_serializer_context()
-        ctx['recommendation_scores'] = getattr(self, '_recommendation_scores', {})
-        return ctx
-
-    def list(self, request, *args, **kwargs):
-        search = request.query_params.get('search', '').strip()
-        self._recommendation_scores = {}
-        if search:
-            try:
-                from .services import RecommendationEngine
-                engine = RecommendationEngine()
-                recs = engine.get_recommendations(query=search, strategy='tfidf', top_n=200)
-                self._recommendation_scores = {
-                    str(r['worker'].id): r['relevance_percentage'] for r in recs
-                }
-            except Exception:
-                logger.debug('Recommendation scoring skipped for catalog search', exc_info=True)
-        return super().list(request, *args, **kwargs)

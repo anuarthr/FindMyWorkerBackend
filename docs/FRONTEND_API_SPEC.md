@@ -474,6 +474,8 @@ GET /api/workers/
 GET /api/workers/?profession=PLUMBER&min_rating=4.0&page=1&page_size=20
 ```
 
+La lista no trae porcentaje de coincidencia, tampoco con `search`: el único es el `recommendation_score` de la búsqueda semántica (5.1).
+
 **Response (200 OK):**
 
 ```json

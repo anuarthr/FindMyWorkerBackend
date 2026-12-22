@@ -114,7 +114,6 @@ class WorkerProfileSerializer(serializers.ModelSerializer):
     user = UserSerializer(read_only=True)
     latitude = serializers.SerializerMethodField()
     longitude = serializers.SerializerMethodField()
-    recommendation_score = serializers.SerializerMethodField()
 
     class Meta:
         model = WorkerProfile
@@ -129,7 +128,6 @@ class WorkerProfileSerializer(serializers.ModelSerializer):
             'average_rating',
             'latitude',
             'longitude',
-            'recommendation_score',
         ]
         read_only_fields = ['id', 'user', 'is_verified', 'average_rating']
 
@@ -138,10 +136,6 @@ class WorkerProfileSerializer(serializers.ModelSerializer):
 
     def get_longitude(self, obj):
         return obj.location.x if obj.location else None
-
-    def get_recommendation_score(self, obj):
-        scores = self.context.get('recommendation_scores', {})
-        return scores.get(str(obj.id))
 
 class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
     default_error_messages = {
