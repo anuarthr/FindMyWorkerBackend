@@ -532,6 +532,11 @@ class RecommendationEngine:
         
         return results
     
+    def _similarities(self, processed_query: str) -> np.ndarray:
+        """Similitud coseno de la consulta con cada trabajador, en el orden de worker_ids."""
+        query_vector = self.vectorizer.transform([processed_query])
+        return cosine_similarity(query_vector, self.tfidf_matrix)[0]
+    
     def _strategy_tfidf(
         self,
         processed_query: str,
@@ -541,11 +546,7 @@ class RecommendationEngine:
         """
         Estrategia A: Ranking puro por similitud TF-IDF.
         """
-        # Vectorizar query
-        query_vector = self.vectorizer.transform([processed_query])
-        
-        # Calcular similitud coseno
-        similarities = cosine_similarity(query_vector, self.tfidf_matrix)[0]
+        similarities = self._similarities(processed_query)
         
         # Obtener top N índices
         top_indices = similarities.argsort()[-top_n*3:][::-1]  # 3x para filtrado posterior
@@ -632,10 +633,28 @@ class RecommendationEngine:
         detected_profession: Optional[str] = None,
     ) -> List[Dict]:
         """
-        Estrategia C: Score híbrido combinado (50% TF-IDF + 30% Rating + 20% Proximidad).
+        Estrategia C: Score híbrido combinado (similitud, oficio, rating y proximidad).
+
+        Compiten los trabajadores que encuentra TF-IDF y, si la consulta pide un
+        oficio, también los demás de ese oficio. Los pesos son HYBRID_WEIGHTS con
+        oficio y HYBRID_WEIGHTS_NO_PROFESSION sin él.
         """
         # Obtener candidatos por TF-IDF
-        tfidf_results = self._strategy_tfidf(processed_query, top_n * 2, filters)
+        candidates = self._strategy_tfidf(processed_query, top_n * 2, filters)
+
+        # TF-IDF solo trae a quien comparte alguna palabra con la consulta. Si pide un
+        # oficio, los demás de ese oficio entran con su similitud: 0 si no comparten
+        # ninguna, y la que tengan si TF-IDF los dejó fuera de su corte.
+        by_trade = {}
+        if detected_profession:
+            found = {result['worker'].pk for result in candidates}
+            similarities = dict(zip(self.worker_ids, self._similarities(processed_query)))
+            for worker in self._workers_of_profession(detected_profession, filters):
+                if worker.pk not in found:
+                    by_trade[worker.pk] = float(similarities[str(worker.pk)])
+                    candidates.append({
+                        'worker': worker, 'score': by_trade[worker.pk], 'explanation': {},
+                    })
 
         # Oficio que pide la consulta (_detect_profession: "pintar mi casa" ->
         # PAINTER). Si pide uno se activa el peso de categoría; si no, se usa el
@@ -650,7 +669,7 @@ class RecommendationEngine:
 
         user_location = filters.get('latitude') and filters.get('longitude')
 
-        for result in tfidf_results:
+        for result in candidates:
             worker = result['worker']
             tfidf_score = result['score']
 
@@ -710,8 +729,33 @@ class RecommendationEngine:
         
         # Reordenar por score híbrido
         hybrid_results.sort(key=lambda x: x['score'], reverse=True)
-        
-        return hybrid_results[:top_n]
+        hybrid_results = hybrid_results[:top_n]
+
+        # Los que entraron por el oficio se explican aquí, y solo los que se muestran:
+        # pueden ser muchos y cada explicación cuesta casi 1 ms.
+        for result in hybrid_results:
+            worker = result['worker']
+            if worker.pk in by_trade:
+                result['explanation'] = {
+                    **self._explain_tfidf(processed_query, worker, by_trade[worker.pk]),
+                    **result['explanation'],
+                }
+
+        return hybrid_results
+    
+    def _workers_of_profession(self, profession: str, filters: Dict) -> List[WorkerProfile]:
+        """
+        Los trabajadores de un oficio que conoce el modelo y pasan los filtros, en el
+        orden de worker_ids. La lectura de la base va aparte de _strategy_hybrid para
+        que la evaluación sin base la sustituya (users/search_eval/offline.py).
+        """
+        workers = WorkerProfile.objects.filter(
+            id__in=self.worker_ids,
+            profession=profession,
+            user__is_active=True,
+        ).select_related('user')
+        by_id = {str(worker.id): worker for worker in self._apply_filters(workers, filters)}
+        return [by_id[worker_id] for worker_id in self.worker_ids if worker_id in by_id]
     
     def _explain_tfidf(
         self,
