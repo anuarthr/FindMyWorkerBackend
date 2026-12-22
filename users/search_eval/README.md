@@ -24,7 +24,7 @@ Las pruebas están en `users/tests/`:
 - `test_search_eval_metrics.py`: las métricas, con valores calculados a mano.
 - `test_search_eval_dataset.py`: la integridad de los datos (oficios que existen, especialidades que algún trabajador tiene, consultas con al menos un trabajador relevante).
 - `test_search_quality.py`: la medición. Necesita base de datos y falla si el NDCG@5 de una estrategia baja más de 0,01 de `baseline.json`.
-- `test_search_vectors.py`: la comparación con los vectores, sin base de datos.
+- `test_search_vectors.py`: la comparación con los vectores y quién compite en el híbrido, sin base de datos.
 
 ## Los datos
 
@@ -87,14 +87,14 @@ SEARCH_EVAL_REPORT=/ruta/informe.md python manage.py test users.tests.test_searc
 
 ## Resultados
 
-Medido el 9 de diciembre de 2026 sobre el commit `9eb8b52` (Python 3.13.2, scikit-learn 1.8.0), sin ubicación del cliente. Las mediciones anteriores son de antes de cuatro cambios: la del 4 de diciembre sobre `d282a49`, de antes de ordenar TF-IDF por similitud (punto 1 de «Lo que muestra la medición»), la del 7 de diciembre sobre `7ba0fd9`, de antes de comparar las formas de las palabras (punto 2), la del 7 de diciembre sobre `5f0b5b2`, de antes de corregir las faltas de ortografía (punto 3), y la del 7 de diciembre sobre `e092cbc`, de antes de reconocer el oficio por palabras enteras (punto 5). Esta última se repitió el 9 de diciembre sobre `b3cbcd4` y dio las mismas cifras.
+Medido el 22 de diciembre de 2026 sobre el commit `46aaa08` (Python 3.13.2, scikit-learn 1.8.0), sin ubicación del cliente. Las filas de tfidf y hybrid salen de `offline.py`, que repite esas dos listas sin base de datos. La del fallback es la que se midió con PostGIS el 9 de diciembre sobre `9eb8b52`: nada de lo que usa esa estrategia ha cambiado desde entonces. Las mediciones anteriores son de antes de cinco cambios: la del 4 de diciembre sobre `d282a49`, de antes de ordenar TF-IDF por similitud (punto 1 de «Lo que muestra la medición»), la del 7 de diciembre sobre `7ba0fd9`, de antes de comparar las formas de las palabras (punto 2), la del 7 de diciembre sobre `5f0b5b2`, de antes de corregir las faltas de ortografía (punto 3), la del 7 de diciembre sobre `e092cbc`, de antes de reconocer el oficio por palabras enteras (punto 5; repetida el 9 de diciembre sobre `b3cbcd4`, con las mismas cifras), y la del 9 de diciembre sobre `9eb8b52`, de antes de que el híbrido puntúe a todos los trabajadores del oficio (punto 6).
 
 Todas (100 consultas):
 
 | Estrategia | NDCG@5 | MRR@10 | P@5 | Recall@10 | Sin resultados |
 |---|---|---|---|---|---|
 | tfidf | 0.720 | 0.925 | 0.476 | 0.612 | 0% |
-| hybrid | 0.793 | 0.985 | 0.548 | 0.623 | 0% |
+| hybrid | 0.895 | 0.981 | 0.786 | 0.911 | 0% |
 | fallback | 0.534 | 0.707 | 0.670 | 0.714 | 0% |
 
 dev (60 consultas):
@@ -102,7 +102,7 @@ dev (60 consultas):
 | Estrategia | NDCG@5 | MRR@10 | P@5 | Recall@10 | Sin resultados |
 |---|---|---|---|---|---|
 | tfidf | 0.697 | 0.895 | 0.440 | 0.596 | 0% |
-| hybrid | 0.791 | 0.992 | 0.527 | 0.609 | 0% |
+| hybrid | 0.917 | 0.992 | 0.800 | 0.930 | 0% |
 | fallback | 0.566 | 0.732 | 0.703 | 0.739 | 0% |
 
 test (40 consultas):
@@ -110,7 +110,7 @@ test (40 consultas):
 | Estrategia | NDCG@5 | MRR@10 | P@5 | Recall@10 | Sin resultados |
 |---|---|---|---|---|---|
 | tfidf | 0.755 | 0.971 | 0.530 | 0.636 | 0% |
-| hybrid | 0.795 | 0.975 | 0.580 | 0.643 | 0% |
+| hybrid | 0.861 | 0.966 | 0.765 | 0.883 | 0% |
 | fallback | 0.487 | 0.670 | 0.620 | 0.676 | 0% |
 
 El frontend usa `tfidf` cuando el cliente no comparte su ubicación y `hybrid` cuando sí. Sin ubicación, la proximidad vale 0 para todos, así que esta medición no cubre esa parte del híbrido.
@@ -122,12 +122,22 @@ El frontend usa `tfidf` cuando el cliente no comparte su ubicación y `hybrid` c
 3. **Corregir las faltas casi no cambia estas consultas, que están bien escritas.** El commit `e092cbc` cambia cada palabra de la consulta que el índice no conoce por la conocida más parecida (sección 4.5 de `docs/RECOMMENDATION_ARCHITECTURE.md`, que lo mide metiendo una falta en cada consulta). Aquí cambia alguna palabra en 9 de las 100 consultas: 2 son faltas de verdad («electrisista», «urjente») y 7 son palabras bien escritas que ninguna biografía usa («seguido» → «segundo», «soldar» → «solar»). Medido el 7 de diciembre, 6 consultas cambian su lista con tfidf y con el híbrido, y el NDCG@5 se queda en 0.720 y 0.738. Con el híbrido, «electrisista para revisar las instalaciones» sube de 0.748 a 0.981 y «los bombillos titilan y se funden seguido» baja de 0.372 a 0.234. El fallback sube de 0.286 a 0.291, porque en la consulta de «electrisista» ya reconoce el oficio (de 0.248 a 0.811).
 4. **El tope del vocabulario todavía no recorta, pero está cerca.** `max_features=1000` cuenta también los pares de palabras. Con las 46 biografías y el oficio que el motor añade a cada una («Plomero», «Electricista»...), el vocabulario tiene 951 términos (992 antes de comparar raíces; contados el 7 de diciembre), así que no deja nada fuera. Con unos pocos trabajadores más empezaría a descartar palabras.
 5. **El fallback no lee la consulta cuando no reconoce el oficio, y ahora lo reconoce casi siempre.** Si `_detect_profession` no reconoce ninguno, devuelve los trabajadores mejor valorados de cualquier oficio: la misma lista para «cambiar la chapa de la puerta» que para «cortar el pasto del patio». Por eso nunca se queda sin resultados, pero tiene el NDCG@5 más bajo. Hasta `b3cbcd4` buscaba cuatro o cinco palabras por oficio como trozo de texto y acertaba el oficio en 49 de las 100 consultas. El commit `9eb8b52` compara palabras enteras con un vocabulario más amplio (sección 4.6 de `docs/RECOMMENDATION_ARCHITECTURE.md`) y acierta en 91. Medido el 9 de diciembre frente a `b3cbcd4`, el NDCG@5 del fallback sube de 0.291 a 0.534 (43 consultas mejoran y 2 empeoran) y el del híbrido, que suma 0.3 a los trabajadores del oficio detectado, de 0.738 a 0.793 (27 mejoran y 1 empeora: «soldar la bisagra del portón», de 0.920 a 0.651, porque la bisagra la lleva a carpintería). TF-IDF no usa el oficio y se queda en 0.720.
+6. **Al híbrido le faltaban candidatos (ya está arreglado).** Los tomaba de TF-IDF, que solo encuentra a quien comparte alguna palabra con la consulta: con «el breaker se baja a cada rato», a uno de los siete electricistas. El commit `46aaa08` hace competir también a los demás trabajadores del oficio que pide la consulta, cada uno con su similitud (0 si no comparte ninguna palabra). Medido el 22 de diciembre, frente al motor sin ese cambio:
+
+   | Híbrido | NDCG@5 | MRR@10 | P@5 | Recall@10 | Mejoran y empeoran |
+   |---|---|---|---|---|---|
+   | dev (60) | 0.791 → 0.917 | 0.992 → 0.992 | 0.527 → 0.800 | 0.609 → 0.930 | 27 y 2 |
+   | test (40) | 0.795 → 0.861 | 0.975 → 0.966 | 0.580 → 0.765 | 0.643 → 0.883 | 14 y 1 |
+
+   El NDCG@5 sube de media 0.125 en `dev` (de +0.081 a +0.170) y 0.067 en `test` (de +0.009 a +0.120), con el intervalo del 95 % de «Búsqueda por vectores». La cifra que vale es la de `test`, porque las palabras con las que se detecta el oficio se ajustaron con `dev`. Las 32 consultas en las que no se detecta un oficio reciben la misma lista que antes. Las que reciben menos de cinco trabajadores bajan de 25 a 10, y ninguna de esas 10 tiene un oficio detectado. Lo notan las búsquedas que usan el híbrido: las de la web cuando el cliente comparte su ubicación y todas las del servidor MCP.
+
+   **El riesgo es leer mal el oficio, porque la lista se llena de ese oficio.** Pasa en 2 de las 100 consultas. «soldar la bisagra del portón» (`test`) se lee como carpintería: los dos herreros bajan de los puestos 2 y 4 al 7 y al 9, y el NDCG@5, de 0.651 a 0. «voy a remodelar el baño y hay que mover los puntos de agua» (`dev`) se lee como albañilería y baja de 0.512 a 0.161. La tercera que empeora lee bien el oficio: en «se está saliendo el agua por debajo del sanitario» (`dev`, de 0.989 a 0.893), un plomero sin palabras en común pero mejor valorado se pone por delante de uno que sí hace ese trabajo.
 
 ## Búsqueda por vectores
 
-TF-IDF compara palabras: el trabajador que no comparte ninguna con la consulta no sale. Un modelo de *embeddings* convierte cada texto en un vector (aquí, una lista de 384 números), de forma que los textos de significado parecido queden cerca aunque usen otras palabras. Esta sección mide si ordenar por esa cercanía da mejores listas. Es solo una medición: la aplicación no usa nada de esto.
+TF-IDF compara palabras: el trabajador que no comparte ninguna con la consulta no sale. Un modelo de *embeddings* convierte cada texto en un vector (aquí, una lista de 384 números), de forma que los textos de significado parecido queden cerca aunque usen otras palabras. Esta sección mide si ordenar por esa cercanía da mejores listas. Es solo una medición: la aplicación no usa vectores.
 
-**Respuesta corta:** no. En `test` los vectores ordenan peor que el híbrido, y sumarlos a las listas del motor no da ninguna mejora que se distinga del ruido. Lo que sí mejora el híbrido no necesita vectores: dejar entrar a todos los trabajadores del oficio que pide la consulta.
+**Respuesta corta:** no. En `test` los vectores ordenan peor que el híbrido, y sumarlos a las listas del motor no da ninguna mejora que se distinga del ruido. Lo que sí mejora el híbrido no necesita vectores: dejar entrar a todos los trabajadores del oficio que pide la consulta. El motor ya lo hace (punto 6 de «Lo que muestra la medición»).
 
 ### Qué se compara
 
@@ -136,7 +146,7 @@ TF-IDF compara palabras: el trabajador que no comparte ninguna con la consulta n
 | tfidf, hybrid | Las del motor. `offline.py` las repite sin base de datos y da las mismas cifras que «Resultados». |
 | vectors | Por el coseno entre el vector de la consulta y el de cada trabajador. |
 | tfidf+vectors, hybrid+vectors | Las dos listas unidas por sus puestos (*reciprocal rank fusion*): cada trabajador suma 1 / (60 + puesto) por cada lista en la que sale. |
-| hybrid+trade | El híbrido, más los trabajadores del oficio detectado que TF-IDF no le pasa. No usa vectores: es el control que separa lo que aporta el modelo de lo que aporta tener más candidatos. |
+| hybrid+trade | Los trabajadores que encuentra TF-IDF y todos los del oficio detectado, con la puntuación del híbrido. No usa vectores: es el control que separa lo que aporta el modelo de lo que aporta tener más candidatos. Desde el commit `46aaa08` es lo que hace el motor. |
 | hybrid+trade+vectors | La anterior, con los 20 más cercanos por vector también dentro y la media de las dos similitudes (cada una llevada a una escala de 0 a 1) en vez de solo la de TF-IDF. |
 
 El modelo es `multilingual-e5-small` en la versión ONNX de 8 bits de `Xenova/multilingual-e5-small`, sobre CPU. Como pide su ficha, los textos llevan delante `query: ` o `passage: `, el vector de un texto es la media de los de sus *tokens* (los trozos en que lo parte el modelo) y se escala a longitud 1. De cada trabajador se usa el texto que indexa el motor, la biografía y el oficio; de cada consulta, lo que escribió la persona.
@@ -151,6 +161,8 @@ El commit `6a641b2` dejó fijadas la configuración y las seis comparaciones de 
 ### Resultados de la comparación
 
 Medido el 21 de diciembre de 2026 sobre el commit `6a641b2` (Python 3.13.2, scikit-learn 1.8.0, numpy 2.4.1). Ninguna lista deja una consulta sin resultados.
+
+El híbrido de estas tablas es el de entonces, que solo puntuaba a quien le pasaba TF-IDF. Repetida el 22 de diciembre sobre `46aaa08`, hybrid da las cifras de hybrid+trade y las demás listas no cambian, salvo hybrid+vectors: sube a 0.871 en `dev` y a 0.822 en `test`. Los vectores tampoco ayudan a ese híbrido. Unirlos a su lista le resta 0.046 en `dev` (de -0.087 a -0.002) y 0.040 en `test` (de -0.085 a +0.011, dentro del ruido), y los vectores solos quedan a -0.163 en `test` (de -0.248 a -0.073).
 
 dev (60 consultas):
 
@@ -193,7 +205,7 @@ En negrita, las dos que en `test` se salen del ruido.
 
 1. **Los vectores solos ordenan peor que el híbrido y no mejor que TF-IDF.** Captan el tema y fallan el oficio. Con «el aire está goteando agua dentro del cuarto» ponen a tres plomeros y a un técnico de lavadoras por delante del de aires (de 0.851 con el híbrido a 0.215); con «hacer una reja para la ventana», a dos vidrieros (de 0.945 a 0.119); con «instalar cámaras de seguridad en el negocio», a un cerrajero que repara cajas fuertes (de 1.000 a 0.571). Tampoco conocen todos los sinónimos: con «necesito un fontanero», que el motor resuelve con su lista, el primero es un albañil (de 1.000 a 0.214). Aciertan en algunas que el motor no resuelve: «voy a remodelar el baño y hay que mover los puntos de agua» sube de 0.512 a 0.936 y «levantar un muro en bloque en el patio», de 0.606 a 1.000.
 2. **Unir las listas prometía en `dev` y no se repitió en `test`.** tfidf+vectors ganaba 0.061 en `dev`, fuera del ruido, y en `test` se queda en 0.008, dentro. Con el híbrido no mejora en ninguna de las dos. Lo que sube es el Recall@10 (con el híbrido, de 0.643 a 0.690 en `test`), pero hybrid+trade lo lleva a 0.883 sin modelo.
-3. **Al híbrido le faltan candidatos, no una similitud mejor.** Solo puntúa a los 20 trabajadores que le pasa TF-IDF. Cuando detecta el oficio que pide la consulta, entre ellos está apenas la mitad de los de ese oficio (144 de 286 en `dev`, 96 de 168 en `test`): los demás no comparten ninguna palabra con ella y no salen. Con «el breaker se baja a cada rato» devuelve un trabajador, y hay siete electricistas; en total, 25 de las 100 consultas reciben menos de cinco. Dejarlos entrar a todos lleva la P@5 de `test` de 0.580 a 0.765, sin modelo ni más memoria. El riesgo es leer mal el oficio: «soldar la bisagra del portón», que el motor lee como carpintería, se llena de carpinteros y baja de 0.651 a 0. Es la única consulta de `test` que empeora. Solo lo notarían las búsquedas con ubicación, que son las que usan el híbrido.
+3. **Al híbrido le faltaban candidatos, no una similitud mejor.** Solo puntuaba a los 20 trabajadores que le pasa TF-IDF. Cuando detectaba el oficio que pide la consulta, entre ellos estaba apenas la mitad de los de ese oficio (144 de 286 en `dev`, 96 de 168 en `test`): los demás no comparten ninguna palabra con ella (menos uno, en `dev`, que se quedaba fuera de esos 20) y no salían. Con «el breaker se baja a cada rato» devolvía un trabajador, y hay siete electricistas; en total, 25 de las 100 consultas recibían menos de cinco. Dejarlos entrar a todos lleva la P@5 de `test` de 0.580 a 0.765, sin modelo ni más memoria. El riesgo es leer mal el oficio: «soldar la bisagra del portón», que el motor lee como carpintería, se llena de carpinteros y baja de 0.651 a 0. Es la única consulta de `test` que empeora. El commit `46aaa08` lo llevó al motor (punto 6 de «Lo que muestra la medición»).
 
 ### Lo que costaría en producción
 
@@ -253,6 +265,6 @@ Cuando un cambio mejora las cifras:
 1. Mide con `SEARCH_EVAL_REPORT` y compara las tablas con las de este README.
 2. Actualiza `baseline.json` con los NDCG@5 nuevos redondeados a 3 decimales, la fecha, el commit y las versiones.
 3. Actualiza la sección «Resultados» y explica la mejora en el PR.
-4. Repite `evaluate_search_vectors --split all` y actualiza `vectors_baseline.json`: esa comparación parte de las mismas listas. Si cambió `_strategy_tfidf` o la fórmula del híbrido, llévalo antes a `offline.py`.
+4. Repite `evaluate_search_vectors --split all` y actualiza `vectors_baseline.json`: esa comparación parte de las mismas listas. Si cambió `_strategy_tfidf`, `_workers_of_profession` o la fórmula del híbrido, llévalo antes a `offline.py`.
 
 Si cambian los datos (más consultas, otros trabajadores), las cifras dejan de ser comparables con las anteriores: hay que volver a medir la versión de antes con los datos nuevos.
