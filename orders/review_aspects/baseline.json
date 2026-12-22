@@ -1,4 +1,15 @@
 {
- "about": "Lo que CI exige al lector de reseñas por aspectos (IA-06). test_fingerprint es la huella de data/test.json (dataset.fingerprint), fijada antes de la primera medición: si cambia, las cifras de test dejan de ser comparables.",
- "test_fingerprint": "8ccbab3b2ec7efb7017ce409f4a54f6e79ec990aa0e3d79ce515e58cfb39a674"
+ "about": "Lo que CI exige al lector de reseñas por aspectos (IA-06). La prueba falla si cambia la configuración que se elige en dev, si el F1 macro medio de los cuatro aspectos baja más de tolerance o si un método lee como elogio más quejas que aquí. Medido el 2026-12-21 (hora de Colombia) sobre 8ef3b69, scikit-learn 1.8.0 y Python 3.13.2. test_fingerprint es la huella de data/test.json (dataset.fingerprint), fijada antes de la primera medición: si cambia, las cifras de test dejan de ser comparables.",
+ "test_fingerprint": "8ccbab3b2ec7efb7017ce409f4a54f6e79ec990aa0e3d79ce515e58cfb39a674",
+ "measured_on": "2026-12-21",
+ "config": "word+char+neg C=10",
+ "macro_f1": {
+  "dev": {"modelo": 0.760, "reglas": 0.723, "juntos": 0.773},
+  "test": {"modelo": 0.713, "reglas": 0.726, "juntos": 0.704}
+ },
+ "tolerance": 0.01,
+ "complaints_read_as_praise": {
+  "dev": {"modelo": 7, "reglas": 2, "juntos": 1},
+  "test": {"modelo": 11, "reglas": 4, "juntos": 1}
+ }
 }

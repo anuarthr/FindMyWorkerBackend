@@ -1,6 +1,6 @@
 """
 The trained reader: TF-IDF and logistic regression, with scikit-learn (already
-a dependency), small enough to train in about a second.
+a dependency), small enough to train in less than a second.
 
 Four models read each sentence, one per aspect, over the same features: a
 sentence can say «puntual» and «grosero» at once. Each one answers well, badly

@@ -13,7 +13,8 @@ from orders.review_aspects.aspects import (
 )
 from orders.review_aspects.dataset import KINDS, SPLITS, Example, Mention, fingerprint, load
 from orders.review_aspects.evaluate import (
-    ALL, MODEL, answers, load_baseline, macro_f1, measure, near_copies, paired_bootstrap, right_sentences,
+    ALL, METHODS, MODEL, answers, load_baseline, macro_f1, markdown, measure, near_copies, paired_bootstrap,
+    right_sentences, run,
 )
 from orders.review_aspects.model import CONFIGS, mark_negation, train
 
@@ -256,3 +257,41 @@ class ScoresTests(SimpleTestCase):
             {**nothing, 'puntualidad': Reading(BAD, sentence)} for sentence in ('Llegó tarde.', 'Cobró caro.')
         ]
         self.assertEqual(right_sentences([example] * 2, readings), {'right': 1, 'of': 2})
+
+
+class QualityTests(SimpleTestCase):
+    """The baseline: fails if a change to the reviews, the word lists or the model makes a method worse."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.report, cls.baseline = run(), load_baseline()
+
+    def test_the_chosen_configuration_is_the_baseline_one(self):
+        self.assertEqual(self.report['chosen'], self.baseline['config'])
+
+    def test_macro_f1_does_not_drop(self):
+        for split in ('dev', 'test'):
+            for method in METHODS:
+                with self.subTest(split=split, method=method):
+                    self.assertGreaterEqual(
+                        self.report['splits'][split]['macro_f1'][method][ALL],
+                        self.baseline['macro_f1'][split][method] - self.baseline['tolerance'],
+                    )
+
+    def test_no_more_complaints_are_read_as_praise(self):
+        for split in ('dev', 'test'):
+            for method in METHODS:
+                with self.subTest(split=split, method=method):
+                    self.assertLessEqual(
+                        self.report['splits'][split]['answers'][method][ALL][BAD][GOOD],
+                        self.baseline['complaints_read_as_praise'][split][method],
+                    )
+
+    def test_the_report_has_the_splits_and_the_failures(self):
+        text = markdown(self.report)
+        self.assertIn(f"**{self.report['chosen']}**", text)
+        for split, part in self.report['splits'].items():
+            self.assertIn(f"## {split} ({part['reviews']} reseñas)", text)
+            for error in part['errors']:
+                self.assertIn(f"`{error['id']}`", text)
