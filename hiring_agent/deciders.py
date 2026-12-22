@@ -13,6 +13,8 @@ from intake.providers import OpenAICompatibleProvider, ProviderError
 from intake.rules import interpret_with_rules
 from mcp_server.untrusted import fold
 from mcp_server.zones import ZONES
+from orders.review_aspects.aspects import BAD, GOOD
+from orders.review_aspects.rules import read
 
 from .asked import Asked
 from .loop import Reply, ToolCall
@@ -67,8 +69,8 @@ class ToolCallingModel(OpenAICompatibleProvider):
 class RulesModel:
     """
     Fixed steps: search and propose, with the reviews in between when the person
-    asked for something only they tell. It cannot judge a review, so it says
-    that it has no data. It asks only when the text is too short.
+    asked for something only they tell; the word lists of orders/review_aspects
+    say who meets it. It asks only when the text is too short.
     """
 
     def reply(self, messages, tools):
@@ -81,16 +83,29 @@ class RulesModel:
         workers = json.loads(last['content']).get('trabajadores', [])[:MAX_OPTIONS]
         if not workers:
             return Reply(text='No encontré a nadie para eso. Prueba a contarlo con otras palabras.')
-        ids = [worker['trabajador_id'] for worker in workers]
-        asks_quality = bool(Asked().listen(said).quality)
-        if asks_quality and 'resenas' not in workers[0]:
-            return self._call(REVIEWS, {'trabajador_ids': ids})
-        # An empty reason makes the code write the worker's facts (tools.build_proposal).
-        extra = {'cumple': 'sin_datos'} if asks_quality else {}
+        quality = Asked().listen(said).quality
+        if quality and 'resenas' not in workers[0]:
+            return self._call(REVIEWS, {'trabajador_ids': [worker['trabajador_id'] for worker in workers]})
         return self._call(PROPOSE, {
             'descripcion': said[:DESCRIPTION_MAX_CHARS],
-            'opciones': [{'trabajador_id': worker_id, 'razon': '', **extra} for worker_id in ids],
+            'opciones': [
+                # An empty reason makes the code write the worker's facts (tools.build_proposal).
+                {'trabajador_id': worker['trabajador_id'], 'razon': '', **self._verdict(worker, quality)}
+                for worker in workers
+            ],
         })
+
+    @staticmethod
+    def _verdict(worker, quality):
+        """What the lists read in the reviews. One bad review weighs more than the good ones."""
+        if not quality:
+            return {}
+        comments = [review['comentario'] for review in worker['resenas']]
+        for label, meets in ((BAD, 'no'), (GOOD, 'si')):
+            for comment in comments:
+                if read(comment)[quality].label == label:
+                    return {'cumple': meets, 'prueba': comment}
+        return {'cumple': 'sin_datos'}
 
     @staticmethod
     def _search(said):

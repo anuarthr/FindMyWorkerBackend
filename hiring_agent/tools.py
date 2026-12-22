@@ -16,8 +16,9 @@ A proposal is checked against what the tools returned in this conversation:
   the person decides with it;
 - when the person asked for something only the reviews tell (asked.py), the
   model reads them, says who meets it and copies the words that show it. The
-  code checks that the words are in a review, not that they speak of what was
-  asked, and puts first who meets it;
+  code checks that the words are in a review and puts first who meets it. If
+  the word lists of orders/review_aspects read something else there, the
+  proposal goes back once, and the model may change its mind or insist;
 - when nobody reaches the rating asked for, or the model says that nobody
   meets the rest, the proposal says so.
 
@@ -31,8 +32,10 @@ from intake.privacy import redact
 from intake.schema import PROFESSIONS
 from mcp_server.untrusted import clean, display_name, fold, untrusted
 from mcp_server.zones import ZONES
+from orders.review_aspects.aspects import BAD, NONE
+from orders.review_aspects.rules import read
 
-from .asked import Asked
+from .asked import MEANING, Asked
 
 SEARCH = 'buscar_trabajadores'
 REVIEWS = 'ver_resenas_trabajadores'
@@ -46,7 +49,7 @@ TRADES = (
     'MASON: paredes, pisos, enchapes, techos y sus goteras. '
     'PAINTER: pintura, fachadas y resanes. '
     'CARPENTER: puertas, clósets y muebles de madera. '
-    'OTHER: cerrajería, aires acondicionados, electrodomésticos y lo demás.'
+    'OTHER: cerrajería, jardinería, aseo, aires acondicionados, electrodomésticos y lo demás.'
 )
 # Does the worker meet what the person asked for? In the order they are shown.
 MEETS = ('si', 'sin_datos', 'no')
@@ -64,6 +67,10 @@ QUOTE_MIN_CHARS = 6
 
 class ToolInputError(ValueError):
     """The call cannot run; the message tells the model what to change."""
+
+
+class SecondLook(ToolInputError):
+    """Nothing is wrong with the call: the model has to read some reviews again before it counts."""
 
 
 @dataclass(frozen=True)
@@ -121,6 +128,7 @@ class Evidence:
     workers: dict = field(default_factory=dict)  # id -> Worker
     reviews: dict = field(default_factory=dict)  # id -> list of Review
     last_found: list = field(default_factory=list)  # the workers of the last search with results
+    questioned: set = field(default_factory=set)  # (worker id, quality) already sent back for a second look
 
 
 def _function(name, description, properties, required):
@@ -300,8 +308,11 @@ def _worker_id(value):
     return value
 
 
-def build_proposal(arguments, evidence, asked=None):
-    """A proposal out of parsed arguments, or ToolInputError if the evidence does not back it."""
+def build_proposal(arguments, evidence, asked=None, second_look=True):
+    """
+    A proposal out of parsed arguments, or ToolInputError if the evidence does
+    not back it. second_look is False when the model has no step left to answer.
+    """
     asked = asked or Asked()
     chosen, notices = [], []
     for option in arguments['opciones']:
@@ -317,6 +328,8 @@ def build_proposal(arguments, evidence, asked=None):
     verdicts = {}
     if asked.quality:
         verdicts = _read_verdicts(chosen, evidence, asked.quality)
+        if second_look:
+            _ask_again(verdicts, evidence, asked.quality)
         chosen.sort(key=lambda item: MEETS.index(verdicts[item[0].id][0]))  # stable: the model's order inside
         if not any(meets == 'si' for meets, _ in verdicts.values()):
             notices.append(f'No encontré reseñas que confirmen {asked.quality} en estas opciones.')
@@ -379,12 +392,47 @@ def _read_verdicts(chosen, evidence, quality):
     return verdicts
 
 
+def _ask_again(verdicts, evidence, quality):
+    """
+    Raises SecondLook, once for each worker, when the word lists read something
+    else in the reviews: a complaint about a worker who «meets» what was asked, a
+    copied review that does not speak of it, or one that does and was left out.
+
+    An alarm, not a judge. The lists miss almost half of what reviews say
+    (docs/HIRING_AGENT.md), so whatever the model answers next stands. For the
+    same reason a «no» is not questioned: half of the right ones would be.
+    """
+    doubts = []
+    for worker_id, (meets, review) in verdicts.items():
+        labels = {read(_comment(other))[quality].label for other in evidence.reviews[worker_id]}
+        doubt = ''
+        if meets == 'si' and BAD in labels:
+            doubt = f'una reseña de {worker_id} parece decir lo contrario'
+        elif meets == 'si' and read(review)[quality].label == NONE:
+            doubt = f'la reseña que copiaste de {worker_id} no parece hablar de eso'
+        elif meets == 'sin_datos' and labels - {NONE}:
+            doubt = f'una reseña de {worker_id} parece hablar de eso'
+        if doubt and (worker_id, quality) not in evidence.questioned:
+            evidence.questioned.add((worker_id, quality))
+            doubts.append(doubt)
+    if doubts:
+        # Without the text of the reviews: here it would read as said by the application.
+        raise SecondLook(
+            f'Lee otra vez las reseñas antes de proponer: {"; ".join(doubts)}. {MEANING[quality]} '
+            'Si una reseña no lo dice claramente, manda sin_datos. Si tu respuesta era correcta, repítela.'
+        )
+
+
+def _comment(review):
+    """A review as the model reads it."""
+    return untrusted(review.comment, COMMENT_MAX_CHARS).text
+
+
 def _quoted_review(quote, reviews):
     words = _only_words(quote)
     if len(words) < QUOTE_MIN_CHARS:
         return ''
-    comment = next((review.comment for review in reviews if words in _only_words(review.comment)), '')
-    return untrusted(comment, COMMENT_MAX_CHARS).text if comment else ''
+    return next((_comment(review) for review in reviews if words in _only_words(review.comment)), '')
 
 
 def _only_words(text):
@@ -480,7 +528,7 @@ def workers_for_model(workers, quality=''):
     workers = [worker for worker in workers if worker.can_take_orders]
     note = NO_RESULTS if not workers else quality and (
         f'La persona pidió {quality}, y eso solo está en las reseñas: léelas con {REVIEWS} antes de proponer, '
-        'y manda cumple y prueba en cada opción.'
+        f'y manda cumple y prueba en cada opción. {MEANING[quality]} Si ninguna reseña lo dice, manda sin_datos.'
     )
     return {
         'trabajadores': [
@@ -505,7 +553,7 @@ def reviews_for_model(worker, reviews):
         'trabajador_id': worker.id,
         'total': len(reviews),
         'resenas': [
-            {'calificacion': review.rating, 'comentario': untrusted(review.comment, COMMENT_MAX_CHARS).text}
+            {'calificacion': review.rating, 'comentario': _comment(review)}
             for review in reviews
         ],
     }

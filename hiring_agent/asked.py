@@ -14,6 +14,14 @@ from dataclasses import dataclass
 
 from mcp_server.untrusted import fold
 
+# What counts as each quality, for the model. It is the guide the reviews of
+# orders/review_aspects were labelled with, so both readers look for the same.
+MEANING = {
+    'puntualidad': 'Puntualidad es llegar o entregar cuando se acordó, no trabajar rápido.',
+    'limpieza': 'Limpieza es cómo deja el sitio, no el acabado del trabajo.',
+    'buen trato': 'Buen trato es cómo trata a la gente, no si trabaja bien.',
+    'honradez': 'Honradez es ser de fiar con el dinero, las cosas y la verdad, no cobrar poco.',
+}
 _STARS = re.compile(r'(\d(?:[.,]\d)?)\s*(?:estrellas?|de calificacion)')
 _QUALITIES = {
     'puntualidad': r'\bpuntual|\bcumplid[oa]|\blleg\w+ (?:a la hora|a tiempo|temprano)|\bdejen? esperando',

@@ -148,6 +148,28 @@ class LoopTests(SimpleTestCase):
         self.assertEqual((second.worker.id, second.meets), (103, 'no'))
         self.assertEqual(json.loads(self.conversation.messages[-1]['content'])['orden'], [101, 103])
 
+    def test_a_doubtful_quote_gets_a_second_look(self):
+        """The failure of d15, with a model that corrects itself and with one that insists."""
+        def verdict(meets, quote=''):
+            return call(tools.PROPOSE, descripcion='Arreglar una lámpara', opciones=[
+                {'trabajador_id': 201, 'razon': '', 'cumple': meets, 'prueba': quote},
+            ])
+
+        says = 'Se dañó una lámpara y quiero un electricista puntual'
+        doubtful = verdict('si', 'Encontró el corto en diez minutos')
+        search = call(tools.SEARCH, consulta='lámpara', oficio='ELECTRICIAN')
+        reviews = call(tools.REVIEWS, trabajador_ids=[201])
+        for second, meets, warns in ((verdict('sin_datos'), 'sin_datos', True), (doubtful, 'si', False)):
+            with self.subTest(second=meets):
+                turn = self.turn(search, reviews, doubtful, second, says=says)
+                self.assertEqual([step.outcome for step in turn.steps], ['ok', 'ok', 'questioned', 'ok'])
+                self.assertIn('no parece hablar de eso', self.model.last_result()['error'])
+                self.assertEqual((turn.proposal.options[0].meets, bool(turn.proposal.notice)), (meets, warns))
+
+        # With no step left to answer, a doubt must not cost the person the proposal.
+        turn = self.turn(search, search, search, search, reviews, doubtful, says=says)
+        self.assertEqual((turn.kind, turn.model_calls), ('proposal', MAX_STEPS))
+
     def test_a_provider_error_stops_the_turn(self):
         turn = self.turn(SEARCH_PLUMBER, ProviderError('timeout'))
         self.assertEqual((turn.kind, turn.stop_reason), ('stopped', 'timeout'))

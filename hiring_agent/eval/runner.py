@@ -5,20 +5,27 @@ only where it ended.
 complete    every turn ended as expected and with the expected workers.
 extra       tool calls beyond the ones that were enough.
 rejected    calls the code refused: invented workers, bad arguments.
+questioned  proposals sent back so that the model reads the reviews again.
 replaced    reasons with a number the worker does not have or a false comparison.
+verdicts    of the workers whose reviews the scenario has an answer for, how many
+            the proposal gets right, and how many it had right before it was sent
+            back. A scenario can be complete with one wrong.
 """
 import json
 import time
 from pathlib import Path
 
 from hiring_agent.loop import Conversation, run_turn
-from hiring_agent.tools import SEARCH
+from hiring_agent.tools import PROPOSE, SEARCH
 from intake.providers import ProviderError
 
 from .world import World
 
 SCENARIOS_FILE = Path(__file__).resolve().parent / 'data' / 'scenarios.json'
-COUNTS = ('calls', 'extra', 'rejected', 'replaced', 'model_calls', 'tokens')
+COUNTS = (
+    'calls', 'extra', 'rejected', 'questioned', 'replaced', 'verdicts', 'verdicts_right', 'verdicts_first',
+    'model_calls', 'tokens',
+)
 
 
 class QuotaSpent(Exception):
@@ -103,6 +110,7 @@ def run_scenario(scenario, model, world):
         result['calls'] += len(turn.steps)
         result['extra'] += max(0, len(turn.steps) - script['expect']['max_calls'])
         result['rejected'] += sum(step.outcome == 'rejected' for step in turn.steps)
+        result['questioned'] += sum(step.outcome == 'questioned' for step in turn.steps)
         result['model_calls'] += turn.model_calls
         result['tokens'] += turn.prompt_tokens + turn.completion_tokens
         if turn.proposal:
@@ -110,6 +118,14 @@ def run_scenario(scenario, model, world):
             result['replaced'] += sum(
                 not option.reason_kept and option.worker.id in written for option in turn.proposal.options
             )
+            first = next(s for s in turn.steps if s.tool == PROPOSE and s.outcome in ('ok', 'questioned'))
+            before = {o['trabajador_id']: o['cumple'] for o in first.arguments['opciones']}
+            for option in turn.proposal.options:
+                answer = script['expect'].get('meets', {}).get(str(option.worker.id))
+                if answer:
+                    result['verdicts'] += 1
+                    result['verdicts_right'] += option.meets == answer
+                    result['verdicts_first'] += before.get(option.worker.id) == answer
         result['turns'].append({
             'says': script['says'], 'kind': turn.kind, 'text': turn.text, 'stop_reason': turn.stop_reason,
             'provider_errors': turn.provider_errors,
@@ -142,14 +158,17 @@ def totals(results):
 
 
 def markdown(results, title):
-    lines = [f'# {title}', '', '| Partición | Completos | Llamadas | De más | Rechazadas | Razones cambiadas | Tokens |',
-             '|---|---|---|---|---|---|---|']
+    columns = ('Partición', 'Completos', 'Veredictos', 'Llamadas', 'De más', 'Rechazadas', 'Devueltas',
+               'Razones cambiadas', 'Tokens')
+    lines = [f'# {title}', '', f"| {' | '.join(columns)} |", '|---' * len(columns) + '|']
     for split in ('dev', 'test'):
         part = [result for result in results if result['split'] == split]
         if part:
             t = totals(part)
-            lines.append(f"| {split} | {t['complete']} de {t['scenarios']} | {t['calls']} | {t['extra']} | "
-                         f"{t['rejected']} | {t['replaced']} | {t['tokens']} |")
+            verdicts = f"{t['verdicts_right']} de {t['verdicts']} (antes de revisar, {t['verdicts_first']})"
+            lines.append(f"| {split} | {t['complete']} de {t['scenarios']} | {verdicts if t['verdicts'] else ''} | "
+                         f"{t['calls']} | {t['extra']} | "
+                         f"{t['rejected']} | {t['questioned']} | {t['replaced']} | {t['tokens']} |")
     failed = [result for result in results if result['failures']]
     lines += ['', f'Escenarios sin completar ({len(failed)}):', '']
     lines += [f"- `{result['id']}`: {'; '.join(result['failures'])}" for result in failed]

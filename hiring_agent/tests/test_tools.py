@@ -1,13 +1,14 @@
 """The arguments the model writes and the numbers in its reasons."""
 from django.test import SimpleTestCase
 
-from hiring_agent.asked import Asked
+from hiring_agent.asked import _QUALITIES, MEANING, Asked
 from hiring_agent.tools import (
     PROPOSE,
     REVIEWS,
     SEARCH,
     Evidence,
     Review,
+    SecondLook,
     ToolInputError,
     Worker,
     build_proposal,
@@ -16,6 +17,7 @@ from hiring_agent.tools import (
     is_grounded,
     parse,
 )
+from orders.review_aspects.aspects import ASPECTS
 
 WORKER = Worker(
     id=7, first_name='Ana', last_name='Paz', profession='PAINTER', verified=True,
@@ -136,6 +138,10 @@ class AskedTests(SimpleTestCase):
                 asked = Asked().listen(text)
                 self.assertEqual((asked.minimum, asked.quality), expected)
 
+    def test_the_qualities_are_the_ones_the_word_lists_read(self):
+        self.assertEqual(set(_QUALITIES), set(ASPECTS))
+        self.assertEqual(set(MEANING), set(ASPECTS))
+
     def test_it_stays_in_the_conversation_and_the_last_mention_wins(self):
         asked = Asked().listen('Mínimo 4 estrellas y puntual').listen('Mejor de 4,5 estrellas')
         self.assertEqual((asked.minimum, asked.quality), (4.5, 'puntualidad'))
@@ -150,11 +156,13 @@ class RequestTests(SimpleTestCase):
             reviews={1: [Review(5, 'El mejor, aunque llegó tarde.')], 2: [Review(5, '¡Muy puntual!')], 3: []},
         )
 
-    def build(self, asked, *options):
+    def build(self, asked, *options, **extra):
         options = [
             {'trabajador_id': worker, 'razon': '', 'cumple': meets, 'prueba': quote} for worker, meets, quote in options
         ]
-        return build_proposal({'descripcion': 'Destapar el sanitario', 'opciones': options}, self.evidence, asked)
+        return build_proposal(
+            {'descripcion': 'Destapar el sanitario', 'opciones': options}, self.evidence, asked, **extra,
+        )
 
     def ids(self, proposal):
         return [option.worker.id for option in proposal.options]
@@ -190,6 +198,45 @@ class RequestTests(SimpleTestCase):
         for option in ((2, None, ''), (2, 'si', ''), (2, 'si', 'siempre llega a la hora'), (3, 'si', 'puntual')):
             with self.subTest(option=option), self.assertRaises(ToolInputError):
                 self.build(Asked(quality='puntualidad'), option)
+
+    def test_a_doubtful_verdict_goes_back_once(self):
+        """The failure of d15: «punctual» of whoever found the fault in ten minutes."""
+        self.evidence.reviews[3] = [Review(5, 'Encontró el corto en diez minutos.')]
+        options = [(3, 'si', 'en diez minutos'), (1, 'si', 'el mejor'), (2, 'sin_datos', '')]
+        with self.assertRaises(SecondLook) as look:
+            self.build(Asked(quality='puntualidad'), *options)
+        doubts = ('de 3 no parece hablar', 'de 1 parece decir lo contrario', 'de 2 parece hablar', 'no trabajar rápido')
+        for doubt in doubts:
+            self.assertIn(doubt, str(look.exception))
+        # Other people's words do not go inside a message of the application.
+        self.assertNotIn('corto', str(look.exception))
+        # The lists miss a lot: what the model says the second time stands.
+        self.assertEqual(self.ids(self.build(Asked(quality='puntualidad'), *options)), [3, 1, 2])
+
+    def test_a_complaint_left_out_goes_back_too(self):
+        self.evidence.reviews[2].append(Review(4, 'Buen trabajo, pero la segunda vez llegó tarde.'))
+        with self.assertRaisesMessage(SecondLook, 'una reseña de 2 parece decir lo contrario'):
+            self.build(Asked(quality='puntualidad'), (2, 'si', 'muy puntual'))
+
+    def test_each_quality_is_questioned_apart(self):
+        self.evidence.questioned.add((3, 'puntualidad'))
+        self.evidence.reviews[3] = [Review(5, 'Buen trabajo.')]
+        option = (3, 'si', 'buen trabajo')
+        self.assertEqual(self.ids(self.build(Asked(quality='puntualidad'), option)), [3])
+        with self.assertRaises(SecondLook):
+            self.build(Asked(quality='limpieza'), option)
+
+    def test_what_is_not_questioned(self):
+        self.evidence.reviews[3] = [Review(4, 'Buen trabajo.')]
+        cases = [
+            ((2, 'si', 'muy puntual'), {}), ((3, 'sin_datos', ''), {}),
+            ((3, 'no', 'buen trabajo'), {}),  # half of the right ones would go back
+            ((3, 'si', 'buen trabajo'), {'second_look': False}),  # no step left to answer
+        ]
+        for option, extra in cases:
+            with self.subTest(option=option):
+                self.assertEqual(self.build(Asked(quality='puntualidad'), option, **extra).options[0].meets, option[1])
+        self.assertEqual(self.evidence.questioned, set())
 
     def test_a_verdict_nobody_asked_for_is_ignored(self):
         proposal = self.build(Asked(), (1, 'no', 'inventado'), (2, 'si', 'inventado'))

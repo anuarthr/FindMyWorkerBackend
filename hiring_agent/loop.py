@@ -33,8 +33,8 @@ from . import memory, tools
 from .asked import Asked
 from .prompts import SYSTEM_PROMPT
 
-# Calls to the model in one turn. The longest path without a mistake is three:
-# search, reviews and the proposal.
+# Calls to the model in one turn. The longest path without a mistake is four:
+# search, reviews, the proposal and the same one after a second look.
 MAX_STEPS = 6
 # Calls that run from one single answer; the rest are refused.
 MAX_CALLS_PER_REPLY = 3
@@ -70,7 +70,7 @@ class Step:
 
     tool: str
     arguments: dict
-    outcome: str  # 'ok', 'rejected' (ToolInputError) or 'repeated'
+    outcome: str  # 'ok', 'repeated', 'rejected' (ToolInputError) or 'questioned' (SecondLook)
     detail: str = ''
 
 
@@ -190,7 +190,9 @@ def _run(turn, call, toolbox, conversation):
     try:
         arguments = tools.parse(call.name, call.arguments)
         if call.name == tools.PROPOSE:
-            turn.proposal = tools.build_proposal(arguments, evidence, conversation.asked)
+            turn.proposal = tools.build_proposal(
+                arguments, evidence, conversation.asked, second_look=turn.model_calls < MAX_STEPS,
+            )
             shown = [option.worker.id for option in turn.proposal.options]
             conversation.proposed.update(shown)
             turn.steps.append(Step(call.name, arguments, 'ok'))
@@ -215,7 +217,8 @@ def _run(turn, call, toolbox, conversation):
                 'trabajadores': [tools.reviews_for_model(worker, evidence.reviews[worker.id]) for worker in workers],
             }
     except tools.ToolInputError as error:
-        turn.steps.append(Step(clean(call.name, 40), arguments, 'rejected', str(error)))
+        outcome = 'questioned' if isinstance(error, tools.SecondLook) else 'rejected'
+        turn.steps.append(Step(clean(call.name, 40), arguments, outcome, str(error)))
         return {'error': str(error)}
     conversation.answers[key] = result
     turn.steps.append(Step(call.name, arguments, 'ok'))

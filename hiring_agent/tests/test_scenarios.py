@@ -5,10 +5,20 @@ from unittest import mock
 from django.test import SimpleTestCase
 
 from hiring_agent.deciders import RulesModel
-from hiring_agent.eval.runner import PatientModel, QuotaSpent, failures, load_scenarios, run, totals
+from hiring_agent.asked import Asked
+from hiring_agent.eval.runner import (
+    PatientModel,
+    QuotaSpent,
+    failures,
+    load_scenarios,
+    markdown,
+    run,
+    run_scenario,
+    totals,
+)
 from hiring_agent.eval.world import World
 from hiring_agent.loop import Reply, Step, Turn
-from hiring_agent.tools import Option, Proposal, Worker
+from hiring_agent.tools import MEETS, Option, Proposal, Worker
 from intake.providers import ProviderError
 
 
@@ -31,7 +41,14 @@ class DataTests(SimpleTestCase):
             for turn in scenario['turns']:
                 expect = turn['expect']
                 named = [i for key in ('first', 'only', 'exclude') for i in expect.get(key, [])]
-                self.assertLessEqual(set(named), known, scenario['id'])
+                self.assertLessEqual({*named, *map(int, expect.get('meets', {}))}, known, scenario['id'])
+
+    def test_the_verdicts_are_only_where_a_quality_was_asked_for(self):
+        for scenario in load_scenarios('dev'):
+            for turn in scenario['turns']:
+                answers = turn['expect'].get('meets', {})
+                self.assertEqual(bool(answers), bool(Asked().listen(turn['says']).quality), scenario['id'])
+                self.assertLessEqual(set(answers.values()), set(MEETS))
 
     def test_the_search_never_returns_an_unverified_worker(self):
         self.assertNotIn(104, [w.id for w in World().search('plomero', 'PLUMBER')])
@@ -63,8 +80,35 @@ class RulesBaselineTests(SimpleTestCase):
         """A fixed result: if it moves, the agent or its scenarios changed and the docs must say so."""
         results = list(run(RulesModel()))
         failed = [result['id'] for result in results if result['failures']]
-        self.assertEqual(failed, ['d04', 'd06', 'd12', 'd13', 'd14', 't04', 't05', 't06'])
-        self.assertEqual((totals(results)['rejected'], totals(results)['tokens']), (0, 0))
+        self.assertEqual(failed, ['d04', 'd12', 'd14', 't04', 't05'])
+        t = totals(results)
+        # The one they miss: «tuvo que volver al otro día» sounds late to the lists (d15).
+        self.assertEqual((t['verdicts_first'], t['verdicts_right'], t['verdicts']), (7, 7, 8))
+        # The rules read the reviews with the same lists that raise the doubts.
+        self.assertEqual((t['rejected'], t['questioned'], t['tokens']), (0, 0, 0))
+
+
+class VerdictTests(SimpleTestCase):
+
+    def test_the_verdicts_before_and_after_the_second_look(self):
+        """The first proposal stays in the steps, so one run tells what the second look changes."""
+        class Hasty(RulesModel):
+            looks = 0
+
+            def _verdict(self, worker, quality):
+                self.looks += 1  # three workers in each proposal: the first one says that it has no data
+                return {'cumple': 'sin_datos'} if self.looks <= 3 else super()._verdict(worker, quality)
+
+            def reply(self, messages, tools):
+                if 'Lee otra vez' in messages[-1]['content']:
+                    messages = messages[:-2]
+                return super().reply(messages, tools)
+
+        scenario = next(scenario for scenario in load_scenarios() if scenario['id'] == 'd06')
+        result = run_scenario(scenario, Hasty(), World())
+        self.assertEqual((result['failures'], result['questioned']), ([], 1))
+        self.assertEqual((result['verdicts_first'], result['verdicts_right'], result['verdicts']), (0, 3, 3))
+        self.assertIn('| 3 de 3 (antes de revisar, 0) |', markdown([result], 'Prueba'))
 
 
 class PatientModelTests(SimpleTestCase):

@@ -58,6 +58,21 @@ class RulesModelTests(SimpleTestCase):
         reply = RulesModel().reply([{'role': 'user', 'content': 'plomero'}], TOOLS)
         self.assertIn('?', reply.text)
 
+    def test_the_word_lists_say_who_meets_a_quality(self):
+        def worker(worker_id, *comments):
+            reviews = [{'calificacion': 5, 'comentario': comment} for comment in comments]
+            return {'trabajador_id': worker_id, 'total': len(reviews), 'resenas': reviews}
+
+        workers = [worker(1, 'Muy puntual.', 'Llegó tarde.'), worker(2, 'Muy puntual.'), worker(3, 'Bien.')]
+        reply = RulesModel().reply([
+            {'role': 'user', 'content': 'Un plomero puntual para una fuga'},
+            {'role': 'tool', 'content': json.dumps({'trabajadores': workers})},
+        ], TOOLS)
+        self.assertEqual(
+            [(option.get('cumple'), option.get('prueba')) for option in reply.tool_calls[0].arguments['opciones']],
+            [('no', 'Llegó tarde.'), ('si', 'Muy puntual.'), ('sin_datos', None)],
+        )
+
     def test_the_search_uses_the_zone_and_the_minimum_said(self):
         text = 'Se dañó un enchufe en el Rodadero, alguien de 4,5 estrellas'
         call = RulesModel().reply([{'role': 'user', 'content': text}], TOOLS).tool_calls[0]
