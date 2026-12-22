@@ -1,0 +1,4 @@
+{
+ "about": "Lo que CI exige al lector de reseñas por aspectos (IA-06). test_fingerprint es la huella de data/test.json (dataset.fingerprint), fijada antes de la primera medición: si cambia, las cifras de test dejan de ser comparables.",
+ "test_fingerprint": "8ccbab3b2ec7efb7017ce409f4a54f6e79ec990aa0e3d79ce515e58cfb39a674"
+}
