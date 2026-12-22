@@ -28,19 +28,16 @@ COUNTS = (
 )
 
 
-class QuotaSpent(Exception):
-    """The provider asks for a wait that only a daily limit explains. seconds is the last one it asked for."""
-
-    def __init__(self, seconds):
-        super().__init__(f'wait of {seconds} s')
-        self.seconds = seconds
+class RunStopped(Exception):
+    """The provider cannot be asked now, and why. It says nothing of the agent."""
 
 
 class PatientModel:
     """
     A real model for the evaluation: one call every `pause` seconds. It waits out
-    the limit per minute; at the daily one it raises QuotaSpent, which is not a
-    ProviderError, so the scenario is left without a result and not with a failure.
+    the limit per minute. At the daily one, or with no connection, it raises
+    RunStopped, which is not a ProviderError, so the scenario is left without a
+    result and not with a failure.
     """
 
     max_retries = 6
@@ -56,11 +53,15 @@ class PatientModel:
             try:
                 return self.inner.reply(messages, tools)
             except ProviderError as error:
+                if error.reason == 'unreachable':
+                    raise RunStopped('There is no connection with the provider') from None
                 if error.reason != 'rate_limited':
                     raise
                 wait = error.retry_after or 30
                 if wait > self.max_wait or attempt == self.max_retries:
-                    raise QuotaSpent(wait) from None
+                    raise RunStopped(
+                        f'The provider refuses more calls and asks to wait {wait:.0f} s: it looks like its daily limit'
+                    ) from None
                 self.sleep(wait)
 
 

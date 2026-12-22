@@ -8,7 +8,8 @@ rules  the baseline without a model: no network, a second.
 model  the provider in the settings (LLM_PROVIDER=openai). It spends the
        provider's quota: every scenario is a conversation of several calls. It
        says how each one went and, with --json, saves it before the next. If the
-       daily limit is reached it stops, and --resume goes on another time.
+       daily limit is reached or the network fails it stops, and --resume goes
+       on another time.
 
 The workers are invented (hiring_agent/eval/data/world.json): no database.
 """
@@ -20,7 +21,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
 from hiring_agent.deciders import RulesModel, ToolCallingModel
-from hiring_agent.eval.runner import PatientModel, QuotaSpent, load_scenarios, markdown, run
+from hiring_agent.eval.runner import PatientModel, RunStopped, load_scenarios, markdown, run
 from hiring_agent.prompts import AGENT_PROMPT_VERSION
 
 
@@ -56,11 +57,10 @@ class Command(BaseCommand):
                 self._save(path, about, results)
                 if options['mode'] == 'model':
                     self.stderr.write(f"{result['id']}: {'; '.join(result['failures']) or 'completo'}")
-        except QuotaSpent as spent:
+        except RunStopped as reason:
             total = len(load_scenarios(options['split']))
             raise CommandError(
-                f'The provider asks to wait {spent.seconds / 60:.0f} minutes: it looks like its daily limit. '
-                f'{len(results)} of {total} scenarios are done'
+                f'{reason}. {len(results)} of {total} scenarios are done'
                 + (f' and saved in {path}: go on later with --resume.' if path else ', and lost without --json.')
             ) from None
         text = markdown(

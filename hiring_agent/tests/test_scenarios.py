@@ -8,7 +8,7 @@ from hiring_agent.deciders import RulesModel
 from hiring_agent.asked import Asked
 from hiring_agent.eval.runner import (
     PatientModel,
-    QuotaSpent,
+    RunStopped,
     failures,
     load_scenarios,
     markdown,
@@ -125,7 +125,7 @@ class PatientModelTests(SimpleTestCase):
         for errors, waits in (([long_wait], 0), ([ProviderError('rate_limited')] * 7, 6)):
             inner, sleep = mock.Mock(), mock.Mock()
             inner.reply.side_effect = errors
-            with self.subTest(errors=len(errors)), self.assertRaises(QuotaSpent):
+            with self.subTest(errors=len(errors)), self.assertRaises(RunStopped):
                 PatientModel(inner, pause=2, sleep=sleep).reply([], [])
             self.assertEqual(sum(c.args[0] != 2 for c in sleep.call_args_list), waits)
 
