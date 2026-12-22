@@ -8,7 +8,7 @@ difference between their scores comes from how they read a sentence.
 import re
 from dataclasses import dataclass
 
-# The names the agent already uses for what a person asks for (hiring_agent/asked.py).
+# What people ask for in a worker that only the reviews say.
 ASPECTS = ('puntualidad', 'limpieza', 'buen trato', 'honradez')
 GOOD, BAD, NONE = 'bien', 'mal', 'no menciona'
 LABELS = (GOOD, BAD, NONE)
