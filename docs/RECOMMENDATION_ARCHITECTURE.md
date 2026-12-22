@@ -81,24 +81,34 @@ GET /api/users/workers/recommend/?query=plumber+urgente+leak
 
 ### 2.1 ¿Por qué TF-IDF y no Embeddings (Word2Vec/BERT)?
 
-**Decisión:** Usar TF-IDF con n-gramas (1,2) como modelo baseline.
+**Decisión:** Usar TF-IDF con n-gramas (1,2). Los embeddings, vectores que acercan los textos de significado parecido aunque no compartan palabras, se han medido y no ordenan mejor.
 
-**Justificación:**
+**Qué se midió:** el 21 de diciembre de 2026, sobre el commit `6a641b2`, las 100 consultas y los 46 trabajadores ficticios de `users/search_eval`, con el modelo `multilingual-e5-small` en su versión de 8 bits. La configuración se eligió con las 60 consultas de desarrollo; las 40 de prueba se miraron una sola vez, al final.
 
-| Criterio | TF-IDF | Embeddings (BERT) |
-|----------|--------|-------------------|
-| **Tamaño del Corpus** | Óptimo para 50-500 documentos | Requiere 10K+ documentos |
-| **Interpretabilidad** | Alta (keywords explícitos) | Baja (vectores densos) |
-| **Tiempo de Inferencia** | ~50ms | ~200-500ms |
-| **Memoria** | ~10MB | ~500MB (modelo preentrenado) |
-| **Mantenimiento** | Simple | Complejo (updates del modelo) |
+| NDCG@5 | Desarrollo | Prueba |
+|--------|------------|--------|
+| TF-IDF | 0.697 | 0.755 |
+| Híbrido | 0.791 | 0.795 |
+| Embeddings solos | 0.712 | 0.698 |
+| TF-IDF y embeddings, listas unidas por puestos | 0.758 | 0.762 |
+| Híbrido y embeddings, listas unidas por puestos | 0.792 | 0.780 |
+| Híbrido con todos los trabajadores del oficio detectado, sin embeddings | 0.917 | 0.861 |
 
-**Corpus de FindMyWorker:**
-- ~50-200 trabajadores inicialmente
-- Biografías cortas (~200-500 caracteres)
-- Dominio específico (oficios/servicios)
+**Qué dicen las consultas de prueba** (diferencia media de NDCG@5 e intervalo del 95 %):
 
-**Conclusión:** TF-IDF es suficiente y superior para este caso de uso. Embeddings serían overkill y agregarían complejidad sin beneficios claros.
+- Los embeddings solos ordenan peor que el híbrido: -0.096 (de -0.163 a -0.039). Frente a TF-IDF tampoco mejoran: -0.056 (de -0.120 a +0.001).
+- Unirlos a las listas del motor no se distingue del ruido: +0.008 con TF-IDF (de -0.028 a +0.044) y -0.015 con el híbrido (de -0.041 a +0.007).
+- Lo que sí mejora el híbrido no usa embeddings: puntuar a todos los trabajadores del oficio que pide la consulta, y no solo a los que comparten alguna palabra con ella. Da +0.067 (de +0.009 a +0.120). Todavía no está en el motor (§8.1).
+
+**Qué costarían** (medido el mismo día en un PC con un hilo, no en Render):
+
+| Criterio | TF-IDF | Embeddings |
+|----------|--------|------------|
+| **Memoria del proceso del backend** | 222 MB | Unos 690 MB; el plan gratuito de Render da 512 MB |
+| **CPU por búsqueda** | 0.7 ms | 5.3 ms, solo para el vector de la consulta |
+| **Explicación de cada resultado** | Las palabras en común y su peso | Un número, sin palabras que enseñar |
+
+**Cuándo volver a medirlo:** con consultas de clientes reales, con muchos más trabajadores o con un servidor que tenga más memoria. Las consultas leídas una por una, los límites de la medición y cómo repetirla están en `users/search_eval/README.md`, en «Búsqueda por vectores».
 
 ### 2.2 Estrategias Híbridas vs. Pure ML
 
@@ -524,6 +534,7 @@ THROTTLE_RATES = {
 
 ### 8.1 Corto Plazo (1-3 meses)
 
+- [ ] **Candidatos del híbrido**: puntuar también a los trabajadores del oficio detectado que no comparten ninguna palabra con la consulta. Medido fuera del motor, sube el NDCG@5 de 0.795 a 0.861 en las consultas de prueba (Decisiones Arquitectónicas, 2.1)
 - [ ] **Query expansion con Word2Vec**: Mejorar recall con embeddings de sinónimos aprendidos
 - [ ] **Filtro colaborativo**: "Usuarios que contrataron X también contrataron Y"
 - [ ] **Personalización**: Historial del usuario para reranking
@@ -531,7 +542,7 @@ THROTTLE_RATES = {
 
 ### 8.2 Mediano Plazo (3-6 meses)
 
-- [ ] **BERT para español**: Evaluar gain con transformers preentrenados
+- [x] **BERT para español**: medido con `multilingual-e5-small`, no ordena mejor que el motor actual (Decisiones Arquitectónicas, 2.1)
 - [ ] **Feedback loop**: Reentrenamiento con clicks/conversiones
 - [ ] **Multi-modal**: Agregar imágenes de trabajos previos
 
@@ -554,6 +565,10 @@ THROTTLE_RATES = {
 3. Aggarwal, C. C., & Zhai, C. (2012). _Mining Text Data_. Springer Science & Business Media.
 
 4. Robertson, S. (2004). "Understanding inverse document frequency: On theoretical arguments for IDF." _Journal of Documentation_, 60(5), 503-520.
+
+5. Cormack, G. V., Clarke, C. L. A., & Büttcher, S. (2009). "Reciprocal rank fusion outperforms Condorcet and individual rank learning methods." _SIGIR '09_, 758-759.
+
+6. Wang, L., Yang, N., Huang, X., Yang, L., Majumder, R., & Wei, F. (2024). "Multilingual E5 Text Embeddings: A Technical Report." _arXiv:2402.05672_.
 
 ### Herramientas & Frameworks
 
