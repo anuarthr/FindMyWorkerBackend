@@ -6,12 +6,12 @@ hybrid                 the app with it; the proximity counts 0 here.
 vectors                the cosine of each worker with the query (vectors.py).
 tfidf+vectors          the two lists joined by reciprocal rank fusion.
 hybrid+vectors         the same, with the hybrid list.
-hybrid+trade           a control without vectors: the hybrid, plus the workers
-                       of the trade the query asks for who share no word with
-                       it. The hybrid only sees what TF-IDF finds, while a
-                       vector gives everyone a similarity: without this row,
-                       what comes from having more candidates would look like
-                       it came from the model.
+hybrid+trade           a control without vectors: the workers TF-IDF finds plus
+                       everyone of the trade the query asks for. A vector gives
+                       everyone a similarity: without this row, what comes from
+                       having more candidates would look like it came from the
+                       model. The engine's hybrid scores those same workers
+                       now, so the two rows match.
 hybrid+trade+vectors   that control with the mean of the two similarities.
 
 Everything there is to choose (the text of each vector, how the lists are

@@ -88,17 +88,18 @@ GET /api/users/workers/recommend/?query=plumber+urgente+leak
 | NDCG@5 | Desarrollo | Prueba |
 |--------|------------|--------|
 | TF-IDF | 0.697 | 0.755 |
-| Híbrido | 0.791 | 0.795 |
+| Híbrido de entonces | 0.791 | 0.795 |
 | Embeddings solos | 0.712 | 0.698 |
 | TF-IDF y embeddings, listas unidas por puestos | 0.758 | 0.762 |
 | Híbrido y embeddings, listas unidas por puestos | 0.792 | 0.780 |
-| Híbrido con todos los trabajadores del oficio detectado, sin embeddings | 0.917 | 0.861 |
+| Híbrido con todos los trabajadores del oficio detectado, sin embeddings (el de ahora) | 0.917 | 0.861 |
 
 **Qué dicen las consultas de prueba** (diferencia media de NDCG@5 e intervalo del 95 %):
 
 - Los embeddings solos ordenan peor que el híbrido: -0.096 (de -0.163 a -0.039). Frente a TF-IDF tampoco mejoran: -0.056 (de -0.120 a +0.001).
 - Unirlos a las listas del motor no se distingue del ruido: +0.008 con TF-IDF (de -0.028 a +0.044) y -0.015 con el híbrido (de -0.041 a +0.007).
-- Lo que sí mejora el híbrido no usa embeddings: puntuar a todos los trabajadores del oficio que pide la consulta, y no solo a los que comparten alguna palabra con ella. Da +0.067 (de +0.009 a +0.120). Todavía no está en el motor (§8.1).
+- Lo que sí mejora el híbrido no usa embeddings: puntuar a todos los trabajadores del oficio que pide la consulta, y no solo a los que comparten alguna palabra con ella. Da +0.067 (de +0.009 a +0.120), y el motor lo hace desde el commit `46aaa08` (§5.1).
+- Frente al híbrido de ahora (medido el 22 de diciembre de 2026 sobre `46aaa08`), los embeddings solos quedan más lejos, -0.163 (de -0.248 a -0.073), y unirlos a su lista sigue sin mejorarla: -0.040 (de -0.085 a +0.011).
 
 **Qué costarían** (medido el mismo día en un PC con un hilo, no en Render):
 
@@ -377,29 +378,22 @@ Con PostGIS y el motor real (el mismo día, con la evaluación, el arreglo del o
 
 ### 5.1 Estrategia Híbrida (Recomendada)
 
-**Componentes del Score:**
+**Quién compite:** los trabajadores que encuentra TF-IDF (hasta el doble de los que se piden) y, si la consulta pide un oficio (§4.6), todos los demás de ese oficio. TF-IDF solo encuentra a quien comparte alguna palabra con la consulta: con «el breaker se baja a cada rato», a uno de los siete electricistas de la evaluación. Los que entran por el oficio pasan por los mismos filtros (verificado, rol, rating, distancia) y llevan su propia similitud, que es 0 si no comparten ninguna palabra. Si la consulta no pide un oficio, solo compiten los de TF-IDF.
 
-1. **TF-IDF Similarity (50%)**
-   ```python
-   tfidf_component = cosine_similarity(query, bio) * 0.5
-   ```
+**Score final:** la suma de cuatro componentes, cada uno de 0 a 1 por su peso. Los pesos dependen de si la consulta pide un oficio (`HYBRID_WEIGHTS`) o no (`HYBRID_WEIGHTS_NO_PROFESSION`); los de §2.2 y §5.2 son estos últimos.
 
-2. **Rating Boost (30%)**
-   ```python
-   rating_normalized = worker.rating / 5.0
-   rating_component = rating_normalized * 0.3
-   ```
+| Componente | Valor | Peso con oficio | Peso sin oficio |
+|------------|-------|-----------------|-----------------|
+| Similitud | Coseno TF-IDF entre la consulta y el texto del trabajador (biografía y oficio) | 0.4 | 0.5 |
+| Oficio | 1 si el trabajador es del oficio que pide la consulta | 0.3 | 0 |
+| Rating | `average_rating / 5` | 0.2 | 0.3 |
+| Proximidad | `1 - distancia / max_distance_km` (50 km si no se pide otra), y 0 si falta la ubicación del cliente o la del trabajador | 0.1 | 0.2 |
 
-3. **Proximity Boost (20%)**
-   ```python
-   proximity_normalized = 1 - (distance_km / max_distance)
-   proximity_component = proximity_normalized * 0.2
-   ```
+**Qué se explica:** `matched_keywords` trae las palabras en común y `score_breakdown`, lo que suma cada componente. Quien no comparte ninguna palabra lleva `matched_keywords` vacío y 0.3 en `profession_boost`. La respuesta de la API no incluye `score_breakdown`: el motivo va en el texto de `explanation`, que en ese caso dice «coincide por su oficio» en lugar de las palabras en común. El texto dice qué coincidió y no qué busca la persona, para que siga siendo verdad cuando el oficio se lee mal.
 
-**Score Final:**
-```python
-hybrid_score = tfidf_component + rating_component + proximity_component
-```
+**Qué se ganó** al hacer competir a todos los del oficio (commit `46aaa08`, medido el 22 de diciembre de 2026 con la evaluación offline): el NDCG@5 del híbrido sube de 0.791 a 0.917 en las 60 consultas de desarrollo, con las que se ajustaron las palabras del oficio, y de 0.795 a 0.861 en las 40 de prueba (+0.067, de +0.009 a +0.120; 14 mejoran y 1 empeora). Las 32 consultas sin oficio detectado reciben la misma lista que antes. Lo notan las búsquedas que usan el híbrido: las de la web cuando el cliente comparte su ubicación y todas las del servidor MCP.
+
+**El riesgo:** si el oficio se lee mal, la lista se llena de ese oficio. Pasa en 2 de las 100 consultas: «soldar la bisagra del portón» se lee como carpintería y baja de 0.651 a 0 (los dos herreros pasan de los puestos 2 y 4 al 7 y al 9), y «voy a remodelar el baño y hay que mover los puntos de agua» se lee como albañilería y baja de 0.512 a 0.161.
 
 ### 5.2 Justificación de Pesos
 
@@ -472,17 +466,17 @@ Avg latency = Σ(response_time_ms) / total_queries
 
 Las cifras que había aquí (P@5 entre 0.60 y 0.82, MRR entre 0.70 y 0.90, CTR y latencia) eran estimaciones: nunca se midieron. Ahora hay una evaluación offline reproducible en `users/search_eval/`, con 100 consultas y 46 trabajadores ficticios y relevancia graduada de 0 a 2. Su README explica los datos, la regla de relevancia y cómo repetir la medición.
 
-Medido el 9 de diciembre de 2026 sobre el commit `9eb8b52` (100 consultas, top_n=10, sin ubicación del cliente):
+Medido con PostGIS el 22 de diciembre de 2026 sobre el commit `46aaa08` (100 consultas, top_n=10, sin ubicación del cliente):
 
 | Métrica | TF-IDF | Fallback | Híbrido |
 |---------|--------|----------|---------|
-| NDCG@5 | 0.720 | 0.534 | 0.793 |
-| MRR@10 | 0.925 | 0.707 | 0.985 |
-| P@5 | 0.476 | 0.670 | 0.548 |
-| Recall@10 | 0.612 | 0.714 | 0.623 |
+| NDCG@5 | 0.720 | 0.534 | 0.895 |
+| MRR@10 | 0.925 | 0.707 | 0.981 |
+| P@5 | 0.476 | 0.670 | 0.786 |
+| Recall@10 | 0.612 | 0.714 | 0.911 |
 | Sin resultados | 0% | 0% | 0% |
 
-La primera medición (4 de diciembre de 2026, sobre `d282a49`) encontró que TF-IDF devolvía los resultados en el orden de la base y no por similitud; el commit `90a54be` los ordena por similitud y su NDCG@5 pasó de 0.456 a 0.466. También encontró que el 18 % de las consultas no recibía nada porque TF-IDF solo casaba palabras idénticas («nevera» no casaba con «neveras»); el commit `5f0b5b2` compara las formas de las palabras (sección 4.4), y con eso ninguna consulta se queda sin resultados y el NDCG@5 sube a 0.720 con TF-IDF y a 0.738 con el híbrido. El corrector de ortografía (commit `e092cbc`, sección 4.5) apenas cambia estas consultas, que están bien escritas: el NDCG@5 se queda igual con TF-IDF y con el híbrido, y el del fallback sube de 0.286 a 0.291. Reconocer el oficio por palabras enteras y con más vocabulario (commit `9eb8b52`, sección 4.6) sube el NDCG@5 del híbrido de 0.738 a 0.793 y el del fallback de 0.291 a 0.534; TF-IDF no usa el oficio y no cambia. El detalle está en `users/search_eval/README.md`.
+La primera medición (4 de diciembre de 2026, sobre `d282a49`) encontró que TF-IDF devolvía los resultados en el orden de la base y no por similitud; el commit `90a54be` los ordena por similitud y su NDCG@5 pasó de 0.456 a 0.466. También encontró que el 18 % de las consultas no recibía nada porque TF-IDF solo casaba palabras idénticas («nevera» no casaba con «neveras»); el commit `5f0b5b2` compara las formas de las palabras (sección 4.4), y con eso ninguna consulta se queda sin resultados y el NDCG@5 sube a 0.720 con TF-IDF y a 0.738 con el híbrido. El corrector de ortografía (commit `e092cbc`, sección 4.5) apenas cambia estas consultas, que están bien escritas: el NDCG@5 se queda igual con TF-IDF y con el híbrido, y el del fallback sube de 0.286 a 0.291. Reconocer el oficio por palabras enteras y con más vocabulario (commit `9eb8b52`, sección 4.6) sube el NDCG@5 del híbrido de 0.738 a 0.793 y el del fallback de 0.291 a 0.534; TF-IDF no usa el oficio y no cambia. Hacer competir en el híbrido a todos los trabajadores de ese oficio (commit `46aaa08`, sección 5.1) sube su NDCG@5 de 0.793 a 0.895 y su P@5 de 0.548 a 0.786. Las palabras con las que se reconoce el oficio se ajustaron con 60 de estas consultas; en las otras 40, las de prueba, el NDCG@5 pasa de 0.795 a 0.861. El detalle está en `users/search_eval/README.md`.
 
 El CTR, la conversión y la latencia no se miden offline: salen del uso real, con el registro de la sección 6.2. Aquí todavía no hay cifras de uso real.
 
@@ -534,7 +528,7 @@ THROTTLE_RATES = {
 
 ### 8.1 Corto Plazo (1-3 meses)
 
-- [ ] **Candidatos del híbrido**: puntuar también a los trabajadores del oficio detectado que no comparten ninguna palabra con la consulta. Medido fuera del motor, sube el NDCG@5 de 0.795 a 0.861 en las consultas de prueba (Decisiones Arquitectónicas, 2.1)
+- [x] **Candidatos del híbrido**: puntuar también a los trabajadores del oficio detectado que no comparten ninguna palabra con la consulta. Hecho en el commit `46aaa08` (§5.1): medido el 22 de diciembre de 2026, el NDCG@5 sube de 0.795 a 0.861 en las consultas de prueba
 - [ ] **Query expansion con Word2Vec**: Mejorar recall con embeddings de sinónimos aprendidos
 - [ ] **Filtro colaborativo**: "Usuarios que contrataron X también contrataron Y"
 - [ ] **Personalización**: Historial del usuario para reranking

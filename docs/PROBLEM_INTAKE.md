@@ -367,30 +367,47 @@ relevancia, y lo compara con buscar la descripción tal cual. Son 59 descripcion
 etiquetas de qué trabajador resuelve cada una se escribieron el 2026-12-16, antes de
 medir, copiando las de la consulta más parecida del buscador cuando la había.
 
-Medido el 2026-12-16 sobre la rama `feat/intake-search-e2e-eval` (base `19b4afc`,
-prompt `v3`), con PostGIS y sin la ubicación del cliente; dos pasadas dieron lo mismo:
+Medido el 2026-12-22 sobre el commit `aa16917` (prompt `v3`), con PostGIS y sin la
+ubicación del cliente, así que en `hybrid` la proximidad no suma; dos pasadas dieron lo
+mismo:
 
 | Qué se busca | Estrategia | NDCG@5 | MRR@10 | P@5 | Recall@10 |
 |---|---|---|---|---|---|
 | la descripción tal cual | `tfidf` | 0,571 | 0,763 | 0,441 | 0,564 |
-| la descripción tal cual | `hybrid` | 0,747 | 0,938 | 0,617 | 0,619 |
+| la descripción tal cual | `hybrid` | 0,817 | 0,935 | 0,780 | 0,858 |
 | la solicitud de las reglas | `tfidf` | 0,746 | 0,921 | 0,627 | 0,612 |
-| la solicitud de las reglas | `hybrid` | 0,748 | 0,946 | 0,617 | 0,612 |
+| la solicitud de las reglas | `hybrid` | 0,821 | 0,946 | 0,783 | 0,851 |
 | la solicitud de `gpt-oss-20b`, grabada | `tfidf` | 0,796 | 0,932 | 0,763 | 0,817 |
-| la solicitud de `gpt-oss-20b`, grabada | `hybrid` | 0,801 | 0,949 | 0,759 | 0,817 |
+| la solicitud de `gpt-oss-20b`, grabada | `hybrid` | 0,827 | 0,949 | 0,814 | 0,885 |
+
+Las filas de `tfidf` son las mismas que en la primera medición (2026-12-16, rama
+`feat/intake-search-e2e-eval`, base `19b4afc`). Las de `hybrid` daban entonces 0,747,
+0,748 y 0,801 de NDCG@5. Suben porque desde el commit `46aaa08` el híbrido puntúa a
+todos los trabajadores del oficio que lee en la consulta, y no solo a los que comparten
+alguna palabra con ella (`docs/RECOMMENDATION_ARCHITECTURE.md`, sección 5.1).
 
 En las 23 de test, con `tfidf`: 0,588 tal cual, 0,708 con las reglas y 0,804 con el
-modelo. Ninguna búsqueda se quedó sin resultados.
+modelo. Con `hybrid`: 0,772, 0,770 y 0,850. Ninguna búsqueda se quedó sin resultados.
 
-- Sin la ubicación del cliente (`tfidf`), pasar por «Cuéntame qué pasa» con el modelo
-  sube el NDCG@5 de 0,571 a 0,796, y la parte de los 5 primeros que sirve, de 0,441 a
-  0,763. Por descripción, mejoran 43, empeoran 8 y quedan igual 8.
-- Con ubicación (`hybrid`) el buscador ya detecta el oficio en el texto y le suma
-  peso, así que la descripción tal cual llega a 0,747 y la diferencia con el modelo
-  (0,801) es menor.
-- Frente a las reglas, que buscan la descripción entera con el oficio como filtro, el
-  NDCG@5 sube poco (de 0,746 a 0,796) y el Recall@10 mucho (de 0,612 a 0,817): las
-  búsquedas del modelo devuelven más trabajadores (5,9 de media frente a 5,1).
+- **Sin la ubicación del cliente (`tfidf`), el modelo mejora la búsqueda.** Pasar por
+  «Cuéntame qué pasa» sube el NDCG@5 de 0,571 a 0,796, y la parte de los 5 primeros que
+  sirve, de 0,441 a 0,763. La diferencia de NDCG@5 es de +0,225, con un intervalo del
+  95 % de +0,146 a +0,304 (remuestreo pareado por descripción). Mejoran 43, empeoran 8 y
+  quedan igual 8.
+- **Con ubicación (`hybrid`), no se nota que el modelo mejore la búsqueda.** La
+  descripción tal cual llega a 0,817 y el modelo, a 0,827. Esa diferencia, +0,010 (de
+  -0,065 a +0,084), no se distingue del ruido: mejoran 20, empeoran 20 y quedan igual 19.
+  Tampoco en dev (-0,033, de -0,141 a +0,067) ni en test (+0,078, de -0,011 a +0,185).
+  Con el híbrido anterior la diferencia era mayor, +0,055, y tampoco se distinguía (de
+  -0,021 a +0,129).
+- Esa media junta dos casos. En las 41 descripciones en las que el buscador ya lee bien el
+  oficio, y trae a todos los trabajadores de ese oficio, el modelo resta: de 0,922 a
+  0,852, más de la mitad por sus dos errores de oficio (abajo). En las otras 18, que no lo
+  lee o lo lee mal (solo `ele-09`), suma: de 0,577 a 0,771. Es una lectura hecha después
+  de medir: una regla que salga de aquí necesita descripciones nuevas.
+- Con `tfidf`, frente a las reglas, que buscan la descripción entera con el oficio como
+  filtro, el NDCG@5 sube poco (de 0,746 a 0,796) y el Recall@10 mucho (de 0,612 a 0,817):
+  las búsquedas del modelo devuelven más trabajadores (5,9 de media frente a 5,1).
   Probablemente porque 45 de sus 59 consultas empiezan por el nombre del oficio
   («plomero», «pintor»), que el motor añade a cada biografía; no lo he medido aparte.
 
@@ -399,7 +416,8 @@ Dónde se pierde, con el modelo y `tfidf`:
 - Un oficio equivocado se convierte en una búsqueda sin nadie útil, porque el filtro
   deja fuera a todos los que sirven: `mas-01` (el pañete que se cae, que el modelo
   manda al pintor) y `pai-03` (resanar y pintar, que manda al albañil) dan 0. Son sus
-  dos únicos errores de oficio en estas 59.
+  dos únicos errores de oficio en estas 59. Con `hybrid` también dan 0, y son las dos en
+  las que más pierde frente a la descripción tal cual, que da 0,921 y 0,932.
 - Palabras que las biografías no usan. 8 consultas empiezan por «mason», el código
   interno, en vez de «albañil». `oth-08` (la llave partida en el candado) no recibe
   ningún cerrajero: de «cerrajería candado patio» solo casa «patio», y salen un

@@ -7,6 +7,7 @@ No database, no model and no network.
 import json
 from dataclasses import replace
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 from django.test import SimpleTestCase
@@ -97,7 +98,13 @@ class VectorTests(SimpleTestCase):
 
 
 class OfflineEngineTests(SimpleTestCase):
-    """The copy of the engine the vectors are compared with is the engine."""
+    """
+    The copy of the engine the vectors are compared with is the engine, and who
+    competes in its hybrid list. The filters of that list need a database:
+    test_recommendation_engine.py.
+    """
+
+    BREAKER = 'el breaker se baja a cada rato'  # asks for an electrician
 
     @classmethod
     def setUpClass(cls):
@@ -106,18 +113,57 @@ class OfflineEngineTests(SimpleTestCase):
         cls.queries = load_queries()
 
     def test_the_hybrid_formula_is_the_one_of_the_engine(self):
-        """Over the workers TF-IDF finds, hybrid_scores gives the engine's own list."""
+        """
+        hybrid_scores gives the engine's own list over the ones who compete in it:
+        those TF-IDF finds and, if the query asks for a trade, everyone of that trade.
+        """
         for query in self.queries:
             similarities = self.engine.similarities(query.text)
             found = {worker for worker, _ in self.engine.rank(query.text, 'tfidf', CANDIDATES)}
+            of_the_trade = self.engine.professions == self.engine.trade(query.text)
             ours = best_first(
                 self.engine.hybrid_scores(query.text, similarities), self.engine.worker_ids,
-                [worker in found for worker in self.engine.worker_ids],
+                [worker in found or same for worker, same in zip(self.engine.worker_ids, of_the_trade)],
             )[:TOP_N]
             engine = self.engine.rank(query.text, 'hybrid', TOP_N)
             with self.subTest(query=query.id):
                 self.assertEqual([worker for worker, _ in ours], [worker for worker, _ in engine])
                 np.testing.assert_allclose([s for _, s in ours], [s for _, s in engine])
+
+    def test_everyone_of_the_trade_competes_without_a_word_in_common(self):
+        electricians = [worker.id for worker in load_workers() if worker.profession == 'ELECTRICIAN']
+        found = [worker for worker, _ in self.engine.rank(self.BREAKER, 'tfidf', TOP_N)]
+        self.assertEqual((len(electricians), len(found)), (7, 1))
+
+        ranking = [worker for worker, _ in self.engine.rank(self.BREAKER, 'hybrid', TOP_N)]
+        self.assertCountEqual(ranking, electricians)  # all of them, and nobody twice
+        self.assertEqual(ranking[0], found[0])
+
+    def test_without_a_trade_the_list_is_the_one_of_before(self):
+        """Only the workers TF-IDF finds compete: the others are not even read."""
+        queries = [query for query in self.queries if self.engine.trade(query.text) is None]
+        self.assertTrue(queries)
+        with mock.patch.object(self.engine, '_workers_of_profession') as others:
+            for query in queries:
+                found = {worker for worker, _ in self.engine.rank(query.text, 'tfidf', CANDIDATES)}
+                ranking = {worker for worker, _ in self.engine.rank(query.text, 'hybrid', TOP_N)}
+                with self.subTest(query=query.id):
+                    self.assertLessEqual(ranking, found)
+        others.assert_not_called()
+
+    def test_who_enters_by_the_trade_has_an_explanation(self):
+        last = self.engine.get_recommendations(self.BREAKER, strategy='hybrid', top_n=TOP_N)[-1]
+        explanation = last['explanation']
+        self.assertEqual(explanation['matched_keywords'], [])
+        self.assertEqual(explanation['similarity_score'], 0)
+        self.assertEqual(explanation['score_breakdown']['tfidf_score'], 0)
+        self.assertEqual(explanation['score_breakdown']['profession_boost'], 0.3)
+
+    def test_only_the_workers_shown_are_explained(self):
+        """A trade can have many workers, and explaining each one is the slow part."""
+        with mock.patch.object(self.engine, '_explain_tfidf', return_value={}) as explain:
+            self.engine.rank(self.BREAKER, 'hybrid', 3)
+        self.assertEqual(explain.call_count, 2)  # the first of the three comes from TF-IDF
 
     def test_the_trade_names_are_the_ones_the_engine_indexes(self):
         with translation.override('es'):

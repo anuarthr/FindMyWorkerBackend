@@ -8,6 +8,7 @@ Cubre:
     - Estrategias de ranking (tfidf, fallback, hybrid)
     - Detección de profesiones
     - Explicabilidad (XAI)
+    - Quién compite en el híbrido cuando la consulta pide un oficio, y sus filtros
     - La señal de los perfiles borra el modelo guardado con la clave que usa el motor
 """
 
@@ -17,6 +18,7 @@ from django.core.cache import cache
 from django.test import SimpleTestCase, TestCase
 from django.contrib.auth import get_user_model
 from django.contrib.gis.geos import Point
+from django.urls import reverse
 from users.models import WorkerProfile
 from users.services import RecommendationEngine
 from users.signals import invalidate_recommendation_cache
@@ -563,6 +565,111 @@ class RecommendationEngineEdgeCasesTestCase(TestCase):
         except ValueError as e:
             # Error esperado: no hay trabajadores con bio
             self.assertIn('biografía', str(e).lower())
+
+
+class HybridTradeCandidatesTests(TestCase):
+    """
+    Si la consulta pide un oficio, el híbrido puntúa a todos los trabajadores de ese
+    oficio, también a los que no comparten ninguna palabra con ella. Aquí se prueba que
+    esa lectura de la base respeta los filtros; la lista, sin base de datos, en
+    test_search_vectors.py.
+    """
+
+    QUERY = 'el breaker se baja a cada rato'  # pide electricista
+    HERE = {'latitude': 4.7110, 'longitude': -74.0721}
+
+    def setUp(self):
+        self.shares = self.worker('comparte@test.com', 'Cambio breakers y tableros viejos.', '3.0')
+        self.near = self.worker('cerca@test.com', 'Cableado y lámparas para apartamentos.', '4.8')
+        # Un grado de latitud: a unos 111 km.
+        self.far = self.worker('lejos@test.com', 'Instalo reflectores en fincas.', '4.6', latitude=5.7110)
+        self.plumber = self.worker('plomero@test.com', 'Destapo cañerías y sanitarios.', '5.0', 'PLUMBER')
+        self.engine = RecommendationEngine()
+        self.engine.train_model(force_retrain=True)
+        self.addCleanup(self.engine.invalidate_cache)
+
+    def worker(self, email, bio, rating, profession='ELECTRICIAN', latitude=4.7110):
+        user = User.objects.create_user(email=email, password=None, role='WORKER')
+        profile, _ = WorkerProfile.objects.update_or_create(
+            user=user,
+            defaults=dict(
+                is_verified=True,
+                profession=profession,
+                bio=bio,
+                years_experience=5,
+                average_rating=Decimal(rating),
+                location=Point(-74.0721, latitude, srid=4326),
+            ),
+        )
+        return profile
+
+    def search(self, strategy='hybrid', top_n=10, **filters):
+        return self.engine.get_recommendations(self.QUERY, strategy=strategy, top_n=top_n, filters=filters)
+
+    def found(self, **kwargs):
+        return [result['worker'] for result in self.search(**kwargs)]
+
+    def test_everyone_of_the_trade_competes(self):
+        self.assertEqual(self.found(strategy='tfidf'), [self.shares])
+        # Los tres electricistas, una vez cada uno, y nadie de otro oficio.
+        self.assertCountEqual(self.found(), [self.shares, self.near, self.far])
+
+    def test_who_enters_by_the_trade_has_an_explanation(self):
+        explanation = next(r for r in self.search() if r['worker'] == self.near)['explanation']
+        self.assertEqual(explanation['matched_keywords'], [])
+        self.assertEqual(explanation['score_breakdown']['tfidf_score'], 0)
+        self.assertEqual(explanation['score_breakdown']['profession_boost'], 0.3)
+
+    def test_the_api_says_who_is_there_for_their_trade(self):
+        """explanation es el texto que enseña la tarjeta del frontend."""
+        response = self.client.post(
+            reverse('worker-recommend'), {'query': self.QUERY, 'strategy': 'hybrid'},
+            content_type='application/json',
+        )
+        texts = {row['id']: row['explanation'] for row in response.json()['recommendations']}
+        self.assertIn('coincide con: breaker', texts.pop(self.shares.pk))
+        self.assertEqual(texts, {
+            self.near.pk: '49% relevante - coincide por su oficio',
+            self.far.pk: '48% relevante - coincide por su oficio',
+        })
+
+    def test_unverified_inactive_and_other_roles_stay_out(self):
+        """update() no manda señales: el modelo entrenado antes del cambio los sigue conociendo."""
+        profile = WorkerProfile.objects.filter(pk=self.near.pk)
+        user = User.objects.filter(pk=self.near.user_id)
+        for rows, field, value, original in (
+            (profile, 'is_verified', False, True),
+            (user, 'role', 'CLIENT', 'WORKER'),
+            (user, 'is_active', False, True),
+        ):
+            with self.subTest(field=field):
+                rows.update(**{field: value})
+                self.assertCountEqual(self.found(), [self.shares, self.far])
+                rows.update(**{field: original})
+        self.assertIn(self.near, self.found())
+
+    def test_min_rating(self):
+        self.assertEqual(self.found(min_rating=4.7), [self.near])
+
+    def test_distance(self):
+        results = self.search(**self.HERE, max_distance_km=20)
+        self.assertCountEqual([r['worker'] for r in results], [self.shares, self.near])
+        near = next(r for r in results if r['worker'] == self.near)
+        self.assertEqual(near['explanation']['score_breakdown']['proximity_boost'], 0.1)
+
+    def test_a_profession_filter_wins_over_the_trade_of_the_query(self):
+        self.assertEqual(self.found(profession='PLUMBER'), [])
+        self.assertCountEqual(self.found(profession='ELECTRICIAN'), [self.shares, self.near, self.far])
+
+    def test_top_n(self):
+        everyone = self.search()
+        scores = [result['score'] for result in everyone]
+        self.assertEqual(scores, sorted(scores, reverse=True))
+        self.assertEqual(self.found(top_n=2), [result['worker'] for result in everyone[:2]])
+
+    def test_a_worker_the_model_does_not_know_waits_for_the_next_training(self):
+        self.worker('nuevo@test.com', 'Pongo timbres y porteros.', '5.0')
+        self.assertCountEqual(self.found(), [self.shares, self.near, self.far])
 
 
 class DetectProfessionWithoutAccentsTests(SimpleTestCase):
