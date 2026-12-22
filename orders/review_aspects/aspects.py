@@ -71,3 +71,14 @@ def reading(sentences, answers):
         return Reading(NONE)
     scores = [score if answer == label else -1 for answer, score in answers]
     return Reading(label, sentences[scores.index(max(scores))])
+
+
+def together(first, second):
+    """
+    The Reading of two readers that check each other: badly if either of them
+    says so, well only if both do. To say well of somebody a review complains
+    about is the error that does the most harm.
+    """
+    if BAD in (first.label, second.label):
+        return first if first.label == BAD else second
+    return first if first.label == second.label else Reading(NONE)

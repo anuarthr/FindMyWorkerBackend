@@ -2,18 +2,20 @@
 What a review says of the worker (IA-06, orders/review_aspects): its reviews,
 how it splits them and the baseline CI holds it to. No database and no network.
 """
-import json
 from collections import Counter
-from pathlib import Path
+from dataclasses import replace
 
 from django.test import SimpleTestCase
 
 from orders.review_aspects import rules
-from orders.review_aspects.aspects import ASPECTS, BAD, GOOD, NONE, Reading, overall, reading, split_sentences
-from orders.review_aspects.dataset import KINDS, SPLITS, fingerprint, load
-from orders.review_aspects.evaluate import near_copies
-
-BASELINE_FILE = Path(__file__).resolve().parent / 'review_aspects' / 'baseline.json'
+from orders.review_aspects.aspects import (
+    ASPECTS, BAD, GOOD, NONE, Reading, overall, reading, split_sentences, together,
+)
+from orders.review_aspects.dataset import KINDS, SPLITS, Example, Mention, fingerprint, load
+from orders.review_aspects.evaluate import (
+    ALL, MODEL, answers, load_baseline, macro_f1, measure, near_copies, paired_bootstrap, right_sentences,
+)
+from orders.review_aspects.model import CONFIGS, mark_negation, train
 
 
 class SplitSentencesTests(SimpleTestCase):
@@ -60,6 +62,22 @@ class OneAnswerTests(SimpleTestCase):
         self.assertEqual(reading(sentences, [(NONE, 0.9)] * 3), Reading(NONE))
 
 
+class TogetherTests(SimpleTestCase):
+    good, bad, nothing = Reading(GOOD, 'Muy puntual.'), Reading(BAD, 'Llegó tarde.'), Reading(NONE)
+
+    def test_badly_if_either_says_so(self):
+        for first, second in ((self.good, self.bad), (self.bad, self.nothing), (self.bad, self.bad)):
+            with self.subTest(first=first, second=second):
+                self.assertEqual(together(first, second), self.bad)
+                self.assertEqual(together(second, first), self.bad)
+
+    def test_well_only_if_both_do(self):
+        self.assertEqual(together(self.good, self.good), self.good)
+        self.assertEqual(together(self.good, self.nothing), self.nothing)
+        self.assertEqual(together(self.nothing, self.good), self.nothing)
+        self.assertEqual(together(self.nothing, self.nothing), self.nothing)
+
+
 class ReviewsTests(SimpleTestCase):
     @classmethod
     def setUpClass(cls):
@@ -103,8 +121,7 @@ class ReviewsTests(SimpleTestCase):
 
     def test_the_test_split_is_the_one_that_was_fixed(self):
         """Fixing a label of test after seeing a score would make the score worthless."""
-        baseline = json.loads(BASELINE_FILE.read_text(encoding='utf-8'))
-        self.assertEqual(fingerprint('test'), baseline['test_fingerprint'])
+        self.assertEqual(fingerprint('test'), load_baseline()['test_fingerprint'])
 
     def test_no_training_review_is_a_near_copy_of_an_evaluation_one(self):
         pairs = near_copies(self.examples['train'], self.examples['dev'] + self.examples['test'])
@@ -146,3 +163,96 @@ class RulesTests(SimpleTestCase):
             'buen trato': Reading(NONE),
             'honradez': Reading(GOOD, 'Cobró lo acordado.'),
         })
+
+
+class ModelTests(SimpleTestCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.training, cls.dev = load('train'), load('dev')
+
+    def test_a_negation_marks_the_words_after_it(self):
+        self.assertEqual(mark_negation('Nunca llegó tarde, muy amable.'), 'nunca no_llego no_tarde muy amable')
+        self.assertEqual(mark_negation('Sin embargo llegó tarde'), 'sin_embargo llego tarde')
+        self.assertEqual(
+            mark_negation('no uno dos tres cuatro cinco seis'),
+            'no no_uno no_dos no_tres no_cuatro no_cinco seis',
+        )
+
+    def test_the_sentence_it_shows_is_copied_from_the_review(self):
+        reader = train(self.training, CONFIGS[0])
+        for example in self.dev:
+            for read in (reader.read(example.text), rules.read(example.text)):
+                self.assertEqual(set(read), set(ASPECTS))
+                for aspect, (label, sentence) in ((a, (r.label, r.sentence)) for a, r in read.items()):
+                    with self.subTest(id=example.id, aspect=aspect):
+                        self.assertEqual(label == NONE, sentence == '')
+                        self.assertIn(sentence, example.text)
+        self.assertEqual(reader.read('👍'), {aspect: Reading(NONE) for aspect in ASPECTS})
+
+    def test_it_learns_from_its_labels(self):
+        """Trained with the labels of other reviews, the same model falls apart: the score is not luck."""
+        shuffled = [
+            replace(example, mentions=tuple(
+                replace(mention, quote=split_sentences(example.text)[0])
+                # 5 and 486 have no common factor: all the reviews but two get the labels of another one.
+                for mention in self.training[i * 5 % len(self.training)].mentions
+            ))
+            for i, example in enumerate(self.training)
+        ]
+        scores = {
+            name: measure(self.dev, train(examples, CONFIGS[-1]))['macro_f1'][MODEL][ALL]
+            for name, examples in (('right', self.training), ('shuffled', shuffled))
+        }
+        self.assertLess(scores['shuffled'], 0.4, scores)
+        self.assertGreater(scores['right'], 0.7, scores)
+
+
+class ScoresTests(SimpleTestCase):
+    gold = [[BAD, NONE, NONE, GOOD], [BAD, NONE, NONE, GOOD], [GOOD, NONE, NONE, NONE], [NONE] * 4]
+    predicted = [[BAD, NONE, NONE, GOOD], [GOOD, NONE, NONE, GOOD], [GOOD, NONE, NONE, NONE], [NONE] * 4]
+
+    def test_macro_f1_by_hand(self):
+        self.assertEqual(macro_f1(self.gold, self.predicted), {
+            'puntualidad': 0.778,  # GOOD and BAD: one right and one wrong, 0.667 each. NONE: 1.
+            'limpieza': 0.333,  # NONE: 1. Nobody says well or badly: 0 each.
+            'buen trato': 0.333,
+            'honradez': 0.667,  # GOOD and NONE: 1 each. BAD: 0.
+            ALL: 0.528,
+        })
+
+    def test_the_complaint_read_as_praise_is_counted(self):
+        counts = answers(self.gold, self.predicted)
+        self.assertEqual(counts['puntualidad'][BAD], {GOOD: 1, BAD: 1, NONE: 0})
+        self.assertEqual(counts['honradez'][BAD], {GOOD: 0, BAD: 0, NONE: 0})
+        self.assertEqual(counts[ALL], {
+            GOOD: {GOOD: 3, BAD: 0, NONE: 0}, BAD: {GOOD: 1, BAD: 1, NONE: 0}, NONE: {GOOD: 0, BAD: 0, NONE: 11},
+        })
+
+    def test_the_bootstrap_of_the_same_answers_is_zero(self):
+        intervals = paired_bootstrap(self.gold, self.predicted, self.predicted, samples=50)
+        self.assertEqual(set(map(tuple, intervals.values())), {(0.0, 0.0)})
+
+    def test_the_bootstrap_by_hand(self):
+        """With five equal reviews every resample is the same, and the interval is the difference."""
+        gold = [[BAD, GOOD, NONE, NONE]] * 5
+        wrong = [[GOOD, GOOD, NONE, NONE]] * 5
+        self.assertEqual(paired_bootstrap(gold, gold, wrong, samples=50), {
+            'puntualidad': [0.333, 0.333],  # BAD is right, 1/3, against nothing right, 0.
+            'limpieza': [0.0, 0.0],
+            'buen trato': [0.0, 0.0],
+            'honradez': [0.0, 0.0],
+            ALL: [0.083, 0.083],
+            'bad_as_bad': [1.0, 1.0],
+            'bad_as_good': [-1.0, -1.0],
+        })
+
+    def test_a_right_answer_can_show_the_wrong_sentence(self):
+        example = Example(
+            'x', 'dev', 'directa', 'Llegó tarde. Cobró caro.', (Mention('puntualidad', BAD, 'Llegó tarde'),),
+        )
+        nothing = {aspect: Reading(NONE) for aspect in ASPECTS}
+        readings = [
+            {**nothing, 'puntualidad': Reading(BAD, sentence)} for sentence in ('Llegó tarde.', 'Cobró caro.')
+        ]
+        self.assertEqual(right_sentences([example] * 2, readings), {'right': 1, 'of': 2})
