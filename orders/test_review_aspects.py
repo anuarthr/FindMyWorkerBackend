@@ -8,11 +8,12 @@ from pathlib import Path
 
 from django.test import SimpleTestCase
 
+from orders.review_aspects import rules
 from orders.review_aspects.aspects import ASPECTS, BAD, GOOD, NONE, Reading, overall, reading, split_sentences
-from orders.review_aspects.dataset import KINDS, fingerprint, load
+from orders.review_aspects.dataset import KINDS, SPLITS, fingerprint, load
+from orders.review_aspects.evaluate import near_copies
 
 BASELINE_FILE = Path(__file__).resolve().parent / 'review_aspects' / 'baseline.json'
-EVALUATION = ('dev', 'test')
 
 
 class SplitSentencesTests(SimpleTestCase):
@@ -63,7 +64,7 @@ class ReviewsTests(SimpleTestCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        cls.examples = {split: load(split) for split in EVALUATION}
+        cls.examples = {split: load(split) for split in SPLITS}
         cls.everything = [example for examples in cls.examples.values() for example in examples]
 
     def test_ids_and_texts_are_unique(self):
@@ -93,7 +94,7 @@ class ReviewsTests(SimpleTestCase):
                     self.assertNotEqual(example.mentions, ())
 
     def test_every_answer_has_enough_reviews(self):
-        for split, least in {'dev': 10, 'test': 20}.items():
+        for split, least in {'train': 40, 'dev': 10, 'test': 20}.items():
             counts = Counter((aspect, e.answer(aspect)) for e in self.examples[split] for aspect in ASPECTS)
             for aspect in ASPECTS:
                 for label in (GOOD, BAD):
@@ -104,3 +105,44 @@ class ReviewsTests(SimpleTestCase):
         """Fixing a label of test after seeing a score would make the score worthless."""
         baseline = json.loads(BASELINE_FILE.read_text(encoding='utf-8'))
         self.assertEqual(fingerprint('test'), baseline['test_fingerprint'])
+
+    def test_no_training_review_is_a_near_copy_of_an_evaluation_one(self):
+        pairs = near_copies(self.examples['train'], self.examples['dev'] + self.examples['test'])
+        self.assertEqual(
+            pairs, [], 'Rewrite the training review, never the evaluation one: the score would measure memory.',
+        )
+
+
+class RulesTests(SimpleTestCase):
+    def answer(self, text, aspect):
+        return rules.read(text)[aspect].label
+
+    def test_a_negation_turns_a_cue_around(self):
+        self.assertEqual(self.answer('Llegó tarde.', 'puntualidad'), BAD)
+        self.assertEqual(self.answer('Nunca llegó tarde.', 'puntualidad'), GOOD)
+        self.assertEqual(self.answer('No fue puntual.', 'puntualidad'), BAD)
+        self.assertEqual(self.answer('No vino.', 'puntualidad'), BAD)
+
+    def test_a_negation_stops_at_the_comma(self):
+        self.assertEqual(self.answer('No llegó tarde, amable y todo.', 'buen trato'), GOOD)
+
+    def test_not_every_no_is_a_negation(self):
+        self.assertEqual(self.answer('Es no solo puntual sino rápido.', 'puntualidad'), GOOD)
+        self.assertEqual(self.answer('Sin embargo fue grosero.', 'buen trato'), BAD)
+
+    def test_what_was_done_with_the_dirt_counts_more_than_the_dirt(self):
+        self.assertEqual(self.answer('Recogió la basura.', 'limpieza'), GOOD)
+        self.assertEqual(self.answer('No recogió la basura.', 'limpieza'), BAD)
+        self.assertEqual(self.answer('Quedó polvo en la sala.', 'limpieza'), BAD)
+
+    def test_somebody_else_does_not_count(self):
+        self.assertEqual(self.answer('El vecino fue grosero.', 'buen trato'), NONE)
+
+    def test_it_shows_the_sentence(self):
+        text = 'Trabaja muy bien, pero llegó dos horas tarde. Cobró lo acordado.'
+        self.assertEqual(rules.read(text), {
+            'puntualidad': Reading(BAD, 'pero llegó dos horas tarde.'),
+            'limpieza': Reading(NONE),
+            'buen trato': Reading(NONE),
+            'honradez': Reading(GOOD, 'Cobró lo acordado.'),
+        })
