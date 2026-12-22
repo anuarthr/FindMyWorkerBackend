@@ -466,7 +466,7 @@ Avg latency = Σ(response_time_ms) / total_queries
 
 Las cifras que había aquí (P@5 entre 0.60 y 0.82, MRR entre 0.70 y 0.90, CTR y latencia) eran estimaciones: nunca se midieron. Ahora hay una evaluación offline reproducible en `users/search_eval/`, con 100 consultas y 46 trabajadores ficticios y relevancia graduada de 0 a 2. Su README explica los datos, la regla de relevancia y cómo repetir la medición.
 
-Medido el 22 de diciembre de 2026 sobre el commit `46aaa08` (100 consultas, top_n=10, sin ubicación del cliente). TF-IDF y el híbrido, sin base de datos; la columna del fallback es la que se midió con PostGIS el 9 de diciembre sobre `9eb8b52`, porque nada de lo que usa ha cambiado:
+Medido con PostGIS el 22 de diciembre de 2026 sobre el commit `46aaa08` (100 consultas, top_n=10, sin ubicación del cliente):
 
 | Métrica | TF-IDF | Fallback | Híbrido |
 |---------|--------|----------|---------|
