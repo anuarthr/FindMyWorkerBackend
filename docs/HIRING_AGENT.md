@@ -4,10 +4,10 @@ La persona cuenta qué necesita. El agente busca, compara y propone hasta tres t
 razón para cada uno y el borrador de la solicitud. No contrata: la persona elige y confirma.
 
 Estado (2026-12-22): está el núcleo, con sus escenarios, una línea base sin modelo y la medición con un
-modelo real. En test, `a3` completó 7 de 8. En dev, `a4` completó 12 de 16, y podía decir que alguien cumple
-lo pedido cuando su reseña no lo dice (`d15`). La versión actual, `a5`, intenta corregirlo y todavía no se ha
-medido. Las reglas sin modelo, que ahora también juzgan las reseñas, completan 13 de 16 en dev y 6 de 8 en
-test: es lo que `a5` tiene que superar. Desde el 2026-12-23 tiene endpoints, conectados al buscador y a las
+modelo real. En dev, la versión actual, `a5`, completó 14 de 16 y acertó los 8 veredictos sobre reseñas. Las
+reglas sin modelo, que también las leen, completan 13 y aciertan 7. Es una sola pasada, sobre los escenarios
+con los que se ajusta el agente: no demuestra que el modelo gane. En test, la última cifra es de `a3`, 7 de 8,
+y otra necesita escenarios nuevos. Desde el 2026-12-23 tiene endpoints, conectados al buscador y a las
 reseñas reales (`docs/AGENT_API.md`). Nacen apagados; la pantalla va aparte, en la web.
 
 | Fichero | Qué hace |
@@ -94,8 +94,9 @@ python manage.py evaluate_agent --mode model --split dev --json a5.json --resume
 ```
 
 Con `--json` guarda cada escenario al terminarlo. Si el proveedor pide esperar más de dos minutos, que es lo que
-hace con el límite diario, se para y lo dice; `--resume` sigue otro día sin repetir lo que ya se pagó. Antes
-esperaba: la pasada de `a4` tardó más de cinco horas y solo guardaba al final.
+hace con el límite diario, o si no hay conexión, se para y lo dice: el escenario a medias queda sin resultado,
+no como un fallo. `--resume` sigue otro día sin repetir lo que ya se pagó. Antes esperaba: la pasada de `a4`
+tardó más de cinco horas y solo guardaba al final.
 
 ### Línea base: las reglas
 
@@ -137,6 +138,8 @@ quejas. Aun así es el listón justo, porque es lo que habría sin ningún model
 | `gpt-oss-20b`, `a2` | 10 de 12 | 21 | 2 | 1 | 2 |
 | `gpt-oss-20b`, `a3` | 10 de 12 | 21 | 2 | 1 | 0 |
 | `gpt-oss-20b`, `a4` | 10 de 12 | 17 | 0 | 0 | 0 |
+| Reglas, con el código de `a5` | 10 de 12 | 23 | 2 | 0 | 0 |
+| `gpt-oss-20b`, `a5` | 11 de 12 | 22 | 2 | 0 | 0 |
 
 Con `a1` empatan en el total y no fallan en lo mismo. El modelo resuelve `d12` (ordenar por precio), que las
 reglas no pueden, y falla en tres:
@@ -258,7 +261,7 @@ Lo que se ve en las conversaciones y no en la tabla:
 - En `d12` el proveedor contestó con un HTTP 400 y el reintento salió bien. Es la primera vez que actúa con
   un modelo real.
 
-### La versión `a5`, sin medir
+### La versión `a5`
 
 Cambia dos cosas, por lo que se vio en `a4`:
 
@@ -283,7 +286,7 @@ sus cuatro aspectos, contado el 2026-12-22 con las listas de `2ca23d4`:
 | que no hay datos, y acierta | no habla de eso | 22 de 623 |
 
 Casi no se le escapa un «cumple» falso, pero manda mirar otra vez casi la mitad de los ciertos. Como alarma,
-eso cuesta una llamada más; como juez, tiraría esos elogios. Un «no cumple» no se revisa, porque las listas
+eso cuesta una o dos llamadas más; como juez, tiraría esos elogios. Un «no cumple» no se revisa, porque las listas
 tampoco ven casi la mitad de las quejas y volverían muchos bien puestos. Se usan las listas solas: con el
 modelo entrenado al lado se encuentran más quejas (72 de 100, no 54), pero volverían 62 de los 93 «cumple»
 ciertos.
@@ -293,8 +296,45 @@ veredictos equivocados y en ninguno de los cinco correctos. Si el modelo insisti
 la persona quedarían igual. Los casos ya se conocían al escribirla: dice que salta donde debía, no cuánto
 acierta.
 
-Falta lo que en seco no se ve: si el modelo rectifica cuando se le avisa, y si con los oficios nombrados deja
-de preguntar.
+Una pasada por los 16 escenarios de dev el 2026-12-22, con el código del commit «send doubtful verdicts back
+for a second look»: 36 llamadas al modelo y 51.411 tokens. Se hizo en dos partes por el límite diario del
+proveedor: `d15` y `d16`, dos horas y media después. Un intento intermedio, sin conexión, no llegó al modelo.
+Las reglas, con ese mismo código.
+
+| Quién decide | Los 12 primeros | Los 4 nuevos | Total | Veredictos | Llamadas a herramientas | De más | Rechazadas | Devueltas |
+|---|---|---|---|---|---|---|---|---|
+| Reglas | 10 | 3 | 13 de 16 | 7 de 8 | 32 | 2 | 0 | 0 |
+| `gpt-oss-20b`, `a5` | 11 | 3 | 14 de 16 | 8 de 8 | 32 | 4 | 1 | 2 |
+
+Un escenario y un veredicto de diferencia en una sola pasada no dicen que el modelo gane. El modelo completa
+`d04`, `d12` y `d14`, que las reglas no; las reglas completan `d09` y `d16`, que el modelo no.
+
+Lo que se arregló:
+
+- `d15`: dice que no hay datos de ninguno de los dos electricistas, y sale el aviso. Acertó a la primera, así
+  que no fue por la alarma. Lo más probable es que ayudara la definición de puntualidad, que desde `a5`
+  acompaña a los resultados de la búsqueda.
+- `d06`: aquí sí actuó la alarma. El modelo volvió a decir que no había datos de la plomera que «se demoró un
+  poco en llegar», el código le devolvió la propuesta y contestó que no cumple, con esa frase como prueba.
+- `d10`, `d11` y `d14`: con los oficios nombrados propone al cerrajero, al técnico de neveras y a los
+  jardineros.
+
+Lo que falla, `d09` y `d16`, es un error de esta versión. El modelo pregunta en qué zona de Santa Marta es el
+trabajo, en vez de buscar. Al reescribir la primera instrucción se perdió «no los preguntes», que hablaba de la
+zona y del presupuesto y que entró en `a2` justo por eso. Sin esas palabras preguntó la zona en 3 de los 28
+escenarios medidos (`a1` y `a5`); con ellas, en ninguno de 48 (`a2`, `a3` y `a4`, contando test).
+
+Lo que se ve en las conversaciones y no en la tabla:
+
+- La alarma saltó dos veces y una era falsa: en `d15`, a las listas les suena a impuntual quien «tuvo que volver
+  al otro día». El modelo mantuvo su respuesta, como debía, pero antes contestó con un mensaje que nombraba a los
+  trabajadores, y el código lo rechazó. La propuesta quedó igual; el escenario necesitó dos llamadas más y gastó
+  el doble de tokens que con `a4` (8.317, no 4.167).
+- En `d04` volvió a buscar antes de preguntar, como en `a3`, y leyó reseñas que nadie había pedido. De ahí
+  salen dos de las cuatro llamadas de más.
+- En `d10` inventó una reseña («Siempre llega puntual y con herramientas completas»). No llegó a la propuesta,
+  igual que las dos de `a4`: el código solo mira esos campos cuando la persona pidió algo que está en las
+  reseñas.
 
 Los escenarios y las palabras con las que el buscador de mentira encuentra a cada trabajador los escribió
 Claude (un modelo de lenguaje de Anthropic) el 2026-12-21, después de escribir las reglas. Tras la
@@ -304,7 +344,9 @@ no dicen cómo le iría con clientes reales.
 
 ## Lo que falta
 
-1. Medir `a5` en dev con el modelo real. Para la cifra final hacen falta escenarios de test nuevos.
+1. Devolver «no los preguntes» a las instrucciones (`d09` y `d16`) y que la alarma pida llamar otra vez a
+   `proponer_opciones` (`d15`). Es otra versión, así que hay que volver a medir en dev. Para la cifra final
+   hacen falta escenarios de test nuevos.
 2. El paso de la persona: elegir, editar la descripción y confirmar. Ahí, y solo ahí, se crea la orden,
    con el serializer de siempre.
 3. Lo que falta en la aplicación (`docs/AGENT_API.md`).
