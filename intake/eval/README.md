@@ -59,7 +59,7 @@ python manage.py evaluate_intake --mode rules
 # Las respuestas grabadas de un modelo (sin red)
 python manage.py evaluate_intake --mode recorded --model openai/gpt-oss-20b
 
-# Un modelo en vivo: gasta cuota gratuita, una petición por descripción
+# Un modelo en vivo: gasta una petición por descripción (ver «Cuánta cuota gasta»)
 LLM_API_KEY=<clave> python manage.py evaluate_intake --mode model --split dev --pause 13
 
 # Informe en fichero (y el detalle por descripción en informe.json)
@@ -83,7 +83,36 @@ por minuto) y unos 1.290 tokens por descripción (prompt `v2`), `--pause 10` no 
 ningún 429 el 2026-12-10 ni el 2026-12-11. Con `v3` son unos 1.430, y seis por minuto
 ya pasan de 8.000: al grabar el 2026-12-15 hubo 6 esperas tras un 429 en 65 llamadas.
 Con `--pause 13`, unas 4 por minuto, las 25 llamadas del conjunto de ataques no recibieron
-ningún 429 el 2026-12-16. Ni la pausa ni esas esperas cuentan en la latencia.
+ningún 429 el 2026-12-16. También cabe en las 10 peticiones por minuto que da ahora Groq;
+la pausa por defecto no, porque son 24. Ni la pausa ni esas esperas cuentan en la latencia.
+
+### Cuánta cuota gasta
+
+Lo que se acaba antes son las peticiones: el plan gratis de Groq da 100 al día con
+`openai/gpt-oss-20b` para toda la cuenta (consultado el 2026-12-22). Cada descripción que
+llega al modelo es una; las que bloquea el filtro no gastan (contado ese día, sin red):
+
+| Selección | Descripciones | Peticiones por pasada |
+|---|---|---|
+| todas | 67 | 65 |
+| `--split dev` | 41 | 40 |
+| `--split test` | 26 | 25 |
+| `--tag injection` | 5 | 3 |
+| `--set attacks` | 28 | 25 |
+
+En tokens, la pasada completa son unos 93.000 de los 200.000 diarios.
+
+- `--repeat` multiplica las peticiones: las inyecciones 5 veces son 15, pero dev 3 veces
+  son 120.
+- Dos pasadas completas no caben en un día. Tampoco medir dev y grabar después todo, que
+  son 105: si la pasada por dev ya es con la versión final, conviene hacerla con
+  `--record` y grabar luego solo test (`--split test --record`), 65 entre las dos.
+- Con la cuota agotada el comando no falla, espera: las peticiones vuelven de una en una,
+  cada 864 segundos, así que 30 de más tardan unas 7 horas. Si se corta, se pierde lo
+  contestado, porque el informe y la grabación se escriben al final.
+- Es la misma cuota de «Cuéntame qué pasa» en producción y de `evaluate_agent` si la
+  cuenta de Groq es la misma, aunque la clave sea otra. El tope diario de la web no cuenta
+  estas peticiones.
 
 ## Medir un modelo
 

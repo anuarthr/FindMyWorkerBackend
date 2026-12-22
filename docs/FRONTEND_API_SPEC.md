@@ -1301,7 +1301,7 @@ GET /api/admin/ai-quality/?date_from=2026-11-16&date_to=2026-12-15&prompt_versio
     "usage": {"model_calls": 6, "turned_away": 1, "prompt_tokens": 4450, "completion_tokens": 1474, "total_tokens": 5924,
               "per_answer": {"answers": 3, "prompt": 1100.0, "completion": 150.0, "total": 1250.0}},
     "daily": {
-      "limits": {"model_calls": 140, "tokens": 200000},
+      "limits": {"model_calls": 90, "tokens": 200000},
       "peak_model_calls": {"date": "2026-12-10", "value": 4},
       "peak_tokens": {"date": "2026-12-10", "value": 3304},
       "days_over_call_limit": 0, "days_over_token_quota": 0, "days_with_turned_away": 1,

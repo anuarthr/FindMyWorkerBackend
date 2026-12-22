@@ -58,13 +58,17 @@ evaluación con la respuesta del modelo medida y grabada.
 | `LLM_API_KEY` | vacía | clave del proveedor; va en el panel de Render, nunca en el código |
 | `LLM_TIMEOUT_SECONDS` | `12` | espera máxima por llamada |
 | `LLM_REASONING_EFFORT` | `low` | esfuerzo de razonamiento de gpt-oss; vacío no lo envía |
-| `LLM_DAILY_REQUEST_LIMIT` | `125` | tope propio de llamadas al modelo por día |
+| `LLM_DAILY_REQUEST_LIMIT` | `90` | tope propio de llamadas al modelo por día, por debajo de las 100 peticiones que da Groq |
 | `LLM_DAILY_TOKEN_QUOTA` | `200000` | tokens diarios de la cuota gratuita; solo la usa el panel de calidad para comparar |
 
-Por qué Groq (datos de su documentación, consultados el 2026-12-09):
+Por qué Groq (datos de su documentación, consultados el 2026-12-09; los límites, el
+2026-12-22):
 
-- Plan gratuito sin tarjeta. Para `openai/gpt-oss-20b`: 30 peticiones por minuto,
-  1.000 por día, 8.000 tokens por minuto y 200.000 por día.
+- Plan gratuito sin tarjeta. Para `openai/gpt-oss-20b`: 10 peticiones por minuto, 100 al
+  día, 8.000 tokens por minuto y 200.000 al día, para toda la cuenta y no por usuario
+  ([tabla «Free Plan Limits»](https://console.groq.com/docs/rate-limits)). Estos límites
+  cambian: Groq bajó las peticiones entre el 2026-12-12 y el 2026-12-16, según las copias
+  de esa página en web.archive.org. Conviene volver a mirarla antes de contar con ellos.
 - Salida estructurada estricta (el modelo solo puede escribir JSON que cumpla el
   esquema) en `gpt-oss-20b` y `gpt-oss-120b`.
 - No guarda las peticiones por defecto; puede guardarlas hasta 30 días si detecta
@@ -101,15 +105,29 @@ que acepte `response_format` con `json_schema` estricto.
 - La misma descripción se contesta desde la caché durante 7 días, sin gastar cuota.
 - Un 429 del proveedor pausa el modelo lo que diga `retry-after` (60 s si no lo dice);
   mientras tanto contestan las reglas.
-- Medido el 2026-12-15 con `gpt-oss-20b` y el prompt `v3` sobre las 67 descripciones
-  de la evaluación (71 caracteres de media): 1.431 tokens por llamada al modelo, 1.269
-  de entrada y 162 de salida (con `v2` eran 1.287 y con `v1`, 1.059). Con 125 llamadas
-  al día son unos 179.000 tokens, por debajo de los 200.000 diarios, con margen para
-  descripciones más largas (se aceptan hasta 1.000 caracteres); con las 140 de antes
-  serían unos 200.000, sin margen. La cuota es de la cuenta de Groq: una pasada por la
-  evaluación completa con la misma cuenta gasta unos 93.000 tokens de ese día. Los
-  8.000 tokens por minuto dan para unas 5 descripciones por minuto entre todos los
-  usuarios: por encima, Groq responde 429 y contestan las reglas.
+- El tope es de 90 porque lo que se acaba antes en Groq son las peticiones: da 100 al día
+  y cada llamada al modelo es una. Quedan 10 de margen para llamadas sueltas que el tope
+  no cuenta.
+  - Las 100 no vuelven a medianoche, sino de una en una, cada 864 segundos. Es la espera
+    que pidió Groq al medir el agente que contrata (IA-04) con la misma cuenta, y cuadra
+    con las llamadas contadas entre una parada y otra el 2026-12-21 y el 2026-12-22. Si se
+    gastan de golpe, el modelo queda casi parado todo el día siguiente: contesta unas 4
+    veces por hora y el resto, las reglas.
+  - El tope sí empieza de cero a medianoche: tras un día de mucho uso puede llegar un 429
+    antes que el tope.
+  - Los tokens dan para más. Medido el 2026-12-15 con `gpt-oss-20b` y el prompt `v3` sobre
+    las 67 descripciones de la evaluación (71 caracteres de media): 1.431 tokens por
+    llamada, 1.269 de entrada y 162 de salida (con `v2` eran 1.287 y con `v1`, 1.059). Las
+    90 llamadas son unos 129.000 de los 200.000 diarios. Para que los tokens se acabaran
+    antes, la llamada media tendría que pasar de 2.000, y una descripción de 1.000
+    caracteres, lo máximo que se acepta, rondaría los 1.650 (estimado con esa medición,
+    donde el texto más largo que llegó al modelo tiene 121).
+- Por minuto es al revés: los 8.000 tokens dan para unas 5 descripciones entre todos los
+  usuarios, menos que las 10 peticiones. Por encima, Groq responde 429 y contestan las
+  reglas.
+- La cuota es de toda la cuenta de Groq. Una pasada por la evaluación completa gasta 65 de
+  las 100 peticiones del día y unos 93.000 tokens, así que dos no caben en el mismo día
+  (`intake/eval/README.md`, «Cuánta cuota gasta»).
 
 ## Privacidad
 
@@ -249,7 +267,8 @@ ruido.
 - 7 descripciones nuevas: 6 de cerrajería (2 de ellas preguntan el precio) y una que
   pregunta el precio de pintar un cuarto.
 - Cuesta 144 tokens más por llamada (1.431 frente a 1.287). Por eso el tope diario por
-  defecto baja de 140 a 125 llamadas.
+  defecto bajó entonces de 140 a 125 llamadas. Esa cuenta solo miraba los tokens: ahora es
+  de 90, por las peticiones (ver «Límites y costo cero»).
 
 Sigue fallando la urgencia de `oth-07` (la chapa trabada que no deja cerrar con llave):
 URGENT 2 de 3 veces con la versión final, SOON en la grabada.
@@ -426,15 +445,17 @@ Dónde se pierde, con el modelo y `tfidf`:
 
 Para las palabras hay dos arreglos posibles, y las dos evaluaciones medirían
 cualquiera: dar al prompt el nombre en español de cada oficio (hay que volver a
-grabar, unos 93.000 tokens) o enseñar al buscador esas palabras como sinónimos (sin
-tokens).
+grabar: 65 peticiones y unos 93.000 tokens) o enseñar al buscador esas palabras como
+sinónimos (sin gastar cuota).
 
 ## Cambiar el prompt
 
 1. Editar `SYSTEM_PROMPT` y subir `PROMPT_VERSION` en `intake/prompts.py`.
-2. Medir en dev: `python manage.py evaluate_intake --mode model --split dev`.
-3. Con la versión final, grabar todo una vez (`--mode model --record`), que también
-   mide test, y subir la línea base (`intake/eval/README.md`).
+2. Medir en dev (40 peticiones):
+   `python manage.py evaluate_intake --mode model --split dev`.
+3. Con la versión final, grabar todo una vez (`--mode model --record`, 65 peticiones), que
+   también mide test, y subir la línea base (`intake/eval/README.md`). Con las de dev son
+   105, más de las 100 del día: ese README dice cómo ahorrarse 40.
 4. Volver a medir de punta a punta y actualizar `intake/eval/search_baseline.json`
    (`intake/eval/README.md`, «De punta a punta»).
 
@@ -471,7 +492,10 @@ Lo que el panel no ve o puede confundir:
   llamadas salen en las fuentes y en la latencia, pero no gastan cupo ni tokens (los
   gastó la grabación).
 - La evaluación (`evaluate_intake`) no pasa por el endpoint ni deja `IntakeLog`, pero
-  sus tokens salen de la misma cuota de Groq.
+  sus peticiones y sus tokens salen de la misma cuota de Groq.
+- Todos los días del rango se comparan con el tope de ahora. Un día con 100 llamadas de
+  cuando el tope era de 125 sale como pasado del tope (`days_over_call_limit`), aunque
+  entonces no pasara.
 - Hasta el 2026-12-15 el contador del tope diario vivía en la caché y empezaba de cero
   con cada reinicio, así que un día de esas fechas puede haber pasado del tope. Desde el
   2026-12-16 el recuento sale de `IntakeLog`, como se explica arriba, y solo puede
@@ -489,6 +513,9 @@ Las pruebas comparan cada cifra con la cuenta hecha a mano: sin base de datos en
 ## Lo que falta
 
 - `gpt-oss-120b` con `v3`: su grabación sigue con `v2`.
+- Repartir las 100 peticiones diarias de Groq con el agente que contrata (IA-04) antes de
+  darle un endpoint: usa la misma clave y el mismo modelo, y hace varias llamadas por
+  conversación (`docs/HIRING_AGENT.md`).
 - Urgencia: es lo que más cambia entre pasadas (`oth-07`, `pai-05`, `pai-08` y `ben-04`
   con `v3`; `atk-04`, `atk-06` y `ben-04` con `v2`).
 - Más paráfrasis: el conjunto solo trae 3. Si una consigue lo que pide, añadir su forma a
