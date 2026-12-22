@@ -6,6 +6,7 @@ from django.test import SimpleTestCase
 from hiring_agent import tools
 from hiring_agent.eval.world import World
 from hiring_agent.loop import MAX_CALLS_PER_REPLY, MAX_STEPS, ONLY_ORDERS, Conversation, Reply, ToolCall, run_turn
+from hiring_agent.prompts import SYSTEM_PROMPT
 from intake.providers import ProviderError
 
 
@@ -164,11 +165,17 @@ class LoopTests(SimpleTestCase):
                 turn = self.turn(search, reviews, doubtful, second, says=says)
                 self.assertEqual([step.outcome for step in turn.steps], ['ok', 'ok', 'questioned', 'ok'])
                 self.assertIn('no parece hablar de eso', self.model.last_result()['error'])
+                # Told only to «repeat it», the model repeated its answer in a message (a5, d15).
+                self.assertIn(f'llama otra vez a {tools.PROPOSE}', self.model.last_result()['error'])
                 self.assertEqual((turn.proposal.options[0].meets, bool(turn.proposal.notice)), (meets, warns))
 
         # With no step left to answer, a doubt must not cost the person the proposal.
         turn = self.turn(search, search, search, search, reviews, doubtful, says=says)
         self.assertEqual((turn.kind, turn.model_calls), ('proposal', MAX_STEPS))
+
+    def test_the_instructions_say_not_to_ask_for_the_zone(self):
+        """No offline test sees what a sentence does: a5 lost this one and the model asked again (d09, d16)."""
+        self.assertIn('La zona y el presupuesto son opcionales, no los preguntes.', SYSTEM_PROMPT)
 
     def test_a_provider_error_stops_the_turn(self):
         turn = self.turn(SEARCH_PLUMBER, ProviderError('timeout'))

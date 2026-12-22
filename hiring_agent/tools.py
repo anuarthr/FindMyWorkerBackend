@@ -419,7 +419,8 @@ def _ask_again(verdicts, evidence, quality):
         # Without the text of the reviews: here it would read as said by the application.
         raise SecondLook(
             f'Lee otra vez las reseñas antes de proponer: {"; ".join(doubts)}. {MEANING[quality]} '
-            'Si una reseña no lo dice claramente, manda sin_datos. Si tu respuesta era correcta, repítela.'
+            'Si una reseña no lo dice claramente, manda sin_datos. '
+            f'Después llama otra vez a {PROPOSE}, con la misma propuesta si era correcta.'
         )
 
 
