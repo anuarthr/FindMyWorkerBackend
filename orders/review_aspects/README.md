@@ -2,7 +2,7 @@
 
 Lee una reseña en español de Colombia y dice, para cada aspecto (puntualidad, limpieza, buen trato y honradez), si habla bien, si habla mal o si no lo menciona, y en qué frase. De «Trabaja muy bien, pero llegó dos horas tarde» saca: puntualidad, mal, por «pero llegó dos horas tarde»; los otros tres, no los menciona.
 
-Aquí se miden dos formas de hacerlo, sin llamar a ningún proveedor: un modelo pequeño entrenado en el proyecto y unas listas de palabras con negación. **La app todavía no usa ninguna.** Podrían ser la segunda opinión del agente que propone a quién contratar (IA-04), cuyo modelo ha puesto primero a un trabajador impuntual cuando la persona pidió a alguien puntual.
+Aquí se miden dos formas de hacerlo, sin llamar a ningún proveedor: un modelo pequeño entrenado en el proyecto y unas listas de palabras con negación. **La app todavía no usa ninguna.** El agente que propone a quién contratar (IA-04), que tampoco está conectado a la app, usa las listas como segunda opinión: su modelo ha puesto primero a un trabajador impuntual cuando la persona pidió a alguien puntual.
 
 Lo que salió, en test (204 reseñas):
 
@@ -210,12 +210,14 @@ Estos fallos ya se vieron. Quien cambie el modelo o las listas para arreglarlos 
 
 **El modelo solo, no.** Empata con las listas y lee más quejas como elogio. Si hubiera que quedarse con uno, serían las listas.
 
-**Los dos juntos, como alarma y no como juez.** El modelo del proveedor lee las reseñas con una herramienta (`hiring_agent/tools.py`) y el código no comprueba que las haya entendido: en el escenario `d06` leyó que alguien nunca llega a la hora y lo puso primero, aunque la persona quería a alguien puntual. Si la persona pide uno de estos aspectos y `together` encuentra una queja de ese aspecto en las reseñas de un trabajador propuesto, se le puede devolver la frase al modelo para que la mire otra vez, o enseñársela a la persona.
+**Los dos juntos, como alarma y no como juez.** El modelo del proveedor lee las reseñas con una herramienta (`hiring_agent/tools.py`) y el código no comprobaba que las hubiera entendido: en el escenario `d06` leyó que alguien nunca llega a la hora y lo puso primero, aunque la persona quería a alguien puntual. Si la persona pide uno de estos aspectos y `together` encuentra una queja de ese aspecto en las reseñas de un trabajador propuesto, se le puede devolver la frase al modelo para que la mire otra vez, o enseñársela a la persona.
 
 - **No para vetar.** En test saltó 33 veces en las 716 respuestas donde no había queja (4.6 %). A ese ritmo, y si las reseñas fueran independientes, en un trabajador sin quejas y con diez reseñas saltaría algo más de una vez de cada tres. Test tiene casos difíciles a propósito, así que con reseñas corrientes debería ser menos, pero no se ha medido.
 - **No para confirmar.** Cuando dice «habla bien» casi siempre acierta (31 de 32), pero solo reconoce 31 de los 93 elogios.
 
 Una comprobación suelta, el 2026-12-21, con 32 reseñas inventadas que ya estaban en el repositorio (24 del mundo de prueba del agente, 5 de la demo y 3 de las pruebas del servidor MCP), sin contar dos frases ambiguas («trabajo limpio y precio justo» y «cobra bien»): juntos encuentran las 5 quejas y los 12 elogios, con una falsa alarma («Bien, aunque tuvo que volver al otro día»). Las listas solas sacan lo mismo. Entre las 5 están las dos del impuntual de `d06`: «El mejor plomero, aunque llegó dos horas tarde» y «Eso sí, nunca llega a la hora». Son frases cortas y directas, y quien escribió los datos ya las había leído: dice que habría avisado en ese caso, no cuánto acierta.
+
+**Lo que se hizo (2026-12-22).** Desde su versión `a5`, el agente usa como alarma las listas solas, y no los dos juntos. También mira que la reseña que copia el modelo hable bien de lo pedido, y ahí juntos avisarían de más: solo reconocen 31 de los 93 elogios, y las listas, 50. Las cuentas están en `docs/HIRING_AGENT.md`.
 
 ## Lo que falta
 

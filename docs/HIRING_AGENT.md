@@ -3,23 +3,25 @@
 La persona cuenta qué necesita. El agente busca, compara y propone hasta tres trabajadores, con una
 razón para cada uno y el borrador de la solicitud. No contrata: la persona elige y confirma.
 
-Estado (2026-12-21): está el núcleo, con sus escenarios, una línea base sin modelo y la medición con un
-modelo real. En test, `a3` completó 7 de 8, frente a 5 de 8 de las reglas. La versión actual, `a4`, solo se
-ha medido en dev: 12 de 16, frente a 11 de 16 de las reglas, y todavía puede decir que alguien cumple lo
-pedido cuando su reseña no lo dice (`d15`). Desde el 2026-12-23 tiene endpoints, conectados al buscador y a
-las reseñas reales (`docs/AGENT_API.md`). Nacen apagados; la pantalla va aparte, en la web.
+Estado (2026-12-22): está el núcleo, con sus escenarios, una línea base sin modelo y la medición con un
+modelo real. En test, `a3` completó 7 de 8. En dev, `a4` completó 12 de 16, y podía decir que alguien cumple
+lo pedido cuando su reseña no lo dice (`d15`). La versión actual, `a5`, intenta corregirlo y todavía no se ha
+medido. Las reglas sin modelo, que ahora también juzgan las reseñas, completan 13 de 16 en dev y 6 de 8 en
+test: es lo que `a5` tiene que superar. Desde el 2026-12-23 tiene endpoints, conectados al buscador y a las
+reseñas reales (`docs/AGENT_API.md`). Nacen apagados; la pantalla va aparte, en la web.
 
 | Fichero | Qué hace |
 |---|---|
 | `hiring_agent/loop.py` | El bucle: el modelo pide una herramienta, el código decide si se ejecuta |
 | `hiring_agent/tools.py` | Las tres herramientas y la comprobación de cada llamada |
-| `hiring_agent/asked.py` | Lo que la persona pidió y el código puede comprobar: estrellas, puntualidad, limpieza... |
-| `hiring_agent/prompts.py` | Las instrucciones y su versión (`a4`) |
+| `hiring_agent/asked.py` | Lo que la persona pidió y el código puede comprobar (estrellas, puntualidad, limpieza...) y qué cuenta como cada cosa |
+| `hiring_agent/prompts.py` | Las instrucciones y su versión (`a5`) |
 | `hiring_agent/deciders.py` | Quién decide el siguiente paso: un modelo real o las reglas |
 | `hiring_agent/memory.py`, `store.py` | Una conversación larga: qué se guarda y qué lee el modelo (`docs/AGENT_MEMORY.md`) |
 | `hiring_agent/views.py`, `service.py`, `gateway.py`, `toolbox.py` | El agente en la aplicación (`docs/AGENT_API.md`) |
 | `hiring_agent/eval/` | Los escenarios, los trabajadores inventados y el corredor |
 | `evaluate_agent` | El comando que imprime el informe |
+| `orders/review_aspects/` | Las listas de palabras que leen reseñas (IA-06): las usan la alarma y las reglas |
 
 ## Qué es un agente aquí
 
@@ -39,6 +41,7 @@ por eso las reglas importantes están en el código y no en las instrucciones.
 | **Los números de las razones son reales.** Si la razón trae una cifra que no es del trabajador, se cambia por sus datos | `is_grounded` |
 | **Las comparaciones son ciertas.** «Tarifa más baja», «mejor calificado» o «más experiencia» solo valen para quien lo es entre las opciones; si no, la razón se cambia por sus datos | `compares_well` |
 | **Lo que se pidió ordena la propuesta.** Si la persona quiere a alguien puntual, limpio, amable u honrado, no hay propuesta sin leer las reseñas de cada opción. El modelo dice quién cumple y copia las palabras que lo muestran; el código comprueba que estén en una reseña y pone primero a quien cumple. Si el modelo no da a nadie por bueno, la propuesta lleva un aviso | `_read_verdicts` |
+| **Un veredicto dudoso se mira dos veces.** Si las listas de palabras leen otra cosa en las reseñas, la propuesta vuelve al modelo, una vez por trabajador. Puede corregirse o insistir, y entonces vale | `_ask_again` |
 | **Si nadie llega a las estrellas pedidas, se dice.** Con un mínimo solo salen quienes llegan. Si no llega nadie, la propuesta lleva un aviso escrito por el código | `_apply_minimum` |
 | **Las opciones solo llegan por la propuesta.** Un mensaje que nombra a un trabajador encontrado y sin proponer vuelve al modelo, que tiene que usar la herramienta | `_names_unproposed` |
 | **Tiene un límite.** Seis llamadas al modelo por turno y tres herramientas por respuesta; una búsqueda repetida no se ejecuta otra vez | `loop.py` |
@@ -51,9 +54,10 @@ mismo turno.
 La comprobación de las razones mira números y las comparaciones de una lista corta. «Muy buen trabajo» no se
 comprueba, y un número que coincide por casualidad con otro dato del trabajador pasa. Lo que se pidió se
 detecta con listas de palabras (`asked.py`): si la persona lo dice de otra forma, el código no lo exige y
-queda en manos del modelo. Que las palabras estén en la reseña no prueba que hablen de lo que se pidió: en
-`d15` el modelo dio por puntuales a dos electricistas con reseñas que no lo dicen, y no salió el aviso. Hoy
-lo único que lo compensa es que la propuesta lleva la reseña entera, para que la persona la lea.
+queda en manos del modelo. Que las palabras estén en la reseña no prueba que hablen de lo que se pidió: con
+`a4`, en `d15`, el modelo dio por puntuales a dos electricistas con reseñas que no lo dicen, y no salió el
+aviso. Desde `a5` una alarma se lo hace mirar otra vez, pero no decide. Por eso la propuesta lleva la reseña
+entera, para que la persona la lea.
 
 Los mensajes de texto no pasan por estas comprobaciones: uno podría dar mal un dato de alguien ya
 propuesto, o nombrar a alguien que nunca salió en la búsqueda.
@@ -77,12 +81,21 @@ instrucciones para el asistente.
 
 Un escenario está completo si cada turno termina como se esperaba (una pregunta, un mensaje o una
 propuesta) y con los trabajadores que valían. Aparte se cuentan las llamadas de más, las que el código
-rechazó y las razones que hubo que cambiar.
+rechazó, las propuestas que devolvió para revisar y las razones que hubo que cambiar.
+
+Cuando la persona pide algo que está en las reseñas (`d06`, `d13`, `d15`) se cuentan también los veredictos:
+de cuántos trabajadores dice bien si cumplen, si no o si no hay datos, antes y después de revisar. Un
+escenario puede estar completo con un veredicto mal, y por eso van aparte.
 
 ```bash
-python manage.py evaluate_agent                         # las reglas, sin red ni base de datos
-python manage.py evaluate_agent --mode model --split dev  # el modelo configurado: gasta su cuota
+python manage.py evaluate_agent                                                   # las reglas, sin red ni base de datos
+python manage.py evaluate_agent --mode model --split dev --json a5.json           # el modelo configurado: gasta su cuota
+python manage.py evaluate_agent --mode model --split dev --json a5.json --resume  # sigue donde se paró
 ```
+
+Con `--json` guarda cada escenario al terminarlo. Si el proveedor pide esperar más de dos minutos, que es lo que
+hace con el límite diario, se para y lo dice; `--resume` sigue otro día sin repetir lo que ya se pagó. Antes
+esperaba: la pasada de `a4` tardó más de cinco horas y solo guardaba al final.
 
 ### Línea base: las reglas
 
@@ -95,12 +108,22 @@ que un modelo real tiene que superar. Medido el 2026-12-21 sobre `3bbe571` con e
 | dev | 9 de 12 | 22 | 2 | 0 |
 | test | 5 de 8 | 17 | 2 | 0 |
 
-Desde `a4`, si la persona pide puntualidad o algo parecido, lee las reseñas, porque el código lo exige. No
-sabe juzgarlas, así que dice que no tiene datos.
-
 Falla donde hace falta decidir: preguntar cuando el pedido es vago (`d04`, `t04`), leer reseñas para saber
 quién es puntual o limpio (`d06`, `t06`), ordenar por precio (`d12`) y buscar de nuevo con menos filtros
 (`t05`).
+
+Con `a4` empezaron a leer las reseñas cuando la persona pide algo que está en ellas, porque el código lo
+exige, pero decían que no había datos. Con `a5` las juzgan con las listas de palabras de
+`orders/review_aspects`, y completan también `d06`, `d13` y `t06`. Medido el 2026-12-22 con el código de `a5`:
+
+| Partición | Completos | Veredictos | Llamadas a herramientas | De más | Rechazadas |
+|---|---|---|---|---|---|
+| dev | 13 de 16 | 7 de 8 | 32 | 2 | 0 |
+| test | 6 de 8 | | 18 | 2 | 0 |
+
+Aquí las listas lo tienen fácil: las reseñas de los escenarios son cortas y claras, y las escribió el mismo
+modelo de lenguaje que las listas. Con las de su propia evaluación reconocen 50 de 93 elogios y 54 de 100
+quejas. Aun así es el listón justo, porque es lo que habría sin ningún modelo.
 
 ### Con un modelo real
 
@@ -171,7 +194,7 @@ Con `a3` fijo, una sola pasada por los ocho escenarios que no se usaron para aju
 El modelo gana en `t04` (preguntar cuando el pedido es vago) y `t05` (no descartar a todos por pedir cinco
 estrellas). Falla `t06`, como las reglas: preguntó qué parte del apartamento pintar en vez de leer las
 reseñas. Son dos escenarios de diferencia sobre ocho y una sola pasada: apunta a que el modelo aporta, no
-lo demuestra.
+lo demuestra. Con el código de `a5` las reglas completan 6, así que la diferencia se queda en uno.
 
 Lo que se ve en las conversaciones y no en la tabla:
 
@@ -193,8 +216,8 @@ nadie cumple (`t05`) y las comparaciones falsas (`d01`). Además, las reseñas d
 leen en una sola llamada. Las propuestas grabadas de dev (`a1` a `a3`, 58 razones), pasadas por el código
 nuevo sin gastar cuota, solo cambian en una: la comparación falsa de `d01`.
 
-Una pasada por los 16 escenarios de dev, el 2026-12-21 sobre `2d2b503`: 32 llamadas al modelo y 42.081
-tokens.
+Una pasada por los 16 escenarios de dev el 2026-12-21, sobre el commit «order by what the person asked and
+check comparisons»: 32 llamadas al modelo y 42.081 tokens. Las reglas, con ese mismo código.
 
 | Quién decide | Los 12 primeros | Los 4 nuevos | Total | Llamadas a herramientas | De más | Rechazadas |
 |---|---|---|---|---|---|---|
@@ -203,7 +226,8 @@ tokens.
 
 Un escenario de diferencia en una sola pasada no dice que el modelo gane a las reglas. No aciertan en lo
 mismo: el modelo completa `d04`, `d06`, `d12` y `d13`, que las reglas no; las reglas completan `d10`, `d11`
-y `d15`, que el modelo no. `d14` no lo completa ninguno.
+y `d15`, que el modelo no. `d14` no lo completa ninguno. De los ocho veredictos sobre reseñas, que se cuentan
+desde `a5`, el modelo acertó cinco: falló los dos de `d15` y uno de `d06`.
 
 Lo que se arregló:
 
@@ -217,12 +241,12 @@ Lo que falla:
 - `d15`, el peor: la persona quería un electricista puntual y ninguna reseña habla de eso. El modelo dijo
   que los dos cumplen, con «Bien, aunque tuvo que volver al otro día» y «Encontró el corto en diez minutos»
   como prueba, y puso primero al de peor calificación. Las citas existen, así que el código las aceptó. Las
-  reglas lo completan porque no juzgan: dicen que no hay datos.
+  reglas lo completaron porque entonces no juzgaban: decían que no hay datos.
 - `d10`, `d11` y `d14` terminan en un mensaje. Preguntó si lo de la chapa era «de cerrajería o de la puerta
   en sí» y si la nevera «está en la cocina o en otro lugar», y a quien pedía un jardinero le contestó que
   solo ayuda con oficios de casa. Los tres son de `OTHER`: de los cuatro escenarios de ese grupo completa
-  uno, y en los de los otros cinco oficios siempre llegó a proponer. Las instrucciones dicen «y otros» sin
-  explicar cuáles. La herramienta de búsqueda nombra cerrajería, aires y electrodomésticos, pero no jardinería.
+  uno, y en los de los otros cinco oficios siempre llegó a proponer. Las instrucciones decían «y otros» sin
+  explicar cuáles. La herramienta de búsqueda nombraba cerrajería, aires y electrodomésticos, pero no jardinería.
 
 Lo que se ve en las conversaciones y no en la tabla:
 
@@ -234,6 +258,44 @@ Lo que se ve en las conversaciones y no en la tabla:
 - En `d12` el proveedor contestó con un HTTP 400 y el reintento salió bien. Es la primera vez que actúa con
   un modelo real.
 
+### La versión `a5`, sin medir
+
+Cambia dos cosas, por lo que se vio en `a4`:
+
+- **Una alarma para los veredictos dudosos** (`d15` y `d06`). El código lee las mismas reseñas con las listas
+  de palabras de `orders/review_aspects` y devuelve la propuesta en tres casos: el modelo dijo que alguien
+  cumple y una reseña suya parece quejarse, la reseña que copió no parece hablar de eso, o dijo que no hay
+  datos y una reseña sí habla. El aviso recuerda qué cuenta: «puntualidad es llegar o entregar cuando se
+  acordó, no trabajar rápido». Es la guía con la que se etiquetaron las reseñas de las listas.
+- **Los otros oficios, con nombre** (`d10`, `d11` y `d14`). Las instrucciones y la herramienta dicen cerrajería,
+  jardinería, aseo, aires acondicionados y electrodomésticos, y que si el pedido se entiende no se pregunten
+  los detalles.
+
+¿Por qué avisa y no decide? Esto es lo que haría en las 204 reseñas de test de `orders/review_aspects`, por
+sus cuatro aspectos, contado el 2026-12-22 con las listas de `2ca23d4`:
+
+| Si el modelo dice | y la reseña | la alarma salta |
+|---|---|---|
+| que cumple, y se equivoca | se queja de eso | 96 de 100 veces |
+| que cumple, y se equivoca | no habla de eso | 617 de 623 |
+| que cumple, y acierta | habla bien de eso | 43 de 93 |
+| que no hay datos, y se equivoca | sí habla de eso | 113 de 193 |
+| que no hay datos, y acierta | no habla de eso | 22 de 623 |
+
+Casi no se le escapa un «cumple» falso, pero manda mirar otra vez casi la mitad de los ciertos. Como alarma,
+eso cuesta una llamada más; como juez, tiraría esos elogios. Un «no cumple» no se revisa, porque las listas
+tampoco ven casi la mitad de las quejas y volverían muchos bien puestos. Se usan las listas solas: con el
+modelo entrenado al lado se encuentran más quejas (72 de 100, no 54), pero volverían 62 de los 93 «cumple»
+ciertos.
+
+Comprobado sin gastar cuota el 2026-12-22, con las propuestas grabadas de `a4`: la alarma salta en los tres
+veredictos equivocados y en ninguno de los cinco correctos. Si el modelo insistiera, las 28 opciones que vio
+la persona quedarían igual. Los casos ya se conocían al escribirla: dice que salta donde debía, no cuánto
+acierta.
+
+Falta lo que en seco no se ve: si el modelo rectifica cuando se le avisa, y si con los oficios nombrados deja
+de preguntar.
+
 Los escenarios y las palabras con las que el buscador de mentira encuentra a cada trabajador los escribió
 Claude (un modelo de lenguaje de Anthropic) el 2026-12-21, después de escribir las reglas. Tras la
 primera pasada se endurecieron dos, `d04` y `t04`: ahora el primer mensaje tiene que ser una pregunta.
@@ -242,9 +304,7 @@ no dicen cómo le iría con clientes reales.
 
 ## Lo que falta
 
-1. Dos arreglos antes de enseñárselo a nadie: que una reseña solo valga como prueba si habla de lo que se
-   pidió (`d15`), y que las instrucciones digan qué trabajos entran en «otros» (`d10`, `d11`, `d14`).
-   Después, medir en dev y, para la cifra final, con escenarios de test nuevos.
+1. Medir `a5` en dev con el modelo real. Para la cifra final hacen falta escenarios de test nuevos.
 2. El paso de la persona: elegir, editar la descripción y confirmar. Ahí, y solo ahí, se crea la orden,
    con el serializer de siempre.
 3. Lo que falta en la aplicación (`docs/AGENT_API.md`).
