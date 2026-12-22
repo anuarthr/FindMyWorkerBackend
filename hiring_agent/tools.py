@@ -16,8 +16,10 @@ A proposal is checked against what the tools returned in this conversation:
   the person decides with it;
 - when the person asked for something only the reviews tell (asked.py), the
   model reads them, says who meets it and copies the words that show it. The
-  code checks the words and puts first who meets it;
-- when nobody meets what was asked, the proposal says so.
+  code checks that the words are in a review, not that they speak of what was
+  asked, and puts first who meets it;
+- when nobody reaches the rating asked for, or the model says that nobody
+  meets the rest, the proposal says so.
 
 An error message is written for the model: it says what to change.
 """

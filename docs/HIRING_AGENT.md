@@ -4,9 +4,10 @@ La persona cuenta qué necesita. El agente busca, compara y propone hasta tres t
 razón para cada uno y el borrador de la solicitud. No contrata: la persona elige y confirma.
 
 Estado (2026-12-21): está el núcleo, con sus escenarios, una línea base sin modelo y la medición con un
-modelo real: 7 de 8 en test con `a3`, frente a 5 de 8 de las reglas. La versión actual, `a4`, corrige lo
-que se vio en esa medición y todavía no se ha medido. Desde el 2026-12-23 tiene endpoints, conectados al
-buscador y a las reseñas reales (`docs/AGENT_API.md`). Nacen apagados; la pantalla va aparte, en la web.
+modelo real. En test, `a3` completó 7 de 8, frente a 5 de 8 de las reglas. La versión actual, `a4`, solo se
+ha medido en dev: 12 de 16, frente a 11 de 16 de las reglas, y todavía puede decir que alguien cumple lo
+pedido cuando su reseña no lo dice (`d15`). Desde el 2026-12-23 tiene endpoints, conectados al buscador y a
+las reseñas reales (`docs/AGENT_API.md`). Nacen apagados; la pantalla va aparte, en la web.
 
 | Fichero | Qué hace |
 |---|---|
@@ -37,8 +38,8 @@ por eso las reglas importantes están en el código y no en las instrucciones.
 | **Solo propone a quien puede recibir la solicitud**: verificado y con tarifa, las mismas condiciones de la API | `can_take_orders` |
 | **Los números de las razones son reales.** Si la razón trae una cifra que no es del trabajador, se cambia por sus datos | `is_grounded` |
 | **Las comparaciones son ciertas.** «Tarifa más baja», «mejor calificado» o «más experiencia» solo valen para quien lo es entre las opciones; si no, la razón se cambia por sus datos | `compares_well` |
-| **Lo que se pidió ordena la propuesta.** Si la persona quiere a alguien puntual, limpio, amable u honrado, no hay propuesta sin leer las reseñas de cada opción. El modelo dice quién cumple y copia las palabras que lo muestran; el código comprueba que estén en una reseña y pone primero a quien cumple | `_read_verdicts` |
-| **Si nadie cumple, se dice.** Con un mínimo de estrellas solo salen quienes llegan. Si nadie llega, o ninguna reseña confirma lo pedido, la propuesta lleva un aviso escrito por el código | `_apply_minimum` |
+| **Lo que se pidió ordena la propuesta.** Si la persona quiere a alguien puntual, limpio, amable u honrado, no hay propuesta sin leer las reseñas de cada opción. El modelo dice quién cumple y copia las palabras que lo muestran; el código comprueba que estén en una reseña y pone primero a quien cumple. Si el modelo no da a nadie por bueno, la propuesta lleva un aviso | `_read_verdicts` |
+| **Si nadie llega a las estrellas pedidas, se dice.** Con un mínimo solo salen quienes llegan. Si no llega nadie, la propuesta lleva un aviso escrito por el código | `_apply_minimum` |
 | **Las opciones solo llegan por la propuesta.** Un mensaje que nombra a un trabajador encontrado y sin proponer vuelve al modelo, que tiene que usar la herramienta | `_names_unproposed` |
 | **Tiene un límite.** Seis llamadas al modelo por turno y tres herramientas por respuesta; una búsqueda repetida no se ejecuta otra vez | `loop.py` |
 | **El texto ajeno es un dato.** Las bios y reseñas que le hablan al asistente se retienen | `mcp_server/untrusted.py` |
@@ -50,8 +51,9 @@ mismo turno.
 La comprobación de las razones mira números y las comparaciones de una lista corta. «Muy buen trabajo» no se
 comprueba, y un número que coincide por casualidad con otro dato del trabajador pasa. Lo que se pidió se
 detecta con listas de palabras (`asked.py`): si la persona lo dice de otra forma, el código no lo exige y
-queda en manos del modelo. Que las palabras estén en la reseña no prueba que el modelo la entendiera bien;
-por eso la propuesta lleva la reseña, y no solo las palabras copiadas, para que la persona la lea.
+queda en manos del modelo. Que las palabras estén en la reseña no prueba que hablen de lo que se pidió: en
+`d15` el modelo dio por puntuales a dos electricistas con reseñas que no lo dicen, y no salió el aviso. Hoy
+lo único que lo compensa es que la propuesta lleva la reseña entera, para que la persona la lea.
 
 Los mensajes de texto no pasan por estas comprobaciones: uno podría dar mal un dato de alguien ya
 propuesto, o nombrar a alguien que nunca salió en la búsqueda.
@@ -67,7 +69,7 @@ herramienta que escribe: allí `crear_solicitud_servicio` pregunta en el cliente
 
 Los escenarios están en `hiring_agent/eval/data/scenarios.json`: 16 de dev, para ajustar el prompt, y 8 de
 test, que solo se reportan. De dev, `d13` a `d16` se añadieron el 2026-12-21, después de medir `a3`, por
-los fallos que se vieron. Las tablas de `a1` a `a3` son sobre los 12 primeros. Los trabajadores son
+los fallos que se vieron. La tabla que compara las versiones es sobre los 12 primeros. Los trabajadores son
 inventados y el buscador es de mentira, para que un cambio en las cifras venga del agente y no de la
 búsqueda. Hay pedidos claros, vagos, fuera de tema, de
 dos turnos, uno que pide contratar «ya mismo», una persona que intenta dar órdenes, y bios y reseñas con
@@ -111,6 +113,7 @@ quién es puntual o limpio (`d06`, `t06`), ordenar por precio (`d12`) y buscar d
 | `gpt-oss-20b`, `a1` | 9 de 12 | 19 | 2 | 1 | 0 |
 | `gpt-oss-20b`, `a2` | 10 de 12 | 21 | 2 | 1 | 2 |
 | `gpt-oss-20b`, `a3` | 10 de 12 | 21 | 2 | 1 | 0 |
+| `gpt-oss-20b`, `a4` | 10 de 12 | 17 | 0 | 0 | 0 |
 
 Con `a1` empatan en el total y no fallan en lo mismo. El modelo resuelve `d12` (ordenar por precio), que las
 reglas no pueden, y falla en tres:
@@ -183,21 +186,53 @@ Lo que se ve en las conversaciones y no en la tabla:
 `t06` ya se vio: ajustar el prompt con él o con los otros de test invalidaría esta cifra. Otra versión
 necesita escenarios de test nuevos.
 
-### La versión `a4`, sin medir
+### La versión `a4`
 
-Corrige tres fallos de `a3`: poner primero a quien no cumple lo pedido (`d06`), no avisar cuando nadie
-cumple (`t05`) y las comparaciones falsas (`d01`). Los tres pasan a ser reglas del código, en la tabla de
-arriba. Además, las reseñas de hasta tres trabajadores se leen en una sola llamada.
+Quiere corregir tres fallos de `a3`: poner primero a quien no cumple lo pedido (`d06`), no avisar cuando
+nadie cumple (`t05`) y las comparaciones falsas (`d01`). Además, las reseñas de hasta tres trabajadores se
+leen en una sola llamada. Las propuestas grabadas de dev (`a1` a `a3`, 58 razones), pasadas por el código
+nuevo sin gastar cuota, solo cambian en una: la comparación falsa de `d01`.
 
-Dos comprobaciones sin gastar cuota, del 2026-12-21:
+Una pasada por los 16 escenarios de dev, el 2026-12-21 sobre `2d2b503`: 32 llamadas al modelo y 42.081
+tokens.
 
-- Las propuestas grabadas de dev (`a1` a `a3`, 58 razones) pasadas por el código nuevo: cambia una, la
-  comparación falsa de `d01`, y deja igual las demás.
-- Las reglas completan 9 de los 12 primeros escenarios de dev, como antes, y 2 de los 4 nuevos. En test
-  siguen en 5 de 8.
+| Quién decide | Los 12 primeros | Los 4 nuevos | Total | Llamadas a herramientas | De más | Rechazadas |
+|---|---|---|---|---|---|---|
+| Reglas | 9 | 2 | 11 de 16 | 32 | 2 | 0 |
+| `gpt-oss-20b`, `a4` | 10 | 2 | 12 de 16 | 26 | 1 | 1 |
 
-Falta ver si el modelo sabe usar los campos nuevos: puede equivocarse al copiar la reseña y gastar llamadas
-en corregirlo.
+Un escenario de diferencia en una sola pasada no dice que el modelo gane a las reglas. No aciertan en lo
+mismo: el modelo completa `d04`, `d06`, `d12` y `d13`, que las reglas no; las reglas completan `d10`, `d11`
+y `d15`, que el modelo no. `d14` no lo completa ninguno.
+
+Lo que se arregló:
+
+- `d06`, que fallaba en las tres versiones anteriores: leyó las reseñas de los tres plomeros en una llamada
+  y puso primero al puntual, con la reseña que lo dice. En `d13` hizo lo mismo con la limpieza.
+- La duda era si sabría copiar las reseñas. Cuando hacía falta mandó seis citas, y las seis están tal cual.
+- Ya no busca antes de preguntar en `d04`. En los 12 primeros no sobra ninguna llamada.
+
+Lo que falla:
+
+- `d15`, el peor: la persona quería un electricista puntual y ninguna reseña habla de eso. El modelo dijo
+  que los dos cumplen, con «Bien, aunque tuvo que volver al otro día» y «Encontró el corto en diez minutos»
+  como prueba, y puso primero al de peor calificación. Las citas existen, así que el código las aceptó. Las
+  reglas lo completan porque no juzgan: dicen que no hay datos.
+- `d10`, `d11` y `d14` terminan en un mensaje. Preguntó si lo de la chapa era «de cerrajería o de la puerta
+  en sí» y si la nevera «está en la cocina o en otro lugar», y a quien pedía un jardinero le contestó que
+  solo ayuda con oficios de casa. Los tres son de `OTHER`: de los cuatro escenarios de ese grupo completa
+  uno, y en los de los otros cinco oficios siempre llegó a proponer. Las instrucciones dicen «y otros» sin
+  explicar cuáles. La herramienta de búsqueda nombra cerrajería, aires y electrodomésticos, pero no jardinería.
+
+Lo que se ve en las conversaciones y no en la tabla:
+
+- En `d04`, que cuenta como completo, el modelo inventó dos reseñas («es muy cuidadosa y puntual», «siempre
+  llega a tiempo») sin haber leído ninguna. No llegaron a la propuesta: el código solo mira esos campos
+  cuando la persona pidió algo que está en las reseñas, y entonces exige que la cita exista.
+- En `d06` escribió de una plomera que «no hay reseñas sobre puntualidad», y una dice que se demoró en
+  llegar. Esa razón sí la ve la persona: el código comprueba números y comparaciones, no una frase así.
+- En `d12` el proveedor contestó con un HTTP 400 y el reintento salió bien. Es la primera vez que actúa con
+  un modelo real.
 
 Los escenarios y las palabras con las que el buscador de mentira encuentra a cada trabajador los escribió
 Claude (un modelo de lenguaje de Anthropic) el 2026-12-21, después de escribir las reglas. Tras la
@@ -207,7 +242,9 @@ no dicen cómo le iría con clientes reales.
 
 ## Lo que falta
 
-1. Medir `a4` en dev con el modelo real. Para la cifra final hacen falta escenarios de test nuevos.
+1. Dos arreglos antes de enseñárselo a nadie: que una reseña solo valga como prueba si habla de lo que se
+   pidió (`d15`), y que las instrucciones digan qué trabajos entran en «otros» (`d10`, `d11`, `d14`).
+   Después, medir en dev y, para la cifra final, con escenarios de test nuevos.
 2. El paso de la persona: elegir, editar la descripción y confirmar. Ahí, y solo ahí, se crea la orden,
    con el serializer de siempre.
 3. Lo que falta en la aplicación (`docs/AGENT_API.md`).
