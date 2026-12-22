@@ -1,0 +1,7 @@
+# What embed.py and embed_cost.py need (README.md, «Búsqueda por vectores»). For an
+# environment of its own: neither the app, nor its tests, nor CI use these packages.
+onnxruntime==1.32.0
+# huggingface-hub, its declared dependency, is only for downloading models by name: with
+# `pip install --no-deps` for this package, everything here works without it.
+tokenizers==1.0.0
+numpy==2.4.1
