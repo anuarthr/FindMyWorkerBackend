@@ -168,10 +168,10 @@ compara tres caminos:
 | `rules` | la solicitud de las reglas |
 | `model` | la solicitud de las respuestas grabadas del modelo de `search_baseline.json` |
 
-Cada uno con las dos estrategias del frontend: `tfidf` cuando el cliente no comparte
-su ubicación y `hybrid` cuando sí. Aquí no hay ubicación, así que la proximidad no suma:
-el híbrido cuenta la similitud, el rating y el oficio que lee en la consulta, y puntúa a
-todos los trabajadores de ese oficio.
+Cada uno con dos estrategias: `hybrid`, la que pide el frontend, y `tfidf`, la que pedía
+hasta su PR 34 cuando el cliente no compartía su ubicación. Aquí no hay ubicación, así que
+la proximidad no suma: el híbrido cuenta la similitud, el rating y el oficio que lee en la
+consulta, y puntúa a todos los trabajadores de ese oficio.
 
 `data/search_labels.json` dice qué trabajadores resuelven cada descripción dentro de
 alcance, con las mismas etiquetas que las consultas del buscador (`trade`, `skills` y

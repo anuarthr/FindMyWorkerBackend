@@ -391,7 +391,7 @@ Con PostGIS y el motor real (el mismo día, con la evaluación, el arreglo del o
 
 **Qué se explica:** `matched_keywords` trae las palabras en común y `score_breakdown`, lo que suma cada componente. Quien no comparte ninguna palabra lleva `matched_keywords` vacío y 0.3 en `profession_boost`. La respuesta de la API no incluye `score_breakdown`: el motivo va en el texto de `explanation`, que en ese caso dice «coincide por su oficio» en lugar de las palabras en común. El texto dice qué coincidió y no qué busca la persona, para que siga siendo verdad cuando el oficio se lee mal.
 
-**Qué se ganó** al hacer competir a todos los del oficio (commit `46aaa08`, medido el 22 de diciembre de 2026 con la evaluación offline): el NDCG@5 del híbrido sube de 0.791 a 0.917 en las 60 consultas de desarrollo, con las que se ajustaron las palabras del oficio, y de 0.795 a 0.861 en las 40 de prueba (+0.067, de +0.009 a +0.120; 14 mejoran y 1 empeora). Las 32 consultas sin oficio detectado reciben la misma lista que antes. Lo notan las búsquedas que usan el híbrido: las de la web cuando el cliente comparte su ubicación y todas las del servidor MCP.
+**Qué se ganó** al hacer competir a todos los del oficio (commit `46aaa08`, medido el 22 de diciembre de 2026 con la evaluación offline): el NDCG@5 del híbrido sube de 0.791 a 0.917 en las 60 consultas de desarrollo, con las que se ajustaron las palabras del oficio, y de 0.795 a 0.861 en las 40 de prueba (+0.067, de +0.009 a +0.120; 14 mejoran y 1 empeora). Las 32 consultas sin oficio detectado reciben la misma lista que antes. Lo notan las búsquedas que usan el híbrido: todas las del servidor MCP y todas las de la web (hasta el PR 34 del frontend, solo cuando el cliente compartía su ubicación).
 
 **El riesgo:** si el oficio se lee mal, la lista se llena de ese oficio. Pasa en 2 de las 100 consultas: «soldar la bisagra del portón» se lee como carpintería y baja de 0.651 a 0 (los dos herreros pasan de los puestos 2 y 4 al 7 y al 9), y «voy a remodelar el baño y hay que mover los puntos de agua» se lee como albañilería y baja de 0.512 a 0.161.
 
@@ -455,7 +455,12 @@ Conversión = búsquedas con contratación / búsquedas
 MRR = media de 1 / (click_position + 1) entre las búsquedas con clic
 ```
 
-Las estrategias no se reparten al azar: el frontend pide `hybrid` cuando conoce la ubicación del cliente y `tfidf` cuando no. La comparación por estrategia mezcla el efecto de la estrategia con el de tener ubicación.
+Las estrategias no se reparten al azar, así que la comparación por estrategia, la de este endpoint y la del panel de calidad, no dice cuál ordena mejor (eso se mide offline, §6.3):
+
+- **Hasta el 22 de diciembre de 2026**, la web pedía `hybrid` cuando conocía la ubicación del cliente y `tfidf` cuando no. La comparación mezcla el efecto de la estrategia con el de tener ubicación.
+- **Desde ese día** (PR 34 del frontend, publicado a las 18:19 UTC) pide siempre `hybrid`, con ubicación o sin ella, y el panel compara estrategias de épocas distintas: en `tfidf` quedan las búsquedas de antes; en `hybrid`, las de antes con ubicación y todas las de después. La diferencia puede venir de que cambiaron los clientes, los trabajadores o el motor.
+
+Las del servidor MCP cuentan siempre en `hybrid`. Desde entonces, en `tfidf` solo entran las llamadas a la API que lo piden o que no dicen la estrategia, porque es la de por defecto.
 
 **Response Time:**
 ```

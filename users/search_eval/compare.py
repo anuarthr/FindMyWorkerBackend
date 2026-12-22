@@ -1,8 +1,9 @@
 """
 The engine's lists against the ones that use vectors, on the same queries.
 
-tfidf                  the app without the client's location (offline.py).
-hybrid                 the app with it; the proximity counts 0 here.
+tfidf                  what the web asked for without the client's location until
+                       its PR 34 (offline.py).
+hybrid                 what the web asks for; the proximity counts 0 here.
 vectors                the cosine of each worker with the query (vectors.py).
 tfidf+vectors          the two lists joined by reciprocal rank fusion.
 hybrid+vectors         the same, with the hybrid list.

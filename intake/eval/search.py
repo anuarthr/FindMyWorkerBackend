@@ -33,7 +33,8 @@ PATHS = {
     'rules': 'las reglas',
     'model': 'el modelo, grabado',
 }
-# What the frontend asks for: tfidf without the client's location, hybrid with it.
+# The frontend asks for hybrid. Until its PR 34 it asked for tfidf without the client's
+# location.
 STRATEGIES = ('tfidf', 'hybrid')
 
 
