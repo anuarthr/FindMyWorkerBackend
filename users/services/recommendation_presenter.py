@@ -60,10 +60,13 @@ class RecommendationPresenter:
             result: Dict with 'relevance_percentage', 'explanation' keys
             
         Returns:
-            String like "87% relevante - coincide con: fuga, agua - a 2.5km"
+            String like "87% relevante - coincide con: fuga, agua - a 2.5km", or
+            "49% relevante - coincide por su oficio - a 2.5km" for who is in the
+            hybrid list for their trade and shares no word with the query
         """
         relevance_pct = result['relevance_percentage']
         keywords = result['explanation'].get('matched_keywords', [])
+        trade_boost = result['explanation'].get('score_breakdown', {}).get('profession_boost', 0)
         distance = result['explanation'].get('distance_km')
         
         explanation_parts = []
@@ -74,6 +77,10 @@ class RecommendationPresenter:
         if keywords:
             keywords_str = ', '.join(keywords[:3])  # Max 3 keywords
             explanation_parts.append(f"coincide con: {keywords_str}")
+        elif trade_boost > 0:
+            # It says what matched, not what the person needs: the engine can read
+            # the wrong trade in the query, and this is still true then
+            explanation_parts.append("coincide por su oficio")
         
         if distance is not None:
             explanation_parts.append(f"a {distance:.1f}km")

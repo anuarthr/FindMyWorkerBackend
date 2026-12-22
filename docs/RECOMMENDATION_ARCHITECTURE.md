@@ -389,7 +389,7 @@ Con PostGIS y el motor real (el mismo día, con la evaluación, el arreglo del o
 | Rating | `average_rating / 5` | 0.2 | 0.3 |
 | Proximidad | `1 - distancia / max_distance_km` (50 km si no se pide otra), y 0 si falta la ubicación del cliente o la del trabajador | 0.1 | 0.2 |
 
-**Qué se explica:** `matched_keywords` trae las palabras en común y `score_breakdown`, lo que suma cada componente. Quien no comparte ninguna palabra lleva `matched_keywords` vacío y 0.3 en `profession_boost`. La respuesta de la API incluye `matched_keywords` y no `score_breakdown`, así que ahí no se ve que esa persona sale por su oficio.
+**Qué se explica:** `matched_keywords` trae las palabras en común y `score_breakdown`, lo que suma cada componente. Quien no comparte ninguna palabra lleva `matched_keywords` vacío y 0.3 en `profession_boost`. La respuesta de la API no incluye `score_breakdown`: el motivo va en el texto de `explanation`, que en ese caso dice «coincide por su oficio» en lugar de las palabras en común. El texto dice qué coincidió y no qué busca la persona, para que siga siendo verdad cuando el oficio se lee mal.
 
 **Qué se ganó** al hacer competir a todos los del oficio (commit `46aaa08`, medido el 22 de diciembre de 2026 con la evaluación offline): el NDCG@5 del híbrido sube de 0.791 a 0.917 en las 60 consultas de desarrollo, con las que se ajustaron las palabras del oficio, y de 0.795 a 0.861 en las 40 de prueba (+0.067, de +0.009 a +0.120; 14 mejoran y 1 empeora). Las 32 consultas sin oficio detectado reciben la misma lista que antes. Lo notan las búsquedas que usan el híbrido: las de la web cuando el cliente comparte su ubicación y todas las del servidor MCP.
 

@@ -1054,6 +1054,8 @@ POST /api/users/workers/recommend/
 }
 ```
 
+`explanation` viene redactada para mostrarla tal cual. Con `hybrid`, quien sale por su oficio y no comparte ninguna palabra con la consulta trae `matched_keywords` vacío y dice «coincide por su oficio» en lugar de «coincide con: ...», por ejemplo `"49% relevante - coincide por su oficio - a 1.2km"`.
+
 `spelling_corrections` dice qué palabras de la consulta se corrigieron antes de buscar, por ejemplo `{"electrisista": "electricista"}`, y va vacío si no se corrigió ninguna.
 
 Sugerencia para la interfaz: si no va vacío, mostrar «Resultados para *electricista*». Una palabra bien escrita que no sale en ninguna biografía también puede cambiarse («soldar» → «solar»), y así quien busca lo ve.

@@ -18,6 +18,7 @@ from django.core.cache import cache
 from django.test import SimpleTestCase, TestCase
 from django.contrib.auth import get_user_model
 from django.contrib.gis.geos import Point
+from django.urls import reverse
 from users.models import WorkerProfile
 from users.services import RecommendationEngine
 from users.signals import invalidate_recommendation_cache
@@ -618,6 +619,19 @@ class HybridTradeCandidatesTests(TestCase):
         self.assertEqual(explanation['matched_keywords'], [])
         self.assertEqual(explanation['score_breakdown']['tfidf_score'], 0)
         self.assertEqual(explanation['score_breakdown']['profession_boost'], 0.3)
+
+    def test_the_api_says_who_is_there_for_their_trade(self):
+        """explanation es el texto que enseña la tarjeta del frontend."""
+        response = self.client.post(
+            reverse('worker-recommend'), {'query': self.QUERY, 'strategy': 'hybrid'},
+            content_type='application/json',
+        )
+        texts = {row['id']: row['explanation'] for row in response.json()['recommendations']}
+        self.assertIn('coincide con: breaker', texts.pop(self.shares.pk))
+        self.assertEqual(texts, {
+            self.near.pk: '49% relevante - coincide por su oficio',
+            self.far.pk: '48% relevante - coincide por su oficio',
+        })
 
     def test_unverified_inactive_and_other_roles_stay_out(self):
         """update() no manda señales: el modelo entrenado antes del cambio los sigue conociendo."""

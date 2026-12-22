@@ -160,6 +160,8 @@ if relevance_pct > 0:
     explanation_parts.append(f"{relevance_pct:.0f}% relevante")
 if keywords:
     explanation_parts.append(f"coincide con: {', '.join(keywords[:3])}")
+elif trade_boost > 0:  # híbrido: sin palabras en común, sale por su oficio
+    explanation_parts.append("coincide por su oficio")
 if distance is not None:
     explanation_parts.append(f"a {distance:.1f}km")
 
