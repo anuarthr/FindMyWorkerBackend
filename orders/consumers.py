@@ -2,6 +2,7 @@ import json
 import logging
 from channels.generic.websocket import WebsocketConsumer
 from channels.db import database_sync_to_async
+from channels.exceptions import StopConsumer
 from asgiref.sync import async_to_sync
 from django.contrib.auth.models import AnonymousUser
 from django.utils import timezone
@@ -26,7 +27,7 @@ class ChatConsumer(WebsocketConsumer):
     def connect(self):
         """
         Maneja la conexión inicial del WebSocket.
-        Valida autenticación y permisos antes de aceptar.
+        Valida autenticación y permisos; si algo falla, la rechaza con su código.
         
         Códigos de cierre:
         - 4001: Usuario no autenticado
@@ -41,8 +42,7 @@ class ChatConsumer(WebsocketConsumer):
         # Validar autenticación
         if isinstance(self.user, AnonymousUser) or not self.user.is_authenticated:
             logger.warning(f"Intento de conexión anónima a orden {self.order_id}")
-            self.close(code=4001)
-            return
+            self._reject(4001)
         
         # Validar existencia de la orden
         try:
@@ -51,12 +51,10 @@ class ChatConsumer(WebsocketConsumer):
             ).get(id=self.order_id)
         except ServiceOrder.DoesNotExist:
             logger.warning(f"Usuario {self.user.email} intentó conectar a orden inexistente: {self.order_id}")
-            self.close(code=4004)
-            return
+            self._reject(4004)
         except ValueError:
             logger.error(f"ID de orden inválido: {self.order_id}")
-            self.close(code=4004)
-            return
+            self._reject(4004)
         
         # Validar permisos del usuario
         is_client = self.user == self.order.client
@@ -66,16 +64,14 @@ class ChatConsumer(WebsocketConsumer):
             logger.warning(
                 f"Usuario {self.user.email} sin permisos para orden {self.order_id}"
             )
-            self.close(code=4003)
-            return
+            self._reject(4003)
         
         # Validar estado de la orden
         if self.order.status in ['CANCELLED', 'COMPLETED']:
             logger.info(
                 f"Intento de conexión a orden {self.order_id} con estado {self.order.status}"
             )
-            self.close(code=4005)
-            return
+            self._reject(4005)
         
         # Agregar usuario al grupo de chat
         async_to_sync(self.channel_layer.group_add)(
@@ -97,6 +93,25 @@ class ChatConsumer(WebsocketConsumer):
             'user_role': role
         }))
     
+    def _reject(self, code):
+        """
+        Rechaza la conexión y le dice al navegador por qué, con el código de cierre.
+
+        Hay que aceptarla primero: si se cierra sin aceptar, Daphne responde un 403 y
+        el navegador solo ve un cierre 1006. Pero quien está aceptado puede enviar
+        mensajes aunque el cierre ya haya salido, y `receive` los guardaría sin volver
+        a mirar los permisos. Por eso el consumidor termina aquí: no queda quien los lea.
+
+        Args:
+            code (int): Código de cierre
+
+        Raises:
+            StopConsumer: Siempre; lo que siga a la llamada no se ejecuta
+        """
+        self.accept()
+        self.close(code=code)
+        raise StopConsumer()
+
     def disconnect(self, close_code):
         """
         Maneja la desconexión del WebSocket.
