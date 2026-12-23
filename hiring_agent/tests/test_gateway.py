@@ -1,18 +1,20 @@
 """Who decides in the app: the model through the gateway and, when it cannot, the rules. No network and no database."""
 import json
+from dataclasses import replace
+from datetime import timedelta
 
 from django.test import SimpleTestCase, override_settings
 
 from ai_gateway.client import ProviderError
 from ai_gateway.catalog import find
 from ai_gateway.client import Reply as Posted
-from ai_gateway.gateway import NoAnswer, ask
+from ai_gateway.gateway import NoAnswer
 from ai_gateway.ledger import MemoryLedger
 from ai_gateway.routes import Route
 from ai_gateway.tests.helpers import Clock, deployment
 from ai_gateway.tests.helpers import call as past_call
 from ai_gateway.tokens import CHARS_PER_TOKEN
-from hiring_agent import memory, store, tools
+from hiring_agent import gateway, memory, store, tools
 from hiring_agent.deciders import ToolCallingModel
 from hiring_agent.eval.memory import load, replay
 from hiring_agent.eval.world import World
@@ -67,9 +69,15 @@ class TurnTests(SimpleTestCase):
     def turn(self, *script, text='Se me tapó el sanitario', **limits):
         self.provider = Provider(self.clock, *script)
         route = Route('agent', (deployment('a', **limits),))
-        self.model = GatewayModel(route, ledger=self.ledger, send=self.provider, clock=self.clock)
+        self.model = GatewayModel(
+            route, ledger=self.ledger, send=self.provider, clock=self.clock, sleep=self.clock.advance,
+        )
         self.decider = ModelThenRules(self.conversation, self.model)
         return run_turn(text, self.decider, World(), self.conversation)
+
+    @property
+    def lasted(self):
+        return (self.clock.now - self.start).total_seconds()
 
     def assertByTheRules(self, turn, reason, requests):
         self.assertEqual((self.decider.reason, self.model.requests), (reason, requests))
@@ -115,11 +123,23 @@ class TurnTests(SimpleTestCase):
         for payload, reason in (
             (says(text=' '), 'invalid_output'), ({'choices': []}, 'bad_response'), (['?'], 'bad_response'),
             ({'choices': [{'message': {'tool_calls': [{'id': 'a1'}]}}]}, 'bad_response'),
+            ({'choices': [{'message': {'content': ['Hola']}}]}, 'bad_response'),
         ):
             with self.subTest(payload=payload):
                 self.setUp()
                 self.assertByTheRules(self.turn(payload), reason, 1)
                 self.assertEqual(self.ledger.calls[0].outcome, reason)
+
+    def test_what_the_database_would_refuse_is_taken_out(self):
+        """PostgreSQL keeps no JSON with the character zero or half an emoji, and the log is kept as it comes."""
+        broken = says(call(tools.SEARCH, consulta='sanitario'), text='Voy a buscar \N{WRENCH}\0\ud83d')
+        asked = broken['choices'][0]['message']['tool_calls'][0]
+        asked['id'], asked['function']['arguments'] = 'call\0_1\ud83d', '{"consulta": "sani\ud83dtario\0"}'
+        self.assertEqual(self.turn(broken, says(PROPOSE)).kind, 'proposal')
+        kept = self.conversation.messages[2]
+        self.assertEqual((kept['content'], kept['tool_calls'][0]['id']), ('Voy a buscar \N{WRENCH}', 'call_1'))
+        self.assertEqual(kept['tool_calls'][0]['function']['arguments'], '{"consulta": "sanitario"}')
+        self.assertEqual(self.conversation.messages[3]['tool_call_id'], 'call_1')
 
     def test_an_http_error_is_asked_again_once(self):
         broken = ProviderError('http_error', '400', status=400)
@@ -139,8 +159,7 @@ class TurnTests(SimpleTestCase):
         searches = [(says(call(tools.SEARCH, consulta=f'sanitario {number}')), 11.9) for number in range(MAX_STEPS)]
         self.assertByTheRules(self.turn(*searches), 'timeout', 4)
         self.assertLess(self.provider.timeouts[-1], 5)
-        lasted = (self.clock.now - self.start).total_seconds()
-        self.assertLessEqual(lasted, MODEL_SECONDS)
+        self.assertLessEqual(self.lasted, MODEL_SECONDS)
         # What is left is for the searches and the database, which this clock does not see.
         self.assertGreaterEqual(WEB_WAITS - MODEL_SECONDS, 20)
         self.assertLess(WEB_WAITS, store.LEASE.total_seconds())
@@ -153,6 +172,60 @@ class TurnTests(SimpleTestCase):
         self.model = GatewayModel(route, ledger=self.ledger, send=self.provider, clock=self.clock)
         self.decider = ModelThenRules(self.conversation, self.model)
         self.assertByTheRules(run_turn('Se me tapó el sanitario', self.decider, World(), self.conversation), 'timeout', 3)
+
+    def test_it_waits_for_the_quota_of_the_minute(self):
+        """What was spent 40 seconds ago leaves no room until 20 from now. Nobody was turned away."""
+        self.ledger.calls = [past_call('a', ago=40, input_tokens=7_900)]
+        turn = self.turn(says(SEARCH_PLUMBER), says(PROPOSE), tokens_per_minute=8_000)
+        self.assertEqual((turn.kind, self.decider.reason, self.lasted), ('proposal', '', 22))
+        self.assertEqual(self.ledger.turned_away, [])
+        # And when it is the provider who says how long.
+        self.setUp()
+        self.ledger.calls = [past_call('a', ago=5, outcome='rate_limited', retry_at=self.start + timedelta(seconds=9))]
+        self.turn(says(SEARCH_PLUMBER), says(PROPOSE))
+        self.assertEqual((self.decider.reason, self.lasted), ('', 11))
+
+    def test_it_waits_only_if_a_whole_answer_fits_after(self):
+        """Of the 40 seconds, 12 are for that answer: 28 can go in waiting, and 29 cannot."""
+        for ago, reason, lasted in ((32, '', 30), (31, 'cooling_down', 0)):
+            with self.subTest(ago=ago):
+                self.setUp()
+                self.ledger.calls = [past_call('a', ago=ago, input_tokens=7_900)]
+                turn = self.turn(says(SEARCH_PLUMBER), says(PROPOSE), tokens_per_minute=8_000)
+                self.assertEqual((turn.kind, self.decider.reason, self.lasted), ('proposal', reason, lasted))
+
+    def test_the_time_is_the_same_for_all_the_waits_of_a_turn(self):
+        """20 seconds for the first call. The second one would need 14 more."""
+        self.ledger.calls = [past_call('a', ago=40, input_tokens=5_500), past_call('a', ago=25, input_tokens=2_400)]
+        long = {**says(SEARCH_PLUMBER), 'usage': {'prompt_tokens': 4_000, 'completion_tokens': 60}}
+        self.assertByTheRules(self.turn(long, says(PROPOSE), tokens_per_minute=8_000), 'cooling_down', 1)
+        self.assertEqual(self.lasted, 21)
+
+    def test_it_does_not_wait_for_the_day_or_for_a_model_that_fails(self):
+        for reason, calls in {
+            'daily_limit': [past_call('a', ago=86_390) for _ in range(5)],
+            'cooling_down': [past_call('a', ago=50, outcome='timeout') for _ in range(3)],
+        }.items():
+            with self.subTest(reason):
+                self.setUp()
+                self.ledger.calls = calls
+                self.assertByTheRules(self.turn(says(SEARCH_PLUMBER), requests_per_day=5), reason, 0)
+                self.assertEqual(self.lasted, 0)
+
+    def test_only_one_turn_waits_at_a_time(self):
+        """The others would wait for the same room, so the rules answer them at once."""
+        for busy, reason, lasted in ((True, 'cooling_down', 0), (False, '', 22), (False, '', 22)):
+            with self.subTest(busy=busy):
+                self.setUp()
+                self.ledger.calls = [past_call('a', ago=40, input_tokens=7_900)]
+                if busy:
+                    self.assertTrue(gateway._waiting.acquire(blocking=False))
+                try:
+                    self.turn(says(SEARCH_PLUMBER), says(PROPOSE), tokens_per_minute=8_000)
+                finally:
+                    if busy:
+                        gateway._waiting.release()
+                self.assertEqual((self.decider.reason, self.lasted), (reason, lasted))
 
     def test_the_rules_only_read_what_the_person_said(self):
         """The warnings of the application and its notes also go as the person's turn."""
@@ -185,42 +258,59 @@ class TurnTests(SimpleTestCase):
 class MinuteTests(SimpleTestCase):
     """
     How much of a conversation fits in the 8,000 tokens a minute of the free quota, which
-    docs/AGENT_API.md tells. No model: the scripted conversations of eval/memory.py, weighed.
+    docs/AGENT_API.md tells. No model: the scripted conversations of eval/memory.py, weighed,
+    and turns that wait for room as the ones of the app.
     """
 
     ANSWER_TOKENS, CALL_SECONDS = 120, 1.5
 
-    def fit(self, seconds):
-        """Turns with room for all their calls, and all the turns, with that pause between an answer and the next message."""
-        fit, turns = 0, 0
+    def turns(self, seconds, waits=True):
+        """
+        (whether there was room for all its calls, how long it took) of each turn, with that
+        pause between an answer and the next message.
+        """
+        route, turns = Route('agent', (find('groq:gpt-oss-20b'),)), []
         for item in load():
             _, sizes = replay(item['turns'], World(), context_tokens=memory.CONTEXT_TOKENS)
             clock, ledger = Clock(), MemoryLedger()
             for calls in sizes:
-                turns += 1
+                began, fits = clock(), True
+                model = GatewayModel(
+                    # Without time for a whole answer after it, it never waits.
+                    route if waits else replace(route, attempt_timeout=MODEL_SECONDS),
+                    ledger=ledger, send=self.answer(clock, calls), clock=clock, sleep=clock.advance,
+                )
                 try:
                     for size in calls:
-                        self.call(size, clock, ledger)
-                    fit += 1
+                        model.post({
+                            'messages': [{'role': 'user', 'content': 'x' * int(size * CHARS_PER_TOKEN)}],
+                            'max_completion_tokens': ToolCallingModel.max_completion_tokens,
+                        })
                 except NoAnswer as error:
                     self.assertEqual(error.reason, 'cooling_down')
+                    fits = False
+                turns.append((fits, (clock() - began).total_seconds()))
                 clock.advance(seconds)
-        return fit, turns
+        return turns
 
-    def call(self, size, clock, ledger):
+    def answer(self, clock, sizes):
+        sizes = iter(sizes)
+
         def send(_deployment, _body, _timeout):
             clock.advance(self.CALL_SECONDS)
-            return Posted({'usage': {'prompt_tokens': size, 'completion_tokens': self.ANSWER_TOKENS}})
+            return Posted({**says(text='Hola'), 'usage': {
+                'prompt_tokens': next(sizes), 'completion_tokens': self.ANSWER_TOKENS,
+            }})
 
-        body = {
-            'messages': [{'role': 'user', 'content': 'x' * int(size * CHARS_PER_TOKEN)}],
-            'max_completion_tokens': ToolCallingModel.max_completion_tokens,
-        }
-        ask(Route('agent', (find('groq:gpt-oss-20b'),)), body, lambda payload: payload, ledger, send, clock)
+        return send
 
-    def test_who_takes_half_a_minute_to_answer_hardly_ever_loses_the_model(self):
-        fit, turns = self.fit(seconds=30)
-        self.assertGreaterEqual(fit / turns, 0.9, f'{fit} of {turns}')
+    def test_who_writes_every_twenty_seconds_hardly_ever_loses_the_model(self):
+        turns = self.turns(seconds=20)
+        fit = sum(fits for fits, _ in turns)
+        self.assertGreaterEqual(fit / len(turns), 0.9, f'{fit} of {len(turns)}')
+        self.assertLessEqual(max(lasted for _, lasted in turns), MODEL_SECONDS)
+        # Without waiting they would be one of each three.
+        self.assertLess(sum(fits for fits, _ in self.turns(seconds=20, waits=False)), fit)
 
 
 @override_settings(

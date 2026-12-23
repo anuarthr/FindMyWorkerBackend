@@ -6,25 +6,33 @@ goes through the gateway (ai_gateway: the quota, the pauses, the ledger), and a 
 ends with an answer and on time: a model without a key, without quota or too slow leaves
 the turn to RulesModel, as in «Cuéntame qué pasa».
 """
+import threading
+import time
 from dataclasses import replace
 from datetime import timedelta
 
 from django.conf import settings
 from django.utils import timezone
 
-from ai_gateway.client import ProviderError
+from ai_gateway.client import ProviderError, usage
 from ai_gateway.gateway import MIN_ATTEMPT_SECONDS, NoAnswer, ask
+from ai_gateway.ledger import DatabaseLedger
 from ai_gateway.routes import get_route
+from ai_gateway.state import COOLING_DOWN, DAY, MINUTE_LIMIT, state_of
+from ai_gateway.tokens import reserved_tokens
 
 from .deciders import RulesModel, ToolCallingModel
 from .loop import MAX_STEPS
 from .memory import CONTEXT_TOKENS
 
-# For all the calls of a turn. The web waits 60 seconds and store.LEASE lasts 90: the rest
-# is for the searches between calls and for the rules, if they have to finish.
+# For all the calls of a turn, with what it waits for the quota. The web waits 60 seconds and
+# store.LEASE lasts 90: the rest is for the searches between calls and for the rules, if they
+# have to finish.
 MODEL_SECONDS = 40
 # The rules need two steps, search and propose. The longest scenario of the evaluation, four.
 MODEL_STEPS = MAX_STEPS - 2
+# One turn waits at a time: two would wait for the same room, each with its connection to the database.
+_waiting = threading.Lock()
 
 
 def agent_model():
@@ -45,41 +53,86 @@ class GatewayModel(ToolCallingModel):
     model = ''
     reasoning_effort = ''
 
-    def __init__(self, route, seconds=MODEL_SECONDS, ledger=None, send=None, clock=timezone.now):
+    def __init__(self, route, seconds=MODEL_SECONDS, ledger=None, send=None, clock=timezone.now, sleep=None):
         self.route = route
-        self.gateway = {'ledger': ledger, 'send': send, 'clock': clock}
+        self.ledger = ledger or DatabaseLedger()
+        self.send = send
         self.clock = clock
+        self.sleep = sleep or time.sleep
         self.ends = clock() + timedelta(seconds=seconds)
         self.requests = 0  # the ones that reached a model, with or without an answer
 
     def post(self, body):
-        left = (self.ends - self.clock()).total_seconds()
+        body = {key: value for key, value in body.items() if key != 'model'}
+        self._wait(reserved_tokens(body))
+        left = self._left()
         if left < MIN_ATTEMPT_SECONDS:
             raise ProviderError('timeout', 'the turn has no time left for the model')
-        body = {key: value for key, value in body.items() if key != 'model'}
+        route = replace(self.route, deadline=min(self.route.deadline, left))
         try:
-            answer = ask(
-                replace(self.route, deadline=min(self.route.deadline, left)), body, says_something, **self.gateway,
-            )
+            answer = ask(route, body, readable, self.ledger, self.send, self.clock)
         except NoAnswer as error:
             self.requests += len(error.attempts)
             raise
         self.requests += len(answer.attempts)
         return answer.value
 
+    def _wait(self, needed):
+        """
+        Until the minute's quota has room for the call, if after that the turn has time for a whole answer.
 
-def says_something(payload):
-    """The payload, if reply() can read a call or a text in it. If not, the ledger writes the call down as a failure."""
+        Who writes quickly spends it in a few messages, and the rules, which would answer instead,
+        do not understand «ese no»: some seconds more are worth it.
+        """
+        pause = self._pause(needed)
+        if not pause or not _waiting.acquire(blocking=False):
+            return
+        try:
+            while pause and self._left() - pause >= self.route.attempt_timeout:
+                self.sleep(pause)
+                pause = self._pause(needed)
+        finally:
+            _waiting.release()
+
+    def _pause(self, needed):
+        """Seconds until there is room. 0: there is, or what is missing does not come back by waiting a little."""
+        now = self.clock()
+        calls = self.ledger.recent(self.route.deployments, now - DAY)
+        states = [state_of(deployment, calls[deployment.id], now, needed) for deployment in self.route.deployments]
+        if any(state.usable for state in states):
+            return 0
+        ends = [state.until for state in states if state.name in (MINUTE_LIMIT, COOLING_DOWN)]
+        return (min(ends) - now).total_seconds() if ends else 0
+
+    def _left(self):
+        return (self.ends - self.clock()).total_seconds()
+
+
+def readable(payload):
+    """What reply() reads in the payload: a call or a text. Without any, the ledger writes the call down as a failure."""
     try:
         message = payload['choices'][0]['message']
-        for call in message.get('tool_calls') or ():
-            call['id'], call['function']['name'], call['function']['arguments']
-        empty = not message.get('tool_calls') and not (message.get('content') or '').strip()
+        calls = [
+            {'id': _storable(call['id']), 'function': {
+                key: _storable(call['function'][key]) for key in ('name', 'arguments')
+            }}
+            for call in message.get('tool_calls') or ()
+        ]
+        text = _storable(message.get('content') or '')
     except (KeyError, IndexError, TypeError, AttributeError):
         raise ProviderError('bad_response', 'no message in the answer') from None
-    if empty:
+    if not calls and not text.strip():
         raise ProviderError('invalid_output', 'neither a text nor a call')
-    return payload
+    spent = dict(zip(('prompt_tokens', 'completion_tokens'), usage(payload)))
+    return {'choices': [{'message': {'content': text, 'tool_calls': calls}}], 'usage': spent}
+
+
+def _storable(text):
+    """
+    Without what PostgreSQL refuses in a JSON: the character zero and half an emoji. The log
+    keeps the calls as the model wrote them, and one of these would lose the whole turn.
+    """
+    return text.replace('\0', '').encode('utf-8', 'ignore').decode()
 
 
 class ModelThenRules:
