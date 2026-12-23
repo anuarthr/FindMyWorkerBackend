@@ -120,6 +120,15 @@ POST   /api/intake/   # Descripción en lenguaje natural -> oficio, urgencia y p
 GET    /api/intake/   # Ejemplos para el formulario
 ```
 
+### El agente (IA-04, apagado por defecto)
+```
+GET    /api/agent/                               # Si está encendido
+POST   /api/agent/conversations/                 # Empezar una conversación
+POST   /api/agent/conversations/{id}/messages/   # Mensaje -> pregunta, respuesta o propuesta de hasta tres trabajadores
+GET    /api/agent/conversations/{id}/            # Leerla, con los trabajadores como están hoy
+DELETE /api/agent/conversations/{id}/            # Borrarla
+```
+
 ### Pasarela de modelos (IA-12)
 ```
 GET    /api/admin/ai-gateway/   # Estado, cuota, errores y latencia de cada modelo (solo administradores)
@@ -505,9 +514,11 @@ Para detalles de arquitectura, decisiones técnicas y fundamentos teóricos:
 
 📖 [AI_GATEWAY.md](docs/AI_GATEWAY.md) - Pasarela de modelos: rutas, respaldo, cuotas, contador de tokens y panel
 
-📖 [HIRING_AGENT.md](docs/HIRING_AGENT.md) - Agente que busca, compara y propone a quién contratar, sin contratar por su cuenta (en construcción)
+📖 [HIRING_AGENT.md](docs/HIRING_AGENT.md) - Agente que busca, compara y propone a quién contratar, sin contratar por su cuenta: reglas, escenarios y cifras
 
-📖 [AGENT_MEMORY.md](docs/AGENT_MEMORY.md) - Memoria de la conversación con el agente: qué se guarda, qué lee el modelo en cada llamada y cuánto pesa (en construcción)
+📖 [AGENT_API.md](docs/AGENT_API.md) - El agente en la API: endpoints, quién contesta, reparto de la cuota, tiempos y qué se guarda
+
+📖 [AGENT_MEMORY.md](docs/AGENT_MEMORY.md) - Memoria de la conversación con el agente: qué se guarda, qué lee el modelo en cada llamada y cuánto pesa
 
 ---
 

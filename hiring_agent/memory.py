@@ -20,6 +20,8 @@ The code writes the notes, not a model. What matters of an old turn is what the 
 said, which is short and goes as they wrote it, and which workers they saw, which the
 code has as data. A summary by a model spends a request of the day's quota and can add
 something that nobody said. docs/AGENT_MEMORY.md has the comparison.
+
+A conversation can also be days old: catch_up() tells the model what changed meanwhile.
 """
 import json
 from dataclasses import replace
@@ -44,6 +46,11 @@ ABOUT = (
     'Lo que pidió o descartó sigue valiendo.'
 )
 SAID = '- Dijo: '
+# Also the person's turn, and in the log: the results that the model read before stay there.
+CHANGED = (
+    '[Aviso de la aplicación] Estos datos cambiaron desde el último mensaje. '
+    'Valen los de esta lista y no los de antes:'
+)
 
 
 def context(conversation, budget):
@@ -80,10 +87,39 @@ def compact(conversation, budget):
             conversation.cleared = max(conversation.cleared, start)
 
 
+def catch_up(conversation, now):
+    """
+    Brings the workers of the evidence up to date before the person's next message.
+
+    now: id -> Worker, as the database has them; the ones that are not there closed their
+    account. The proposal is checked against the evidence, but a message is not: without
+    the warning, the model would answer a question with the rate it read days ago.
+    """
+    workers, reviews, changes = conversation.evidence.workers, conversation.evidence.reviews, []
+    for worker_id, before in list(workers.items()):
+        after = now.get(worker_id)
+        if after is None:
+            del workers[worker_id]
+            reviews.pop(worker_id, None)
+            changes.append(f'- {before.id} {before.name}: ya no está en la aplicación.')
+            continue
+        # The distance was to the place of that search, and nobody has asked for another.
+        workers[worker_id] = after = replace(after, distance_km=before.distance_km)
+        if (after.can_take_orders, describe(after)) == (before.can_take_orders, describe(before)):
+            continue
+        cannot = '' if after.can_take_orders else ' Ya no puede recibir solicitudes: no lo propongas.'
+        changes.append(f'- {describe(after)}{cannot}')
+    if not changes:
+        return
+    if conversation.noted:
+        conversation.notes = write_notes(conversation, conversation.noted)
+    conversation.messages.append({'role': 'user', 'content': '\n'.join([CHANGED, *changes])})
+
+
 def without_results(conversation, start, end):
     """The messages from start to end, with what the tools returned taken out. What a proposal showed stays."""
     messages = conversation.messages[:end]
-    for position, name, arguments in _calls(messages, start):
+    for position, name, arguments in past_calls(messages, start):
         result = CLEARED
         if name == tools.PROPOSE:
             # The figures of the data: the reason that the model gave may have been replaced (tools.build_proposal).
@@ -102,7 +138,7 @@ def write_notes(conversation, until):
     return '\n'.join(notes)
 
 
-def _calls(messages, start):
+def past_calls(messages, start):
     """
     (position of its result, name, arguments) of each call that ran. The results come after it, in its order (loop.py).
 
@@ -124,7 +160,9 @@ def _calls(messages, start):
 def _story(conversation, until):
     """A line for each thing that happened, and the ids of the workers in them, in order."""
     messages, starts = conversation.messages[:until], set(conversation.starts)
-    calls = {position: call for position, *call in _calls(messages, 1)}
+    calls = {position: call for position, *call in past_calls(messages, 1)}
+    # The last message of each turn. What changed (catch_up) goes after it, before the next one.
+    last = {end - 1 - _tells_changes(messages[end - 1]) for end in starts | {until} if end <= until}
     lines, named = [], []
     for position, message in enumerate(messages):
         if position in starts:
@@ -133,7 +171,7 @@ def _story(conversation, until):
             line, ids = _call_line(*calls[position])
             lines += [line] if line else []
             named += ids
-        elif message['role'] == 'assistant' and position + 1 in starts | {until} and '?' in message['content']:
+        elif message['role'] == 'assistant' and position in last and '?' in message['content']:
             # «En el baño» says nothing without the question it answers. Only the last message
             # of a turn: the person does not see the others.
             lines.append(f'- Preguntaste: «{_quote(message["content"])}»')
@@ -161,10 +199,18 @@ def _proposed(arguments):
 
 def _worker_line(conversation, worker_id):
     worker = conversation.evidence.workers.get(worker_id)
-    if worker is None:  # kept by another version of the code (store.py)
+    if worker is None:  # kept by another version of the code (store.py), or without an account any more
         return f'{worker_id}'
+    return describe(worker)
+
+
+def describe(worker):
     # Without the distance: it was to the place of that search, and the person may have changed it.
     return f'{worker.id} {worker.name}, {worker.profession}. {tools.facts_line(replace(worker, distance_km=None))}'
+
+
+def _tells_changes(message):
+    return message['role'] == 'user' and message['content'].startswith(CHANGED)
 
 
 def _shorten(lines):

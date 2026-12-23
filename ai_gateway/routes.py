@@ -3,6 +3,12 @@ Which deployments each feature can use, in what order and with what strategy.
 
 The first one of a route is the model of the LLM_* settings; behind it go the
 ones of LLM_FALLBACKS. The order is the priority: the best measured first.
+
+The hiring agent shares the first one with «Cuéntame qué pasa», and it is the only one
+it has: the fallbacks were not measured with it. A turn spends two or three requests and
+a description one, so the agent stops when HIRING_AGENT_DAILY_REQUEST_LIMIT requests of the
+last 24 hours are gone, whoever made them. The others of the day are for the descriptions,
+and the agent never asks the fallbacks.
 """
 from dataclasses import dataclass, replace
 
@@ -12,8 +18,8 @@ from django.core.exceptions import ImproperlyConfigured
 from .catalog import CATALOG, Deployment, Limits, find
 from .strategies import STRATEGIES
 
-# The features that ask the gateway. The hiring agent joins when it has an endpoint.
-ROUTES = ('intake',)
+# The features that ask the gateway. The panel of the web shows the first one.
+ROUTES = ('intake', 'agent')
 
 
 @dataclass(frozen=True)
@@ -58,15 +64,26 @@ def configured_deployments():
     return deployments
 
 
+def agent_deployment():
+    """The main model with the agent's part of the day. The ledger counts the calls of every route."""
+    main = main_deployment()
+    whole = main.limits
+    requests = min(settings.HIRING_AGENT_DAILY_REQUEST_LIMIT, whole.requests_per_day)
+    # The tokens of the day, in the same proportion.
+    tokens = whole.tokens_per_day * requests // max(1, whole.requests_per_day)
+    return replace(main, limits=replace(whole, requests_per_day=requests, tokens_per_day=tokens))
+
+
 def get_route(name):
     """The route of a feature, only with the deployments that have a key."""
     if name not in ROUTES:
         raise KeyError(name)
     if settings.LLM_ROUTING not in STRATEGIES:
         raise ImproperlyConfigured(f'LLM_ROUTING={settings.LLM_ROUTING!r}: use one of {", ".join(STRATEGIES)}.')
+    deployments = [agent_deployment()] if name == 'agent' else configured_deployments()
     return Route(
         name=name,
-        deployments=tuple(deployment for deployment in configured_deployments() if api_key(deployment)),
+        deployments=tuple(deployment for deployment in deployments if api_key(deployment)),
         strategy=settings.LLM_ROUTING,
         attempt_timeout=settings.LLM_TIMEOUT_SECONDS,
         deadline=settings.LLM_DEADLINE_SECONDS,

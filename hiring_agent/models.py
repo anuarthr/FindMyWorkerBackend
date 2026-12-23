@@ -2,6 +2,7 @@ import uuid
 
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 
 class AgentConversation(models.Model):
@@ -52,3 +53,34 @@ class AgentMessage(models.Model):
 
     def __str__(self):
         return f'{self.conversation_id} {self.position}'
+
+
+class AgentTurnLog(models.Model):
+    """
+    One row per message answered: who answered and what it spent. Never the text.
+
+    It does not point to the conversation and does not go with it: the limit per person is
+    counted here, and deleting a conversation would give its turns back.
+    """
+
+    created_at = models.DateTimeField(default=timezone.now)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='agent_turn_logs',
+    )
+    source = models.CharField(max_length=10)  # who finished the turn: model, rules or guard (service.py)
+    # Why the rules did: person_limit, step_limit or one of the gateway's and of IntakeLog.
+    fallback_reason = models.CharField(max_length=30, blank=True)
+    kind = models.CharField(max_length=10)  # message, proposal or stopped (loop.py)
+    prompt_version = models.CharField(max_length=20)
+    # Requests that reached a model, also when the rules finished. Each one is a row of ai_gateway's ModelCall.
+    model_requests = models.PositiveIntegerField(default=0)
+    prompt_tokens = models.PositiveIntegerField(default=0)
+    completion_tokens = models.PositiveIntegerField(default=0)
+    latency_ms = models.FloatField(default=0)
+
+    class Meta:
+        ordering = ['-created_at']
+        indexes = [models.Index(fields=['user', 'created_at'], name='agent_turn_person_day')]
+
+    def __str__(self):
+        return f'{self.created_at:%Y-%m-%d %H:%M} {self.source} {self.kind}'

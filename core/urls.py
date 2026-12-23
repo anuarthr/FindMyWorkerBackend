@@ -44,6 +44,8 @@ urlpatterns = [
     path('api/orders/', include('orders.urls')),
     # «Cuéntame qué pasa» (IA-02): a description in, a structured request out
     path('api/intake/', include('intake.urls')),
+    # El agente de contratación (IA-04): conversa y propone, y nunca crea una orden
+    path('api/agent/', include('hiring_agent.urls')),
     # Preguntas contestadas con pasajes literales de las fuentes (IA-13)
     path('api/knowledge/', include('knowledge.urls')),
     # Panel de calidad de la IA (IA-11): solo administradores, solo lectura

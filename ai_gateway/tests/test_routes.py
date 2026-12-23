@@ -4,12 +4,15 @@ from django.test import SimpleTestCase, override_settings
 
 from ai_gateway.catalog import CATALOG, GROQ_FREE, GROQ_URL
 from ai_gateway.routes import api_key, configured_deployments, daily_capacity, get_route, main_deployment
+from ai_gateway.state import state_of
+
+from .helpers import NOW, call
 
 GROQ = {
     'LLM_BASE_URL': f'{GROQ_URL}/', 'LLM_MODEL': 'openai/gpt-oss-20b', 'LLM_API_KEY': 'clave-de-groq',
     'LLM_REASONING_EFFORT': 'medium', 'LLM_DAILY_REQUEST_LIMIT': 80, 'LLM_DAILY_TOKEN_QUOTA': 150_000,
     'LLM_FALLBACKS': ['groq:gpt-oss-120b', 'groq:qwen3.8-27b'], 'LLM_ROUTING': 'priority',
-    'LLM_TIMEOUT_SECONDS': 9, 'LLM_DEADLINE_SECONDS': 15,
+    'LLM_TIMEOUT_SECONDS': 9, 'LLM_DEADLINE_SECONDS': 15, 'HIRING_AGENT_DAILY_REQUEST_LIMIT': 40,
 }
 
 
@@ -43,13 +46,30 @@ class RouteTests(SimpleTestCase):
         self.assertEqual((route.strategy, route.attempt_timeout, route.deadline), ('priority', 9, 15))
         self.assertEqual(daily_capacity('intake'), (80 + 90 + 90, 150_000 + 200_000 + 200_000))
 
+    def test_the_agent_has_a_part_of_the_main_model(self):
+        [main] = get_route('agent').deployments  # los respaldos no se midieron con el agente
+        self.assertEqual(main.id, 'groq:gpt-oss-20b')
+        # Los tokens del día, en la misma proporción; el minuto es de los dos.
+        self.assertEqual((main.limits.requests_per_day, main.limits.tokens_per_day), (40, 75_000))
+        self.assertEqual(main.limits.tokens_per_minute, GROQ_FREE.tokens_per_minute)
+        with self.settings(HIRING_AGENT_DAILY_REQUEST_LIMIT=500):
+            self.assertEqual(get_route('agent').deployments, (main_deployment(),))
+
+    def test_the_agent_stops_before_the_descriptions_run_out(self):
+        """Cuentan las peticiones de los dos: gastadas las 40, las otras 40 son de «Cuéntame qué pasa»."""
+        agent, intake = (get_route(name).deployments[0] for name in ('agent', 'intake'))
+        for spent, states in ((39, ('ready', 'ready')), (40, ('daily_limit', 'ready')), (80, ('daily_limit', 'daily_limit'))):
+            with self.subTest(spent=spent):
+                calls = [call(agent.id, ago=3_600) for _ in range(spent)]
+                self.assertEqual(tuple(state_of(model, calls, NOW).name for model in (agent, intake)), states)
+
     @override_settings(LLM_FALLBACKS=['groq:gpt-oss-20b', 'groq:gpt-oss-120b', 'groq:gpt-oss-120b'])
     def test_a_repeated_model_counts_once(self):
         self.assertEqual([deployment.id for deployment in configured_deployments()], ['groq:gpt-oss-20b', 'groq:gpt-oss-120b'])
 
     @override_settings(LLM_API_KEY='')
     def test_without_a_key_nobody_is_in_the_route(self):
-        self.assertEqual(get_route('intake').deployments, ())
+        self.assertEqual((get_route('intake').deployments, get_route('agent').deployments), ((), ()))
         # El panel de calidad compara con el tope de siempre.
         self.assertEqual(daily_capacity('intake'), (80, 150_000))
 

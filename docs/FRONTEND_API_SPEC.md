@@ -4,7 +4,7 @@ Esta es la documentación completa de la API REST para su uso en el frontend. In
 
 **Base URL:** `http://localhost:8000` (desarrollo) | `https://api.findmyworker.com` (producción)
 
-**Última actualización:** 2026-02-23
+**Última actualización:** 2026-12-23 (sección 5.7)
 
 ---
 
@@ -1331,6 +1331,128 @@ Sin llamadas, `share`, la latencia y `per_answer` salen en `null`; sin búsqueda
 - `401 Unauthorized`: sin sesión. `403 Forbidden`: la cuenta no es de administrador.
 - `429 Too Many Requests`: más de 30 peticiones por minuto.
 
+### 5.7 El agente que propone a quién contratar (IA-04)
+
+Una conversación: la persona cuenta qué necesita, el agente pregunta o busca y propone hasta tres trabajadores con el borrador de la solicitud. Nunca crea una orden. Detalle en `docs/AGENT_API.md`.
+
+**Headers:** `Authorization: Bearer {token}` (cualquier rol).
+
+```http
+GET /api/agent/
+```
+
+Dice si el agente está encendido, para saber si ofrecerlo. **Response (200 OK):**
+
+```json
+{
+  "available": true
+}
+```
+
+Con `false`, el servidor no tiene `HIRING_AGENT_ENABLED`, que es como nace: las otras cuatro peticiones contestan entonces `404`, también sin sesión.
+
+```http
+POST /api/agent/conversations/
+```
+
+Empieza una conversación. Sin cuerpo. **Response (201 Created):**
+
+```json
+{
+  "id": "0b6f3c0e-5a55-4c0e-9d0a-6f0f4c1f7a55",
+  "created_at": "2026-12-23T16:45:25.811000-05:00",
+  "updated_at": "2026-12-23T16:45:25.811000-05:00",
+  "busy": false,
+  "messages": []
+}
+```
+
+No hay un endpoint que liste las conversaciones: guarda el `id` para volver a ella. Se borra sola tras 30 días sin mensajes, o con la cuenta.
+
+```http
+POST /api/agent/conversations/{id}/messages/
+```
+
+```json
+{
+  "text": "Se me tapó el sanitario del baño"
+}
+```
+
+`text`: de 1 a 1000 caracteres. **Puede tardar hasta un minuto.** **Response (200 OK):**
+
+```json
+{
+  "kind": "proposal",
+  "text": "",
+  "proposal": {
+    "description": "Destapar el sanitario del baño",
+    "options": [
+      {
+        "worker": {
+          "id": 5,
+          "name": "Carlos R.",
+          "profession": "PLUMBER",
+          "average_rating": 4.8,
+          "hourly_rate": 45000.0,
+          "years_experience": 12,
+          "distance_km": null
+        },
+        "reason": "Es el mejor calificado, con 4,8",
+        "reason_kept": true,
+        "available": true
+      }
+    ]
+  },
+  "source": "model",
+  "fallback_reason": ""
+}
+```
+
+- `kind`: `message` (el agente pregunta o contesta: está en `text`, con saltos de línea, y `proposal` es `null`) o `proposal` (de una a tres opciones, de la mejor a la peor, y `text` vacío).
+- `worker.id` es el del perfil de trabajador, el mismo de la búsqueda (5.1) y de las órdenes. `average_rating`, `hourly_rate`, `years_experience` y `distance_km` pueden venir en `null`: sin reseñas, sin tarifa, sin años declarados o sin una zona en la conversación.
+- `reason`: por qué encaja, en una frase. Sus cifras están comprobadas con los datos del trabajador.
+- `reason_kept`: `true` si esa frase la escribió el modelo. Con `false` solo repite los datos de `worker`: pasa siempre con las reglas, y cuando una cifra del modelo no era la del trabajador.
+- `source`: `model`, `rules` (contestaron las reglas, sin modelo) o `guard` (no se le preguntó a nadie, y ni el mensaje ni la respuesta se guardan en la conversación). Hay dos casos de `guard`: el mensaje solo traía órdenes para el asistente, o la conversación ya tiene 50 mensajes de la persona y `text` pide empezar otra.
+- `fallback_reason`: por qué contestaron las reglas; vacío en los otros casos. A los valores de 5.5 se añaden `person_limit` (la cuenta gastó sus mensajes con el modelo de las últimas 24 horas), `step_limit` (el modelo no terminó) y `too_long` (la petición no cabe en el modelo).
+
+**Para contratar**, la persona elige una opción, revisa el borrador y se usa el endpoint de siempre: `POST /api/orders/` (6.1) con `worker` = `worker.id` y `description` = `proposal.description`, sin `recommendation_log_id`.
+
+```http
+GET /api/agent/conversations/{id}/
+```
+
+La conversación como la vio la persona, en orden. El cuerpo es el del 201, con los mensajes:
+
+```json
+{
+  "messages": [
+    {"role": "client", "kind": "message", "text": "Se me tapó el sanitario del baño", "proposal": null},
+    {"role": "agent", "kind": "proposal", "text": "", "proposal": {"description": "...", "options": ["..."]}}
+  ]
+}
+```
+
+- Los mensajes de la persona vuelven como se guardaron: con los teléfonos, correos, enlaces, direcciones y documentos que se reconocen tapados (`[teléfono]`), y sin las frases que daban órdenes al asistente. Un nombre o una dirección escrita de otra forma se quedan (`docs/AGENT_API.md`, «Lo que se guarda»).
+- Las opciones de una propuesta vieja salen con los datos de hoy, y `reason_kept` pasa a `false` si la razón tenía una cifra que cambió. Con `available: false`, esa persona ya no puede recibir solicitudes. Si su cuenta se borró no sale, así que `options` puede quedar vacía.
+- `busy: true`: se está contestando un mensaje, que aún no está en `messages`.
+
+```http
+DELETE /api/agent/conversations/{id}/
+```
+
+`204 No Content`. No queda nada, tampoco si se estaba contestando un mensaje.
+
+**Errores:**
+
+- `400 Bad Request`: falta `text`, está vacío o pasa de 1000 caracteres.
+- `401 Unauthorized`: sin sesión.
+- `404 Not Found`: la conversación no existe o es de otra persona (la respuesta es la misma), o el agente está apagado.
+- `409 Conflict`: `{"detail": "...", "code": "busy"}`. Se está contestando otro mensaje de esa conversación, por ejemplo en otra pestaña. `detail` se le puede enseñar a la persona.
+- `429 Too Many Requests`: más de 10 peticiones `POST` del agente por minuto.
+
+Sugerencias para la interfaz: mientras llega la respuesta, bloquear el envío y decir que puede tardar. A quien escribe deprisa le puede tardar unos 30 segundos, porque el agente espera a que vuelva a haber cuota del modelo. Si la petición se corta (tiempo agotado, sin red), no repetir el mensaje: leer la conversación hasta que `busy` sea `false`, porque la respuesta se guarda igual. Con `source: "rules"`, decir que es una búsqueda simple.
+
 ---
 
 ## 6. Órdenes de Servicio
@@ -1788,6 +1910,7 @@ motivo. El navegador recibe `onopen` y después `onclose`, con el código en `ev
 | 401     | Unauthorized          | Token inválido/expirado, hacer login |
 | 403     | Forbidden             | Sin permisos para este recurso        |
 | 404     | Not Found             | Recurso no existe                     |
+| 409     | Conflict              | Otra petición lo tiene ocupado (5.7)  |
 | 429     | Too Many Requests     | Rate limit excedido, esperar          |
 | 500     | Internal Server Error | Error del servidor, reportar          |
 | 503     | Service Unavailable   | Servicio temporalmente no disponible  |
@@ -1813,6 +1936,7 @@ motivo. El navegador recibe `onopen` y después `onclose`, con el código en `ev
 | `/workers/recommendation-analytics/` | 10 requests  | 1 minuto |
 | `/workers/recommendation-health/`    | 30 requests  | 1 minuto |
 | `POST /intake/`                      | 10 requests  | 1 minuto |
+| `POST /agent/...`                    | 10 requests  | 1 minuto |
 | `/admin/ai-quality/`                 | 30 requests  | 1 minuto |
 | Otros endpoints                        | 100 requests | 1 minuto |
 

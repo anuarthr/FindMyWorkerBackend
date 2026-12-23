@@ -58,12 +58,15 @@ class GatewayPanelViewTests(APITestCase):
         self.assertEqual(response.status_code, 200)
         panel = response.data
         self.assertEqual((panel['range']['days'], len(panel['days'])), (7, 7))
-        [route] = panel['routes']
+        # La web enseña la primera: «Cuéntame qué pasa» no puede dejar de serlo.
+        route, agent = panel['routes']
         self.assertEqual((route['name'], route['strategy']), ('intake', 'priority'))
         self.assertEqual(route['deployments'], ['groq:gpt-oss-20b', 'groq:gpt-oss-120b'])
         self.assertEqual(route['requests'], {
             'total': 1, 'answered': 1, 'answered_share': 1.0, 'first_try': 0, 'by_fallback': 1, 'failed': 0, 'turned_away': 0,
         })
+        self.assertEqual((agent['name'], agent['deployments']), ('agent', ['groq:gpt-oss-20b']))
+        self.assertEqual(agent['requests']['total'], 0)
         main, fallback = panel['deployments']
         self.assertEqual((main['id'], main['state']), ('groq:gpt-oss-20b', 'daily_limit'))
         self.assertEqual((fallback['id'], fallback['state']), ('groq:gpt-oss-120b', 'ready'))
