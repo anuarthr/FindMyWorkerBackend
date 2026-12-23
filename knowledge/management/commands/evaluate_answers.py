@@ -22,7 +22,8 @@ from ai_gateway.catalog import find
 from ai_gateway.client import ProviderError, post_chat, usage
 from ai_gateway.routes import KNOWLEDGE_MODEL
 from knowledge.eval.answers import (
-    ANSWERS_FILE, RETRIEVED_FILE, body_of, dev_questions, fingerprint, read_json, replay, report, write_json,
+    ANSWERS_FILE, RETRIEVED_FILE, body_of, dev_questions, fingerprint, questions_to_ask, read_json, replay, report,
+    write_json,
 )
 from knowledge.loading import load_corpus
 from knowledge.retrieval import DEFAULT_LIMIT, rank
@@ -72,7 +73,7 @@ class Command(BaseCommand):
         if recorded.get('prompt_version') != PROMPT_VERSION:
             recorded = {'model': deployment.model, 'prompt_version': PROMPT_VERSION, 'items': {}}
         calls = 0
-        for question in dev_questions():
+        for question in questions_to_ask():
             body = body_of(question)
             known = recorded['items'].get(question.id)
             if known and known['fingerprint'] == fingerprint(body):

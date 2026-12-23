@@ -44,7 +44,7 @@ Primero decide si los pasajes contestan lo que se pregunta:
 - answerable es false si los pasajes hablan del mismo tema pero no dicen ese dato, si la pregunta es sobre otro país, otra ley u otro artículo, o si haría falta saber algo que no está en ellos. En ese caso sentences va vacía. Decir que no está es una buena respuesta: es mejor que una aproximada.
 
 Si contestan, escribe sentences:
-- De 1 a {MAX_SENTENCES} frases cortas, en español sencillo y de usted. La primera contesta la pregunta; las demás, solo si hacen falta para no engañar: una condición, una excepción o un plazo.
+- De 1 a {MAX_SENTENCES} frases cortas, en español sencillo y tuteando. La primera contesta la pregunta; las demás, solo si hacen falta para no engañar: una condición, una excepción o un plazo.
 - Cada frase dice solo lo que dicen los pasajes que cita en passages, sin añadir consejos, ejemplos, causas ni conclusiones tuyas.
 - Copia las cifras, los plazos y los números de artículo como están en el pasaje, con su unidad («días hábiles», «días calendario»). No los calcules ni los redondees, y no repitas cifras que solo estén en la pregunta.
 - Si un pasaje pone una condición o una excepción que cambia la respuesta, dila.

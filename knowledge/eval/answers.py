@@ -8,9 +8,9 @@ retrieved-dev.json        what the search by words gives for each question, the 
 answers-dev.json          what the model answered to each one, as it came.
 answers-dev-labels.json   the reading of each sentence against the passages it cites.
 
-Every question was put to the model, also the ones the search stays silent on, so that
-two ways of deciding can be compared: asking it only when the search says that there is
-an answer, or always.
+Every question with a passage was put to the model, also the ones the search stays
+silent on, so that two ways of deciding can be compared: asking it only when the search
+says that there is an answer, or always.
 
 Dev only: the instructions and the checks were written looking at these questions, and
 test has not been used for this.
@@ -38,6 +38,12 @@ WRITTEN, SILENT, REJECTED = 'written', 'silent', 'rejected'
 
 def dev_questions():
     return [question for question in load_questions() if question.split == 'dev']
+
+
+def questions_to_ask():
+    """The dev questions with something to read: without passages nobody asks the model."""
+    retrieved = read_json(RETRIEVED_FILE)
+    return [question for question in dev_questions() if retrieved[question.id]['passages']]
 
 
 def read_json(path):
@@ -85,6 +91,9 @@ def report():
     questions = dev_questions()
     outcomes = {}
     for question in questions:
+        if not retrieved[question.id]['passages']:
+            outcomes[question.id] = (SILENT, (), '')
+            continue
         item = recorded['items'][question.id]
         if item['fingerprint'] != fingerprint(body_of(question, retrieved)):
             raise ValueError(f'{question.id}: the recorded answer is for another request')
@@ -100,7 +109,7 @@ def report():
             for name, asked in (
                 ('search', None),
                 ('search, then model', lambda key: retrieved[key]['answered']),
-                ('model', lambda key: True),
+                ('model', lambda key: bool(retrieved[key]['passages'])),
             )
         } | {'search': _search_alone(questions, retrieved)},
     }

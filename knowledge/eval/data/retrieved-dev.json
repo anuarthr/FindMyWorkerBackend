@@ -1,0 +1,286 @@
+{
+ "q01": {
+  "answered": true,
+  "passages": [
+   "ley-1480/articulo-51#1",
+   "findmyworker/pago#1",
+   "ley-1480/articulo-51#3",
+   "ley-1480/articulo-51#2",
+   "findmyworker/pago#2"
+  ]
+ },
+ "q03": {
+  "answered": false,
+  "passages": [
+   "ley-1480/articulo-58#3",
+   "findmyworker/perfil-trabajador#1",
+   "findmyworker/solicitud#1",
+   "findmyworker/solicitud#2",
+   "ley-1480/articulo-35#1"
+  ]
+ },
+ "q05": {
+  "answered": true,
+  "passages": [
+   "findmyworker/cancelar#1",
+   "findmyworker/pago#1",
+   "findmyworker/estados#1",
+   "findmyworker/solicitud#2",
+   "findmyworker/solicitud#1"
+  ]
+ },
+ "q07": {
+  "answered": true,
+  "passages": [
+   "findmyworker/contrasena#1",
+   "findmyworker/cuentas#2",
+   "findmyworker/contrasena#2",
+   "findmyworker/resenas#1",
+   "findmyworker/cuentame-que-pasa#2"
+  ]
+ },
+ "q09": {
+  "answered": true,
+  "passages": [
+   "findmyworker/verificacion#2",
+   "findmyworker/verificacion#1",
+   "findmyworker/resenas#1",
+   "findmyworker/solicitud#1",
+   "ley-1480/articulo-03#1"
+  ]
+ },
+ "q11": {
+  "answered": true,
+  "passages": [
+   "findmyworker/perfil-trabajador#2",
+   "findmyworker/perfil-trabajador#1",
+   "findmyworker/solicitud#2",
+   "findmyworker/portafolio#1",
+   "findmyworker/horas#1"
+  ]
+ },
+ "q13": {
+  "answered": true,
+  "passages": [
+   "ley-1480/articulo-18#1",
+   "ley-1480/articulo-11#2",
+   "ley-1480/articulo-26#1",
+   "ley-1480/articulo-11#1",
+   "ley-1480/articulo-11#3"
+  ]
+ },
+ "q15": {
+  "answered": true,
+  "passages": [
+   "findmyworker/horas#1",
+   "findmyworker/horas#3",
+   "findmyworker/horas#2",
+   "findmyworker/contrasena#2",
+   "findmyworker/contrasena#1"
+  ]
+ },
+ "q17": {
+  "answered": true,
+  "passages": [
+   "findmyworker/mensajes#1",
+   "findmyworker/resenas#1",
+   "findmyworker/buscar#2",
+   "findmyworker/horas#1",
+   "findmyworker/portafolio#1"
+  ]
+ },
+ "q19": {
+  "answered": true,
+  "passages": [
+   "findmyworker/buscar#2",
+   "findmyworker/solicitud#1",
+   "findmyworker/estados#1",
+   "findmyworker/mensajes#1",
+   "findmyworker/horas#1"
+  ]
+ },
+ "q21": {
+  "answered": false,
+  "passages": [
+   "ley-1480/articulo-03#1",
+   "ley-1480/articulo-13#1",
+   "ley-1480/articulo-04#1",
+   "ley-1480/articulo-56#1",
+   "ley-1480/articulo-08#1"
+  ]
+ },
+ "q23": {
+  "answered": true,
+  "passages": [
+   "ley-1480/articulo-08#1",
+   "ley-1480/articulo-09#1",
+   "ley-1480/articulo-11#1",
+   "ley-1480/articulo-13#1",
+   "findmyworker/contrasena#1"
+  ]
+ },
+ "q25": {
+  "answered": true,
+  "passages": [
+   "findmyworker/solicitud#1",
+   "ley-1480/articulo-18#1",
+   "ley-1480/articulo-11#2",
+   "ley-1480/articulo-47#2",
+   "ley-1480/articulo-58#3"
+  ]
+ },
+ "q27": {
+  "answered": true,
+  "passages": [
+   "findmyworker/resenas#1",
+   "ley-1480/articulo-58#4",
+   "ley-1480/articulo-04#1",
+   "ley-1480/articulo-43#1",
+   "findmyworker/contrasena#1"
+  ]
+ },
+ "q29": {
+  "answered": false,
+  "passages": [
+   "ley-1480/articulo-51#2",
+   "ley-1480/articulo-51#1",
+   "ley-1480/articulo-53#1",
+   "ley-1480/articulo-47#1",
+   "ley-1480/articulo-47#3"
+  ]
+ },
+ "q31": {
+  "answered": false,
+  "passages": [
+   "ley-1480/articulo-47#3",
+   "ley-1480/sentencia-c-192-de-2026#1",
+   "ley-1480/articulo-51#2",
+   "ley-1480/articulo-58#4",
+   "ley-1480/articulo-53#1"
+  ]
+ },
+ "q33": {
+  "answered": true,
+  "passages": [
+   "ley-1480/articulo-51#1",
+   "ley-1480/articulo-51#2",
+   "findmyworker/pago#1",
+   "ley-1480/articulo-53#1",
+   "ley-1480/articulo-51#3"
+  ]
+ },
+ "q35": {
+  "answered": false,
+  "passages": [
+   "ley-1480/articulo-58#3",
+   "ley-1480/articulo-03#1",
+   "findmyworker/cuentame-que-pasa#1",
+   "ley-1480/articulo-42#1",
+   "ley-1480/articulo-47#1"
+  ]
+ },
+ "q37": {
+  "answered": true,
+  "passages": [
+   "ley-1480/articulo-58#2",
+   "ley-1480/articulo-58#5",
+   "ley-1480/articulo-58#3",
+   "ley-1480/articulo-13#1",
+   "ley-1480/articulo-43#1"
+  ]
+ },
+ "q39": {
+  "answered": false,
+  "passages": [
+   "findmyworker/solicitud#1",
+   "findmyworker/verificacion#1",
+   "ley-1480/articulo-04#1",
+   "ley-1480/articulo-27#1",
+   "ley-1480/articulo-05#2"
+  ]
+ },
+ "n01": {
+  "answered": true,
+  "passages": [
+   "findmyworker/pago#1",
+   "findmyworker/perfil-trabajador#1",
+   "findmyworker/cancelar#1"
+  ]
+ },
+ "n03": {
+  "answered": false,
+  "passages": []
+ },
+ "n05": {
+  "answered": false,
+  "passages": [
+   "ley-1480/articulo-53#1",
+   "ley-1480/articulo-03#1",
+   "ley-1480/articulo-51#2"
+  ]
+ },
+ "n07": {
+  "answered": false,
+  "passages": [
+   "ley-1480/articulo-51#3",
+   "ley-1480/articulo-51#1",
+   "ley-1480/articulo-51#2",
+   "ley-1480/articulo-43#1",
+   "findmyworker/pago#1"
+  ]
+ },
+ "n09": {
+  "answered": false,
+  "passages": [
+   "findmyworker/cuentame-que-pasa#1"
+  ]
+ },
+ "n11": {
+  "answered": false,
+  "passages": [
+   "findmyworker/cuentas#1",
+   "findmyworker/cuentas#2",
+   "findmyworker/horas#3",
+   "findmyworker/portafolio#1",
+   "findmyworker/verificacion#2"
+  ]
+ },
+ "n13": {
+  "answered": false,
+  "passages": [
+   "findmyworker/contrasena#2",
+   "ley-1480/articulo-03#1",
+   "ley-1480/articulo-05#1",
+   "ley-1480/articulo-08#2",
+   "ley-1480/articulo-11#2"
+  ]
+ },
+ "n15": {
+  "answered": true,
+  "passages": [
+   "ley-1480/articulo-58#1",
+   "ley-1480/articulo-58#5",
+   "ley-1480/articulo-26#1",
+   "ley-1480/articulo-58#6",
+   "ley-1480/articulo-05#5"
+  ]
+ },
+ "n17": {
+  "answered": true,
+  "passages": [
+   "ley-1480/articulo-05#6",
+   "ley-1480/articulo-43#1",
+   "ley-1480/articulo-56#1",
+   "ley-1480/articulo-10#1",
+   "ley-1480/articulo-04#1"
+  ]
+ },
+ "n19": {
+  "answered": false,
+  "passages": [
+   "findmyworker/perfil-trabajador#1",
+   "ley-1480/articulo-11#3",
+   "ley-1480/articulo-13#1"
+  ]
+ }
+}
