@@ -6,3 +6,10 @@ class KnowledgeThrottle(UserRateThrottle):
 
     scope = 'knowledge'
     rate = '20/min'
+
+
+class KnowledgeAnswerThrottle(UserRateThrottle):
+    """5 a minute per user. The limit that protects the other features is in the gateway's route."""
+
+    scope = 'knowledge_answer'
+    rate = '5/min'

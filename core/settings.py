@@ -542,6 +542,13 @@ HIRING_AGENT_DAILY_TURNS_PER_PERSON = config('HIRING_AGENT_DAILY_TURNS_PER_PERSO
 CLOUDFLARE_ACCOUNT_ID = config('CLOUDFLARE_ACCOUNT_ID', default='')
 CLOUDFLARE_API_TOKEN = config('CLOUDFLARE_API_TOKEN', default='')
 KNOWLEDGE_EMBEDDINGS_TIMEOUT = config('KNOWLEDGE_EMBEDDINGS_TIMEOUT', default=8, cast=float)
+# Respuestas redactadas con citas (/api/knowledge/answer/). Apagadas por defecto: encendidas,
+# cada pregunta nueva es una llamada a gpt-oss-120b en Groq, con LLM_API_KEY.
+KNOWLEDGE_ANSWERS = config('KNOWLEDGE_ANSWERS', default=False, cast=bool)
+# Ese modelo es también el respaldo de «Cuéntame qué pasa». Cuando lleva estas llamadas en 24
+# horas, las haya hecho quien las haya hecho, se deja de redactar: de sus 90, al menos 50
+# quedan siempre para la otra función.
+KNOWLEDGE_DAILY_REQUEST_LIMIT = config('KNOWLEDGE_DAILY_REQUEST_LIMIT', default=40, cast=int)
 
 # Configuración de logging para producción y debugging
 LOGGING = {

@@ -2,15 +2,25 @@ from rest_framework import permissions
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from .answers import NOT_IN_SOURCES, UNAVAILABLE, WRITTEN, answer
 from .retrieval import retrieve
 from .serializers import PassageSerializer, QuestionSerializer
-from .throttles import KnowledgeThrottle
+from .throttles import KnowledgeAnswerThrottle, KnowledgeThrottle
 
 NOT_FOUND = 'No lo encuentro en las fuentes.'
 NOTICE = (
     'Son textos copiados de sus fuentes, con el enlace para comprobarlos. '
     'Es información general y no asesoría legal.'
 )
+
+ANSWER_NOTICES = {
+    WRITTEN: (
+        'Lo redactó un modelo de inteligencia artificial con los pasajes que cita y puede equivocarse: '
+        'comprueba lo importante en ellos. Es información general y no asesoría legal.'
+    ),
+    NOT_IN_SOURCES: 'No lo encuentro en las fuentes.',
+    UNAVAILABLE: 'Ahora no puedo redactar una respuesta. ' + NOTICE,
+}
 
 
 class KnowledgeView(APIView):
@@ -42,4 +52,38 @@ class KnowledgeView(APIView):
             'mode': found.mode,
             'passages': PassageSerializer(found.passages, many=True).data,
             'notice': NOTICE,
+        })
+
+
+class KnowledgeAnswerView(APIView):
+    """
+    POST /api/knowledge/answer/
+
+    Body: the one of /api/knowledge/.
+
+    200: {"status": "written" | "not_in_sources" | "unavailable",
+          "sentences": [{"text": "...", "passages": ["ley-1480/articulo-08#3"]}],
+          "passages": [as in /api/knowledge/], "notice": "..."}
+
+    sentences comes only with "written": each one cites, by key, passages of the list,
+    and the code has checked that its figures are in them (writing.py). "not_in_sources":
+    the passages do not answer the question. "unavailable": switched off, without key or
+    quota, or with an answer that did not pass the checks; the passages are still good.
+    The question is not stored: only a hash of it, with the answer, for a week.
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+    throttle_classes = [KnowledgeAnswerThrottle]
+
+    def post(self, request):
+        serializer = QuestionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        result = answer(serializer.validated_data['question'])
+        body = {'status': result.status}
+        if result.status == WRITTEN:
+            body['sentences'] = list(result.sentences)
+        return Response({
+            **body,
+            'passages': PassageSerializer(result.passages, many=True).data,
+            'notice': ANSWER_NOTICES[result.status],
         })

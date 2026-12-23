@@ -19,7 +19,13 @@ from .catalog import CATALOG, Deployment, Limits, find
 from .strategies import STRATEGIES
 
 # The features that ask the gateway, in the order of the panel.
-ROUTES = ('intake', 'agent')
+ROUTES = ('intake', 'agent', 'knowledge')
+
+# The only model whose written answers are measured (docs/KNOWLEDGE_RAG.md). It is also the
+# fallback of the intake, which always has to find room: see knowledge_deployment().
+KNOWLEDGE_MODEL = 'groq:gpt-oss-120b'
+# What a request of the intake can take from the minute: 1,700 of prompt and 1,024 of answer.
+INTAKE_REQUEST_TOKENS = 2_800
 
 
 @dataclass(frozen=True)
@@ -80,14 +86,35 @@ def get_route(name):
         raise KeyError(name)
     if settings.LLM_ROUTING not in STRATEGIES:
         raise ImproperlyConfigured(f'LLM_ROUTING={settings.LLM_ROUTING!r}: use one of {", ".join(STRATEGIES)}.')
-    deployments = [agent_deployment()] if name == 'agent' else configured_deployments()
     return Route(
         name=name,
-        deployments=tuple(deployment for deployment in deployments if api_key(deployment)),
+        deployments=tuple(deployment for deployment in _deployments(name) if api_key(deployment)),
         strategy=settings.LLM_ROUTING,
         attempt_timeout=settings.LLM_TIMEOUT_SECONDS,
         deadline=settings.LLM_DEADLINE_SECONDS,
     )
+
+
+def _deployments(name):
+    only = {'agent': agent_deployment, 'knowledge': knowledge_deployment}.get(name)
+    return [only()] if only else configured_deployments()
+
+
+def knowledge_deployment():
+    """
+    The model that writes the answers of the knowledge base, under lower limits than its own.
+
+    The ledger counts the calls of every feature to a model together, so this is not a
+    share of the quota but a level: once the model has KNOWLEDGE_DAILY_REQUEST_LIMIT
+    calls, whoever made them, the answers stop and the rest of its day is for the intake.
+    """
+    deployment = find(KNOWLEDGE_MODEL)
+    limits = deployment.limits
+    return replace(deployment, limits=replace(
+        limits,
+        requests_per_day=min(limits.requests_per_day, settings.KNOWLEDGE_DAILY_REQUEST_LIMIT),
+        tokens_per_minute=limits.tokens_per_minute - INTAKE_REQUEST_TOKENS,
+    ))
 
 
 def api_key(deployment):
