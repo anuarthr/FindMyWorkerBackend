@@ -16,6 +16,7 @@ from mcp_server.untrusted import fold
 from mcp_server.zones import ZONES
 
 from .loop import Reply, ToolCall
+from .memory import CONTEXT_TOKENS
 from .tools import (
     DESCRIPTION_MAX_CHARS,
     DESCRIPTION_MIN_CHARS,
@@ -28,6 +29,8 @@ from .tools import (
 
 class ToolCallingModel(OpenAICompatibleProvider):
     """Chat completions with tools: the model answers with calls or with text."""
+
+    context_tokens = CONTEXT_TOKENS
 
     def reply(self, messages, tools):
         body = {

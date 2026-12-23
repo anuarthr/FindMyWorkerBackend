@@ -27,6 +27,7 @@ class PatientModel:
 
     def __init__(self, inner, pause=2.5, sleep=time.sleep):
         self.inner, self.pause, self.sleep = inner, pause, sleep
+        self.context_tokens = getattr(inner, 'context_tokens', None)
 
     def reply(self, messages, tools):
         for attempt in range(self.max_retries + 1):
