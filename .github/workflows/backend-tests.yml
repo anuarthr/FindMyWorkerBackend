@@ -101,4 +101,4 @@ jobs:
         shell: bash  # con pipefail: sin él, un fallo antes de «tee» pasaría por bueno
         run: |
           python manage.py migrate --noinput --skip-checks
-          python manage.py evaluate_knowledge | tee -a "$GITHUB_STEP_SUMMARY"
+          python manage.py evaluate_knowledge --test | tee -a "$GITHUB_STEP_SUMMARY"
