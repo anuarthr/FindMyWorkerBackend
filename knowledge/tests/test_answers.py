@@ -137,6 +137,25 @@ class AnswerTests(TestCase):
         self.assertIn('[correo]', sent)
         self.assertNotIn('ana@example.com', sent)
 
+    def test_it_says_beforehand_if_answers_are_written(self):
+        """Encendida y con clave; un cupo gastado no la apaga, porque es pasajero"""
+        self.assertEqual(APIClient().get(URL).status_code, 401)
+        for changes, expected in (
+            ({}, True), ({'KNOWLEDGE_ANSWERS': False}, False), ({'LLM_API_KEY': ''}, False),
+            ({'KNOWLEDGE_DAILY_REQUEST_LIMIT': 0}, True),
+        ):
+            with self.subTest(changes=changes), self.settings(**changes):
+                response = self.client.get(URL)
+                self.assertEqual((response.status_code, response.json()), (200, {'available': expected}))
+        self.model.assert_not_called()
+
+    def test_opening_the_page_does_not_spend_the_limit(self):
+        with patch.object(KnowledgeAnswerThrottle, 'rate', '1/min'):
+            for _ in range(3):
+                self.assertEqual(self.client.get(URL).status_code, 200)
+            self.ask()
+            self.assertEqual(self.client.get(URL).status_code, 200)
+
     def test_it_needs_a_session_a_question_and_has_a_limit(self):
         self.assertEqual(APIClient().post(URL, {'question': GUARANTEE}, format='json').status_code, 401)
         self.assertEqual(self.client.post(URL, {'question': 'eh'}, format='json').status_code, 400)

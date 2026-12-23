@@ -2,7 +2,7 @@ from rest_framework import permissions
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .answers import NOT_IN_SOURCES, UNAVAILABLE, WRITTEN, answer
+from .answers import NOT_IN_SOURCES, UNAVAILABLE, WRITTEN, answer, available
 from .retrieval import retrieve
 from .serializers import PassageSerializer, QuestionSerializer
 from .throttles import KnowledgeAnswerThrottle, KnowledgeThrottle
@@ -57,6 +57,12 @@ class KnowledgeView(APIView):
 
 class KnowledgeAnswerView(APIView):
     """
+    GET /api/knowledge/answer/
+
+    200: {"available": true} if the answers are switched on and have a key. The web asks
+    when it opens the page, to say beforehand that the question goes to a model. A spent
+    quota does not count: it passes, and the POST says it.
+
     POST /api/knowledge/answer/
 
     Body: the one of /api/knowledge/.
@@ -73,7 +79,13 @@ class KnowledgeAnswerView(APIView):
     """
 
     permission_classes = [permissions.IsAuthenticated]
-    throttle_classes = [KnowledgeAnswerThrottle]
+
+    def get_throttles(self):
+        # Opening the page spends no quota: only the POST has a limit of its own.
+        return [KnowledgeAnswerThrottle()] if self.request.method == 'POST' else super().get_throttles()
+
+    def get(self, request):
+        return Response({'available': available()})
 
     def post(self, request):
         serializer = QuestionSerializer(data=request.data)

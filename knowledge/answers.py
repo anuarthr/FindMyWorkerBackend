@@ -42,6 +42,11 @@ class KnowledgeAnswer:
     reason: str = ''  # why it is unavailable, for the logs and the tests
 
 
+def available():
+    """Whether answers are being written at all: switched on and with a key. The quota is not looked at."""
+    return settings.KNOWLEDGE_ANSWERS and bool(get_route('knowledge').deployments)
+
+
 def answer(question):
     found = retrieve(question)
     if not found.passages:
