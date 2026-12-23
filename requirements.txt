@@ -50,3 +50,6 @@ scikit-learn>=1.6.0
 nltk>=3.8.1
 joblib>=1.3.2
 scipy>=1.14.1
+
+# Knowledge base (IA-13): vectors in PostgreSQL (knowledge/)
+pgvector==0.5.1

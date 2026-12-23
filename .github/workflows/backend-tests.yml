@@ -2,7 +2,7 @@ name: Backend tests
 
 # Ejecuta la batería de pruebas de Django contra un PostGIS desechable en cada pull
 # request y en cada push a master. Nada sale a un servicio real: la base es un
-# contenedor de servicio que desaparece con el job, la media se queda en el disco del
+# contenedor que desaparece con el job, la media se queda en el disco del
 # runner (USE_S3=False), la caché y los canales viven en memoria (USE_REDIS=False) y
 # ningún correo sale (las pruebas usan el backend en memoria de Django y EMAIL_HOST
 # apunta a un dominio reservado que no existe).
@@ -27,31 +27,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
 
-    services:
-      postgis:
-        # postgis/postgis:15-3.3 de Docker Hub, bajada del espejo de Docker Hub de
-        # Google: el 2026-12-16 los runners de GitHub no podían bajarla de Docker Hub
-        # («incorrect username or password», «too many failed login attempts»). El
-        # digest fija la misma imagen que publica Docker Hub con esa etiqueta; si se
-        # cambia la etiqueta, hay que cambiar también el digest.
-        image: mirror.gcr.io/postgis/postgis:15-3.3@sha256:a2fc46b52819d25add4ed93d3da83e106e17ea3ace6883cce3791631c9820bb2
-        env:
-          POSTGRES_USER: fmw_ci
-          POSTGRES_PASSWORD: fmw_ci_only
-          POSTGRES_DB: fmw_ci
-        ports:
-          - 5432:5432
-        # Sano solo cuando el servidor definitivo acepta TCP: mientras inicializa, la
-        # imagen arranca un servidor temporal que solo escucha en el socket Unix.
-        options: >-
-          --health-cmd "pg_isready -h 127.0.0.1 -U fmw_ci -d fmw_ci"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 20
-
     # Valores que no llevan a ningún sitio real (ver core/settings.py).
     env:
-      DATABASE_URL: ""  # vacía, para que settings use las DB_* del servicio de arriba
+      DATABASE_URL: ""  # vacía, para que settings use las DB_* de la base del paso «Start PostgreSQL»
       DB_HOST: 127.0.0.1
       DB_PORT: "5432"
       DB_NAME: fmw_ci
@@ -68,6 +46,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
+
+      # Un paso y no un contenedor de servicio, que solo acepta imágenes publicadas: la
+      # nuestra junta PostGIS y pgvector, y se construye aquí con dos imágenes fijadas por
+      # digest (docker/postgis-pgvector/Dockerfile). Arranca antes de instalar lo demás y
+      # el paso «Wait for PostgreSQL» comprueba que esté lista.
+      - name: Start PostgreSQL with PostGIS and pgvector
+        run: |
+          docker build --tag fmw-db docker/postgis-pgvector
+          docker run --detach --name db --publish 127.0.0.1:5432:5432 \
+            --env POSTGRES_USER="$DB_USER" --env POSTGRES_PASSWORD="$DB_PASSWORD" --env POSTGRES_DB="$DB_NAME" \
+            fmw-db
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
@@ -89,8 +78,27 @@ jobs:
       - name: Install Python dependencies
         run: python -m pip install -r requirements.txt -r requirements-mcp.txt
 
+      # Por TCP (-h): mientras inicializa, la imagen arranca un servidor temporal que solo
+      # escucha en el socket Unix.
+      - name: Wait for PostgreSQL
+        run: |
+          for _ in $(seq 60); do
+            docker exec db pg_isready -h 127.0.0.1 -U "$DB_USER" -d "$DB_NAME" && exit 0
+            sleep 2
+          done
+          docker logs db
+          exit 1
+
       - name: Check that no migration is missing
         run: python manage.py makemigrations --check --dry-run
 
       - name: Run the test suite
         run: python manage.py test --noinput
+
+      # Las tablas de docs/KNOWLEDGE_RAG.md, medidas otra vez con PostgreSQL. La base de las
+      # pruebas ya no existe: esta es la del contenedor, recién migrada.
+      - name: Measure the knowledge base search
+        shell: bash  # con pipefail: sin él, un fallo antes de «tee» pasaría por bueno
+        run: |
+          python manage.py migrate --noinput --skip-checks
+          python manage.py evaluate_knowledge | tee -a "$GITHUB_STEP_SUMMARY"

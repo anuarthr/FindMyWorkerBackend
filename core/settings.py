@@ -39,12 +39,14 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'django.contrib.gis',
+    'django.contrib.postgres',
     'django_filters',
     'anymail',
     'users',
     'orders',
     'intake',
     'hiring_agent',
+    'knowledge',
     'corsheaders',
     'channels',
     'rest_framework',
@@ -502,6 +504,16 @@ LLM_DAILY_REQUEST_LIMIT = config('LLM_DAILY_REQUEST_LIMIT', default=90, cast=int
 # Tokens por día de la cuota gratuita del proveedor (Groq, gpt-oss-20b). Nada la
 # impone aquí: el panel de calidad de la IA compara con ella lo gastado cada día.
 LLM_DAILY_TOKEN_QUOTA = config('LLM_DAILY_TOKEN_QUOTA', default=200_000, cast=int)
+
+# ============================================================================
+# FUENTES CON BÚSQUEDA (IA-13): preguntas contestadas con pasajes literales.
+# Ver docs/KNOWLEDGE_RAG.md.
+# ============================================================================
+# Los vectores los calcula Cloudflare Workers AI (bge-m3). Sin las dos variables no
+# se llama a nadie y la búsqueda es solo por palabras.
+CLOUDFLARE_ACCOUNT_ID = config('CLOUDFLARE_ACCOUNT_ID', default='')
+CLOUDFLARE_API_TOKEN = config('CLOUDFLARE_API_TOKEN', default='')
+KNOWLEDGE_EMBEDDINGS_TIMEOUT = config('KNOWLEDGE_EMBEDDINGS_TIMEOUT', default=8, cast=float)
 
 # Configuración de logging para producción y debugging
 LOGGING = {

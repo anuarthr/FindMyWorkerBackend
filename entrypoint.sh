@@ -45,9 +45,9 @@ if [ ! -f staticfiles/staticfiles.json ]; then
     python manage.py collectstatic --noinput
 fi
 
-# Media storage check, superuser, demo seed and expired token cleanup, in one
-# Django process (users/management/commands/boot_tasks.py), each with its own
-# limit (they add up to 7.5 minutes). Python cannot stop a step blocked inside C
+# Media storage check, superuser, demo seed, knowledge base and expired token
+# cleanup, in one Django process (users/management/commands/boot_tasks.py), each with its own
+# limit (they add up to 8.5 minutes). Python cannot stop a step blocked inside C
 # code, such as a query waiting on the database, so the whole process has a
 # limit too, with room for loading Django. The recommendation model is trained
 # by the server process itself when it starts (core/asgi.py).

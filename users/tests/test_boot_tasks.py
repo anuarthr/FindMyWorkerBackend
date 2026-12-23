@@ -33,7 +33,7 @@ from users.management.commands.seed_demo import DEMO_CLIENT_EMAIL, WORKERS
 
 User = get_user_model()
 
-ALL_STEPS = ['check_s3', 'createsuperuser', 'seed_demo', 'flushexpiredtokens']
+ALL_STEPS = ['check_s3', 'createsuperuser', 'seed_demo', 'load_knowledge', 'flushexpiredtokens']
 
 # Media en memoria: check_s3 y seed_demo no salen a la red ni escriben en disco.
 IN_MEMORY_STORAGES = {
@@ -70,7 +70,7 @@ class BootTasksTests(SimpleTestCase):
         return calls, out.getvalue(), err.getvalue()
 
     def test_runs_the_steps_in_order(self):
-        """Los cuatro pasos, en el orden de antes y cada uno con su cabecera"""
+        """Los cinco pasos, en su orden y cada uno con su cabecera"""
         calls, out, _err = self._boot()
 
         self.assertEqual(calls, ALL_STEPS)
@@ -79,6 +79,7 @@ class BootTasksTests(SimpleTestCase):
             '==> Checking media storage (best-effort)',
             '==> Creating superuser (best-effort)',
             '==> Seeding demo data (best-effort)',
+            '==> Loading the knowledge base (best-effort)',
             '==> Flushing expired refresh tokens (best-effort)',
         ])
         self.assertNotIn('WARN', out)
@@ -104,7 +105,7 @@ class BootTasksTests(SimpleTestCase):
         """Sin DJANGO_SUPERUSER_EMAIL no intenta crear el superusuario"""
         calls, out, _err = self._boot(DJANGO_SUPERUSER_EMAIL=None)
 
-        self.assertEqual(calls, ['check_s3', 'seed_demo', 'flushexpiredtokens'])
+        self.assertEqual(calls, ['check_s3', 'seed_demo', 'load_knowledge', 'flushexpiredtokens'])
         self.assertNotIn('superuser', out)
 
     def test_a_failing_step_warns_and_the_next_ones_run(self):
@@ -208,6 +209,7 @@ class BootTasksWithTheRealStepsTests(TestCase):
         self.assertNotIn('WARN', out, err)
         self.assertIn('Storage is working', out)
         self.assertIn('Demo seed complete', out)
+        self.assertIn('No embeddings provider', out)
         self.assertTrue(User.objects.filter(email=self.ADMIN_EMAIL, is_superuser=True).exists())
         self.assertTrue(User.objects.filter(email=DEMO_CLIENT_EMAIL).exists())
         self.assertEqual(
