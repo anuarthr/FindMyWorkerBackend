@@ -233,6 +233,9 @@ LLM_API_KEY=...           # clave de Groq (console.groq.com); activar allí «Ze
 # Opcionales: LLM_MODEL=openai/gpt-oss-20b, LLM_DAILY_REQUEST_LIMIT=90
 ```
 
+Con esa clave contestan también los modelos de respaldo de la pasarela (IA-12), sin
+variables nuevas. `LLM_FALLBACKS=` (vacía) los quita (ver `docs/AI_GATEWAY.md`).
+
 ## Notas
 
 - **HTTPS detrás de proxy:** en producción se activa `SECURE_PROXY_SSL_HEADER`, así que

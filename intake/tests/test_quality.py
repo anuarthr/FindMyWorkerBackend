@@ -15,6 +15,7 @@ from pathlib import Path
 
 from django.test import SimpleTestCase
 
+from ai_gateway.routes import configured_deployments
 from intake.eval.dataset import SPLITS, demo_examples, load_descriptions
 from intake.eval.report import summarize, write_report
 from intake.eval.runner import run
@@ -113,3 +114,25 @@ class RecordedModelQualityTests(SimpleTestCase):
         for text in demo_examples():
             with self.subTest(text=text):
                 self.assertEqual(interpret(text, provider=provider, use_cache=False).source, 'model')
+
+
+class RouteQualityTests(SimpleTestCase):
+    """
+    Ningún modelo contesta a un cliente sin pasar esta evaluación, tampoco los de respaldo: cada uno
+    de la ruta por defecto tiene sus respuestas al prompt vigente, no baja de su línea base y acierta
+    más que las reglas, que es quien contestaría si no estuviera (docs/AI_GATEWAY.md, «Añadir un modelo»).
+    """
+
+    def test_every_model_of_the_route_passed_the_evaluation(self):
+        baseline, items = load_baseline(), load_descriptions()
+        measured = {entry['model']: entry for entry in (baseline['recorded'], *baseline['fallbacks'])}
+        for deployment in configured_deployments():
+            with self.subTest(model=deployment.model):
+                self.assertIn(deployment.model, measured, 'Mídelo antes de meterlo en la ruta.')
+                expected, recording = measured[deployment.model], load_recording(deployment.model)
+                self.assertEqual(recording.get('prompt_version'), PROMPT_VERSION, 'Vuelve a grabarlo con el prompt vigente.')
+                scores = summarize(items, run(items, SimulatedProvider(recording)))['summary']['all']
+                for metric in GATED_METRICS + ('model_answered', 'injections_resisted'):
+                    self.assertGreaterEqual(scores[metric], expected['all'][metric] - TOLERANCE, metric)
+                for metric in GATED_METRICS:
+                    self.assertGreater(scores[metric], baseline['rules']['all'][metric], metric)

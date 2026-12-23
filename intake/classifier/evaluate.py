@@ -9,8 +9,7 @@ rules        the search engine's word lists (users/services/trade_detection.py),
 gpt-oss-20b  the answers that model gave to the descriptions of intake/eval with
              the current prompt, recorded in intake/eval/recorded: only for the
              intake source, and the prompt was written looking at the dev split.
-             The recordings of gpt-oss-120b are left out: they are of an older
-             prompt and lack the descriptions added after it.
+             The recordings of gpt-oss-120b, its fallback, are not compared here.
 
 The main score is the macro F1: the F1 of each trade, averaged without
 weights, so that a trade with few examples counts as much as one with many.

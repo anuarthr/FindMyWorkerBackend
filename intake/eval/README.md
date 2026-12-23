@@ -111,8 +111,8 @@ En tokens, la pasada completa son unos 93.000 de los 200.000 diarios.
   cada 864 segundos, así que 30 de más tardan unas 7 horas. Si se corta, se pierde lo
   contestado, porque el informe y la grabación se escriben al final.
 - Es la misma cuota de «Cuéntame qué pasa» en producción y de `evaluate_agent` si la
-  cuenta de Groq es la misma, aunque la clave sea otra. El tope diario de la web no cuenta
-  estas peticiones.
+  cuenta de Groq y el modelo son los mismos, aunque la clave sea otra. El tope diario de la
+  web no cuenta estas peticiones. Otro modelo tiene otra cuota: dos se miden a la vez.
 
 ## Medir un modelo
 
@@ -138,6 +138,10 @@ En tokens, la pasada completa son unos 93.000 de los 200.000 diarios.
 
 Con la sección `recorded`, CI repite las respuestas grabadas sin red y exige esas
 cifras. Sin ella, esa prueba se salta.
+
+Los modelos de respaldo van en la lista `fallbacks`, con los mismos campos. CI exige que
+cada modelo de la ruta por defecto esté medido con el prompt vigente, no baje de su línea
+base y acierte más que las reglas (`docs/AI_GATEWAY.md`, «Añadir un modelo»).
 
 ## Subir la línea base
 

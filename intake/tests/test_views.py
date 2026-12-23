@@ -1,4 +1,5 @@
 """POST y GET /api/intake/ (con base de datos: guarda un IntakeLog por llamada)."""
+import json
 from unittest import mock
 
 from django.contrib.auth import get_user_model
@@ -6,6 +7,8 @@ from django.core.cache import cache
 from django.test import override_settings
 from rest_framework.test import APITestCase
 
+from ai_gateway.client import Reply
+from ai_gateway.models import ModelCall
 from intake.eval.dataset import demo_examples
 from intake.models import IntakeLog
 from intake.providers import ProviderError
@@ -102,11 +105,15 @@ class ProblemIntakeViewTests(APITestCase):
         self.assertEqual(self.client.get(URL).status_code, 200)
 
 
-@override_settings(LLM_PROVIDER='off', LLM_DAILY_REQUEST_LIMIT=2)
-class DailyLimitAcrossRestartsTests(APITestCase):
+@override_settings(
+    LLM_PROVIDER='openai', LLM_API_KEY='clave-falsa', LLM_BASE_URL='https://llm.invalid/v1', LLM_MODEL='un-modelo',
+    LLM_FALLBACKS=[], LLM_DAILY_REQUEST_LIMIT=2,
+)
+class ThroughTheGatewayTests(APITestCase):
     """
-    Sin Redis la caché es la memoria del proceso: cada despliegue, y cada vez
-    que Render despierta el servicio, empieza vacía. El tope del día no.
+    La petición entera, con la pasarela y su tabla de verdad. Sin Redis la caché es la
+    memoria del proceso: cada despliegue, y cada vez que Render despierta el servicio,
+    empieza vacía. El tope del día no.
     """
 
     @classmethod
@@ -119,26 +126,36 @@ class DailyLimitAcrossRestartsTests(APITestCase):
         cache.clear()
         self.addCleanup(cache.clear)
         self.client.force_authenticate(self.user)
+        patcher = mock.patch('ai_gateway.gateway.post_chat', return_value=Reply({
+            'model': 'un-modelo', 'choices': [{'message': {'content': json.dumps(ANSWER)}}],
+            'usage': {'prompt_tokens': 1270, 'completion_tokens': 160},
+        }))
+        self.post_chat = patcher.start()
+        self.addCleanup(patcher.stop)
 
-    def post(self, provider, word):
-        with mock.patch('intake.service.get_provider', return_value=(provider, '')):
-            response = self.client.post(URL, {'text': f'Descripción {word} del problema'}, format='json')
+    def post(self, word):
+        response = self.client.post(URL, {'text': f'Descripción {word} del problema'}, format='json')
         self.assertEqual(response.status_code, 200)
         return response.data['source'], response.data['fallback_reason']
 
+    def test_the_request_and_the_call_are_logged(self):
+        self.assertEqual(self.post('uno'), ('model', ''))
+        log = IntakeLog.objects.get()
+        self.assertEqual((log.provider, log.model, log.prompt_tokens), ('custom', 'un-modelo', 1270))
+        call = ModelCall.objects.get()
+        self.assertEqual((call.route, call.deployment, call.outcome), ('intake', 'custom:un-modelo', 'ok'))
+        self.assertEqual((call.input_tokens, call.output_tokens), (1270, 160))
+
     def test_a_restart_does_not_start_the_day_at_zero(self):
-        provider = FakeProvider()
-        self.assertEqual([self.post(provider, 'uno'), self.post(provider, 'dos')], [('model', '')] * 2)
+        self.assertEqual([self.post('uno'), self.post('dos')], [('model', '')] * 2)
         cache.clear()  # the restart
-        self.assertEqual(self.post(provider, 'tres'), ('rules', 'daily_limit'))
-        self.assertEqual(len(provider.calls), 2)
+        self.assertEqual(self.post('tres'), ('rules', 'daily_limit'))
+        self.assertEqual(self.post_chat.call_count, 2)
 
     def test_a_call_without_a_valid_answer_still_counts(self):
-        provider = FakeProvider(ProviderError('timeout'), ANSWER)
-        with self.assertLogs('intake.service', 'WARNING'):
-            self.assertEqual(self.post(provider, 'uno'), ('rules', 'timeout'))
-        cache.clear()
-        self.assertEqual(self.post(provider, 'dos'), ('model', ''))
-        cache.clear()
-        self.assertEqual(self.post(provider, 'tres'), ('rules', 'daily_limit'))
-        self.assertEqual(len(provider.calls), 2)
+        self.post_chat.side_effect = [ProviderError('timeout'), self.post_chat.return_value]
+        with self.assertLogs('ai_gateway.gateway', 'WARNING'), self.assertLogs('intake.service', 'WARNING'):
+            self.assertEqual(self.post('uno'), ('rules', 'timeout'))
+        self.assertEqual(self.post('dos'), ('model', ''))
+        self.assertEqual(self.post('tres'), ('rules', 'daily_limit'))
+        self.assertEqual(self.post_chat.call_count, 2)

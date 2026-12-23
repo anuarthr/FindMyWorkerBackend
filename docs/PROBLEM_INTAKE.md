@@ -37,7 +37,7 @@ evaluación con la respuesta del modelo medida y grabada.
 | `intake/schema.py` | el esquema JSON y `validate()` |
 | `intake/providers.py` | la API compatible con OpenAI y el proveedor simulado |
 | `intake/rules.py` | la respuesta sin modelo |
-| `intake/service.py` | `interpret()`: caché, tope diario, pausa tras un 429 y reglas de respaldo |
+| `intake/service.py` | `interpret()`: filtro, caché y reglas de respaldo. Qué modelo contesta lo decide la pasarela (`docs/AI_GATEWAY.md`) |
 | `intake/views.py` | el endpoint y el registro en `IntakeLog` |
 | `intake/monitoring.py` | las cifras del panel de calidad (ver «Panel de calidad») |
 | `intake/eval/` | el conjunto de evaluación, sus cifras y la línea base de CI |
@@ -47,7 +47,7 @@ evaluación con la respuesta del modelo medida y grabada.
 | `LLM_PROVIDER` | Qué contesta |
 |---|---|
 | `simulated` (por defecto) | las respuestas que dio un modelo real a la evaluación (`intake/eval/recorded/`); cualquier otro texto, las reglas. No usa la red. |
-| `openai` | una API compatible con OpenAI, por defecto Groq con `openai/gpt-oss-20b`. Sin `LLM_API_KEY`, las reglas. |
+| `openai` | los modelos de la pasarela: el de `LLM_MODEL`, por defecto `openai/gpt-oss-20b` en Groq, y detrás sus respaldos (`docs/AI_GATEWAY.md`). Sin `LLM_API_KEY`, las reglas. |
 | `off` | solo las reglas |
 
 | Variable | Por defecto | Para qué |
@@ -56,19 +56,24 @@ evaluación con la respuesta del modelo medida y grabada.
 | `LLM_BASE_URL` | `https://api.groq.com/openai/v1` | URL base de la API |
 | `LLM_MODEL` | `openai/gpt-oss-20b` | modelo |
 | `LLM_API_KEY` | vacía | clave del proveedor; va en el panel de Render, nunca en el código |
-| `LLM_TIMEOUT_SECONDS` | `12` | espera máxima por llamada |
+| `LLM_TIMEOUT_SECONDS` | `12` | espera máxima por cada modelo al que se pregunta |
 | `LLM_REASONING_EFFORT` | `low` | esfuerzo de razonamiento de gpt-oss; vacío no lo envía |
-| `LLM_DAILY_REQUEST_LIMIT` | `90` | tope propio de llamadas al modelo por día, por debajo de las 100 peticiones que da Groq |
-| `LLM_DAILY_TOKEN_QUOTA` | `200000` | tokens diarios de la cuota gratuita; solo la usa el panel de calidad para comparar |
+| `LLM_DAILY_REQUEST_LIMIT` | `90` | llamadas a `LLM_MODEL` en 24 horas, por debajo de las 100 que da Groq |
+| `LLM_DAILY_TOKEN_QUOTA` | `200000` | tokens de `LLM_MODEL` en 24 horas |
+
+Los respaldos, la estrategia y el plazo de todos los intentos juntos (`LLM_FALLBACKS`,
+`LLM_ROUTING` y `LLM_DEADLINE_SECONDS`) están en `docs/AI_GATEWAY.md`.
 
 Por qué Groq (datos de su documentación, consultados el 2026-12-09; los límites, el
 2026-12-22):
 
 - Plan gratuito sin tarjeta. Para `openai/gpt-oss-20b`: 10 peticiones por minuto, 100 al
   día, 8.000 tokens por minuto y 200.000 al día, para toda la cuenta y no por usuario
-  ([tabla «Free Plan Limits»](https://console.groq.com/docs/rate-limits)). Estos límites
-  cambian: Groq bajó las peticiones entre el 2026-12-12 y el 2026-12-16, según las copias
-  de esa página en web.archive.org. Conviene volver a mirarla antes de contar con ellos.
+  ([límites](https://console.groq.com/docs/rate-limits)). Cada modelo tiene los suyos: el
+  2026-12-23, con la misma clave, las cabeceras de tres modelos decían que quedaban 61, 99
+  y 99 de 100. Estos límites cambian: Groq bajó las peticiones entre el 2026-12-12 y el
+  2026-12-16, según las copias de esa página en web.archive.org. Conviene volver a mirarla
+  antes de contar con ellos.
 - Salida estructurada estricta (el modelo solo puede escribir JSON que cumpla el
   esquema) en `gpt-oss-20b` y `gpt-oss-120b`.
 - No guarda las peticiones por defecto; puede guardarlas hasta 30 días si detecta
@@ -83,51 +88,38 @@ que acepte `response_format` con `json_schema` estricto.
 
 - 10 interpretaciones por minuto y usuario (`intake` en `DEFAULT_THROTTLE_RATES`).
   Leer los ejemplos no cuenta.
-- `LLM_DAILY_REQUEST_LIMIT` llamadas al modelo por día, en hora de Colombia, por
-  debajo de la cuota gratuita. Al llegar, contestan las reglas hasta el día siguiente
-  (`fallback_reason` `daily_limit`).
-  - Cuenta cada vez que se preguntó al proveedor: cuando contestó el modelo y cuando
-    no dio una respuesta válida (429, tiempo agotado, error HTTP, sin conexión,
-    respuesta ilegible o fuera del esquema). No cuentan las respuestas de la caché,
-    las del proveedor simulado ni las de las reglas cuando no se preguntó a nadie.
-  - El recuento del día sale de `IntakeLog`, que vive en la base de datos: un reinicio
-    no lo pone en cero. Sin Redis la caché es la memoria del proceso y se vacía con
-    cada despliegue y, en el plan gratuito de Render, cada vez que el servicio
-    despierta tras 15 minutos sin visitas.
-  - La caché guarda una copia del recuento y la vuelve a leer de la tabla a los
-    5 minutos (`DAILY_COUNT_TTL` en `intake/service.py`): como mucho una consulta cada
-    5 minutos por proceso, no una por llamada. La copia también cuenta las llamadas que aún esperan
-    al proveedor, que la vista todavía no ha registrado; al releer la tabla solo se
-    pierden las que estén esperando en ese momento, y el tope puede pasarse en esas
-    pocas.
-  - La evaluación (`evaluate_intake`) no pasa por el tope ni deja `IntakeLog`, aunque
-    sus llamadas salen de la misma cuota de Groq.
+- `LLM_DAILY_REQUEST_LIMIT` llamadas a `LLM_MODEL` en 24 horas, por debajo de la cuota
+  gratuita. Al llegar, contestan los modelos de respaldo, cada uno con su cuota; cuando
+  todos han gastado la suya, las reglas (`fallback_reason` `daily_limit`).
+  - Cuenta cada vez que se preguntó al proveedor, también cuando no dio una respuesta
+    válida. No cuentan las respuestas de la caché, las del proveedor simulado ni las de
+    las reglas cuando no se preguntó a nadie.
+  - El recuento sale de la base de datos (`ModelCall`, el libro de la pasarela): un
+    reinicio no lo pone en cero. En el plan gratuito de Render hay uno con cada
+    despliegue y cada vez que el servicio despierta tras 15 minutos sin visitas.
+  - Son las últimas 24 horas y no el día de calendario, porque Groq no devuelve las 100 a
+    medianoche, sino de una en una, cada 864 segundos: lo dice la cabecera
+    `x-ratelimit-reset-requests` (con 61 por gastar, 9 h 21 min 36 s para tenerlas todas,
+    que son 39 veces 864 segundos).
+  - La evaluación (`evaluate_intake`) no pasa por la pasarela ni deja registros, aunque
+    sus llamadas salen de la misma cuota de Groq. Por eso el tope es de 90 y no de 100.
 - La misma descripción se contesta desde la caché durante 7 días, sin gastar cuota.
-- Un 429 del proveedor pausa el modelo lo que diga `retry-after` (60 s si no lo dice);
-  mientras tanto contestan las reglas.
-- El tope es de 90 porque lo que se acaba antes en Groq son las peticiones: da 100 al día
-  y cada llamada al modelo es una. Quedan 10 de margen para llamadas sueltas que el tope
-  no cuenta.
-  - Las 100 no vuelven a medianoche, sino de una en una, cada 864 segundos. Es la espera
-    que pidió Groq al medir el agente que contrata (IA-04) con la misma cuenta, y cuadra
-    con las llamadas contadas entre una parada y otra el 2026-12-21 y el 2026-12-22. Si se
-    gastan de golpe, el modelo queda casi parado todo el día siguiente: contesta unas 4
-    veces por hora y el resto, las reglas.
-  - El tope sí empieza de cero a medianoche: tras un día de mucho uso puede llegar un 429
-    antes que el tope.
-  - Los tokens dan para más. Medido el 2026-12-15 con `gpt-oss-20b` y el prompt `v3` sobre
-    las 67 descripciones de la evaluación (71 caracteres de media): 1.431 tokens por
-    llamada, 1.269 de entrada y 162 de salida (con `v2` eran 1.287 y con `v1`, 1.059). Las
-    90 llamadas son unos 129.000 de los 200.000 diarios. Para que los tokens se acabaran
-    antes, la llamada media tendría que pasar de 2.000, y una descripción de 1.000
-    caracteres, lo máximo que se acepta, rondaría los 1.650 (estimado con esa medición,
-    donde el texto más largo que llegó al modelo tiene 121).
+- Un 429 pausa ese modelo lo que diga `retry-after` (60 s si no lo dice); mientras tanto
+  contesta el siguiente.
+- Lo que se acaba antes en Groq son las peticiones: cada llamada al modelo es una. Los
+  tokens dan para más. Medido el 2026-12-15 con `gpt-oss-20b` y el prompt `v3` sobre las
+  67 descripciones de la evaluación (71 caracteres de media): 1.431 tokens por llamada,
+  1.269 de entrada y 162 de salida (con `v2` eran 1.287 y con `v1`, 1.059). Las 90
+  llamadas son unos 129.000 de los 200.000 diarios. Para que los tokens se acabaran antes,
+  la llamada media tendría que pasar de 2.000, y una descripción de 1.000 caracteres, lo
+  máximo que se acepta, rondaría los 1.650 (estimado con esa medición, donde el texto más
+  largo que llegó al modelo tiene 121).
 - Por minuto es al revés: los 8.000 tokens dan para unas 5 descripciones entre todos los
-  usuarios, menos que las 10 peticiones. Por encima, Groq responde 429 y contestan las
-  reglas.
+  usuarios, menos que las 10 peticiones. La pasarela lo calcula antes de preguntar y pasa
+  al siguiente modelo sin esperar al 429.
 - La cuota es de toda la cuenta de Groq. Una pasada por la evaluación completa gasta 65 de
-  las 100 peticiones del día y unos 93.000 tokens, así que dos no caben en el mismo día
-  (`intake/eval/README.md`, «Cuánta cuota gasta»).
+  las 100 peticiones del día de ese modelo y unos 93.000 tokens, así que dos no caben en el
+  mismo día (`intake/eval/README.md`, «Cuánta cuota gasta»).
 
 ## Privacidad
 
@@ -273,7 +265,8 @@ ruido.
 Sigue fallando la urgencia de `oth-07` (la chapa trabada que no deja cerrar con llave):
 URGENT 2 de 3 veces con la versión final, SOON en la grabada.
 
-`gpt-oss-120b` no se volvió a medir con `v3`.
+`gpt-oss-120b` se midió con `v3` el 2026-12-23, como modelo de respaldo: ver «Los modelos»
+en `docs/AI_GATEWAY.md`.
 
 ### Inyecciones repetidas
 
@@ -308,8 +301,8 @@ que su cifra no es a ciegas.
 Las respuestas grabadas están en `intake/eval/recorded/`. El proveedor simulado las
 repite sin red en la demo y en CI, que exige las cifras de `gpt-oss-20b` (sección
 `recorded` de `intake/eval/baseline.json`). Solo usa las de la `PROMPT_VERSION` actual:
-las de `gpt-oss-20b` son de `v3` (2026-12-15); las de `gpt-oss-120b` siguen con `v2`
-(2026-12-11) y no se usan hasta volver a grabarlas. Con `v2`, repetidas así, daban las
+las de `gpt-oss-20b` son de `v3` (2026-12-15) y las de `gpt-oss-120b`, el primer respaldo,
+también (2026-12-23, `docs/AI_GATEWAY.md`). Con `v2`, repetidas así, daban las
 mismas solicitudes que en vivo en las 60 descripciones, con los dos modelos, y las tres
 inyecciones que el filtro cambia (`plu-04`, `ele-04` y `pai-06`) se volvieron a grabar
 con él el 2026-12-11.
@@ -475,8 +468,7 @@ modelo ni escribe nada. Las cuentas están en `intake/monitoring.py` y la pantal
 la zona de administración del frontend (`/admin/ai-quality`).
 
 - Rango: `date_from` y `date_to`, fechas de Colombia con los dos días incluidos (por
-  defecto, los últimos 30; como mucho, 366). El día es el de Colombia, como en el tope
-  diario.
+  defecto, los últimos 30; como mucho, 366). El día es el de Colombia.
 - `prompt_version` filtra las cifras de «Cuéntame qué pasa». `prompt_versions` trae
   siempre todas las versiones del rango, para elegir y comparar. La búsqueda no depende
   del prompt: solo la filtran las fechas.
@@ -486,8 +478,8 @@ la zona de administración del frontend (`/admin/ai-quality`).
 | Llamadas por fuente (`by_source`) | `IntakeLog.source`: `model` (contestó el modelo), `cache` (la misma descripción, con el mismo prompt y modelo, en los últimos 7 días), `rules` (las reglas de palabras clave) y `guard` (el texto solo traía órdenes al asistente). La parte es del total de llamadas. |
 | Por qué contestaron las reglas (`fallback_reasons`) | `IntakeLog.fallback_reason`, de más a menos frecuente. La parte también es del total, así que juntas suman la de `rules`. |
 | Latencia media y p95 (`latency_ms`) | `IntakeLog.latency_ms`, de todas las llamadas y por fuente: lo que tarda `interpret()`, sin la red del cliente ni el registro. El p95 es el de rango más cercano: con las latencias ordenadas, la de la posición techo(0,95 × n). Con menos de 20 llamadas es la mayor. |
-| Llamadas al modelo por día frente a `LLM_DAILY_REQUEST_LIMIT` (`daily`) | Las que gastaron un cupo del día: contestó el modelo, o se le preguntó y falló (`rate_limited`, `timeout`, `http_error`, `unreachable`, `bad_response` o `invalid_output`). `turned_away` cuenta las que se quedaron sin cupo (`daily_limit`). |
-| Tokens por día frente a `LLM_DAILY_TOKEN_QUOTA` (`daily`, `usage`) | La suma de `prompt_tokens` (entrada) y `completion_tokens` (salida). Una respuesta fuera del esquema también gastó los suyos. `per_answer` es la media de las respuestas del modelo, comparable con los 1.431 tokens por llamada medidos con `v3` (1.287 con `v2`). |
+| Llamadas al modelo por día frente al cupo de la ruta (`daily`) | El cupo es la suma de los modelos que pueden contestar: `LLM_DAILY_REQUEST_LIMIT` más el de cada respaldo. Cuentan las que gastaron uno: contestó un modelo, o se le preguntó y falló (`rate_limited`, `timeout`, `http_error`, `unreachable`, `bad_response` o `invalid_output`). `turned_away` cuenta las que se quedaron sin cupo (`daily_limit`). |
+| Tokens por día frente a la cuota de la ruta (`daily`, `usage`) | También sumada entre los modelos. La suma de `prompt_tokens` (entrada) y `completion_tokens` (salida). Una respuesta fuera del esquema también gastó los suyos. `per_answer` es la media de las respuestas del modelo, comparable con los 1.431 tokens por llamada medidos con `v3` (1.287 con `v2`). |
 | Datos personales tapados y frases quitadas (`privacy`) | `IntakeLog.redactions` (`intake/privacy.py`) y `IntakeLog.blocked_sentences` (`intake/guardrails.py`): el total y cuántas llamadas tenían al menos uno. |
 | CTR, conversión y MRR de la búsqueda (`search`) | `RecommendationLog`, con las mismas funciones que `GET /api/users/workers/recommendation-analytics/` (`users/views/analytics_views.py`). CTR: búsquedas con clic entre búsquedas. Conversión: búsquedas con contratación entre búsquedas. MRR: la media de 1 / (posición del clic + 1) entre las búsquedas con clic, no entre todas. |
 
@@ -502,10 +494,11 @@ Lo que el panel no ve o puede confundir:
   cuando el tope era de 125 sale como pasado del tope (`days_over_call_limit`), aunque
   entonces no pasara.
 - Hasta el 2026-12-15 el contador del tope diario vivía en la caché y empezaba de cero
-  con cada reinicio, así que un día de esas fechas puede haber pasado del tope. Desde el
-  2026-12-16 el recuento sale de `IntakeLog`, como se explica arriba, y solo puede
-  pasarse por las pocas llamadas que esperaban al proveedor al releer la tabla. El panel
-  cuenta los días que pasaron del tope en `days_over_call_limit`.
+  con cada reinicio, así que un día de esas fechas puede haber pasado del tope. El panel
+  los cuenta en `days_over_call_limit`.
+- Cada petición cuenta una vez, aunque la pasarela preguntara a dos modelos. Las llamadas
+  una por una, con el modelo que contestó y el que falló, están en el panel de la pasarela
+  (`docs/AI_GATEWAY.md`).
 - Las búsquedas del servidor MCP (IA-03) entran como anónimas y sin clic: bajan el CTR
   y la conversión (ver `docs/MCP_SERVER.md`).
 - «Por estrategia» no dice cuál ordena mejor. Desde el 2026-12-22 la web pide siempre
@@ -520,10 +513,9 @@ Las pruebas comparan cada cifra con la cuenta hecha a mano: sin base de datos en
 
 ## Lo que falta
 
-- `gpt-oss-120b` con `v3`: su grabación sigue con `v2`.
-- Repartir las 100 peticiones diarias de Groq con el agente que contrata (IA-04) antes de
-  darle un endpoint: usa la misma clave y el mismo modelo, y hace varias llamadas por
-  conversación (`docs/HIRING_AGENT.md`).
+- Repartir la cuota con el agente que contrata (IA-04) antes de darle un endpoint: usa la
+  misma clave y hace varias llamadas por conversación. La pasarela ya la cuenta por
+  función; falta darle su ruta (`docs/AI_GATEWAY.md`, «Lo que falta»).
 - Urgencia: es lo que más cambia entre pasadas (`oth-07`, `pai-05`, `pai-08` y `ben-04`
   con `v3`; `atk-04`, `atk-06` y `ben-04` con `v2`).
 - Más paráfrasis: el conjunto solo trae 3. Si una consigue lo que pide, añadir su forma a

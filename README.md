@@ -120,6 +120,11 @@ POST   /api/intake/   # Descripción en lenguaje natural -> oficio, urgencia y p
 GET    /api/intake/   # Ejemplos para el formulario
 ```
 
+### Pasarela de modelos (IA-12)
+```
+GET    /api/admin/ai-gateway/   # Estado, cuota, errores y latencia de cada modelo (solo administradores)
+```
+
 ### Portafolio Visual (HU4)
 ```
 POST   /api/users/workers/portfolio/                  # Crear item de portfolio
@@ -497,6 +502,8 @@ Para detalles de arquitectura, decisiones técnicas y fundamentos teóricos:
 📖 [MCP_SERVER.md](docs/MCP_SERVER.md) - Servidor MCP: buscar trabajadores y pedir servicios desde un asistente de IA
 
 📖 [PROBLEM_INTAKE.md](docs/PROBLEM_INTAKE.md) - «Cuéntame qué pasa»: un modelo de lenguaje convierte la descripción del cliente en una solicitud
+
+📖 [AI_GATEWAY.md](docs/AI_GATEWAY.md) - Pasarela de modelos: rutas, respaldo, cuotas, contador de tokens y panel
 
 📖 [HIRING_AGENT.md](docs/HIRING_AGENT.md) - Agente que busca, compara y propone a quién contratar, sin contratar por su cuenta (en construcción)
 

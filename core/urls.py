@@ -14,6 +14,7 @@ from users.views import (
     PasswordResetConfirmView,
 )
 from users.views_public import WorkerDiscoveryViewSet
+from ai_gateway.views import GatewayPanelView
 from intake.views import AIQualityView
 from orders.views import list_reviews
 from core.health import health
@@ -47,6 +48,8 @@ urlpatterns = [
     path('api/knowledge/', include('knowledge.urls')),
     # Panel de calidad de la IA (IA-11): solo administradores, solo lectura
     path('api/admin/ai-quality/', AIQualityView.as_view(), name='ai-quality'),
+    # Panel de la pasarela de modelos (IA-12): solo administradores, solo lectura
+    path('api/admin/ai-gateway/', GatewayPanelView.as_view(), name='ai-gateway'),
     path('api/reviews/', list_reviews, name='list-reviews'),
     path('', include(router.urls)),
     path('', include(admin_router.urls)),

@@ -16,7 +16,6 @@ class FakeProvider:
 
     name = 'fake'
     model = 'fake-model'
-    counts_against_budget = True
 
     def __init__(self, *outcomes):
         self.outcomes = list(outcomes) or [ANSWER]

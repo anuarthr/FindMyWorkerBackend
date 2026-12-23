@@ -114,7 +114,7 @@ class Command(BaseCommand):
             self.stderr.write(f'Retries after a 429: {provider.retries}')
         if options['record']:
             run_settings = {
-                'host': urlparse(live.url).hostname,
+                'host': urlparse(live.base_url).hostname,
                 'temperature': live.temperature,
                 'reasoning_effort': live.reasoning_effort,
                 'max_completion_tokens': live.max_completion_tokens,

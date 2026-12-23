@@ -1,16 +1,21 @@
-"""Proveedores: la API compatible con OpenAI (sin red: urlopen simulado) y las respuestas grabadas."""
+"""
+Proveedores: los modelos de la pasarela, un modelo suelto (lo que miden las evaluaciones) y las
+respuestas grabadas. Sin red: urlopen simulado. Los fallos de la llamada se prueban en
+ai_gateway/tests/test_client.py.
+"""
 import json
 import tempfile
-import urllib.error
-from email.message import Message
 from pathlib import Path
 from unittest import mock
 
 from django.test import SimpleTestCase, override_settings
 
+from ai_gateway.ledger import MemoryLedger
+from ai_gateway.tests.helpers import http_error, http_response
 from intake.prompts import PROMPT_VERSION
 from intake.providers import (
     Completion,
+    GatewayProvider,
     OpenAICompatibleProvider,
     ProviderError,
     SimulatedProvider,
@@ -22,26 +27,12 @@ from intake.schema import JSON_SCHEMA
 from .helpers import ANSWER
 
 
-def http_response(body):
-    response = mock.MagicMock()
-    response.read.return_value = body if isinstance(body, bytes) else json.dumps(body).encode('utf-8')
-    response.__enter__.return_value = response
-    return response
-
-
 def chat(content, usage=None):
     return {
         'model': 'openai/gpt-oss-20b',
         'choices': [{'message': {'role': 'assistant', 'content': content}}],
         'usage': usage if usage is not None else {'prompt_tokens': 900, 'completion_tokens': 120},
     }
-
-
-def http_error(code, retry_after=None):
-    headers = Message()
-    if retry_after is not None:
-        headers['Retry-After'] = retry_after
-    return urllib.error.HTTPError('https://llm.invalid', code, 'error', headers, None)
 
 
 class OpenAICompatibleProviderTests(SimpleTestCase):
@@ -51,7 +42,7 @@ class OpenAICompatibleProviderTests(SimpleTestCase):
             base_url='https://llm.invalid/openai/v1/', api_key='clave-falsa',
             model='openai/gpt-oss-20b', timeout=5, reasoning_effort='low',
         )
-        patcher = mock.patch('intake.providers.urllib.request.urlopen')
+        patcher = mock.patch('ai_gateway.client.urllib.request.urlopen')
         self.urlopen = patcher.start()
         self.addCleanup(patcher.stop)
 
@@ -97,28 +88,9 @@ class OpenAICompatibleProviderTests(SimpleTestCase):
             Completion(data=ANSWER, model='openai/gpt-oss-20b', prompt_tokens=900, completion_tokens=120),
         )
 
-    def test_a_rate_limit_says_how_long_to_wait(self):
+    def test_a_failed_call(self):
         self.urlopen.side_effect = http_error(429, retry_after='7')
         self.assertEqual(self.assertFails('rate_limited').retry_after, 7)
-        self.urlopen.side_effect = http_error(429)
-        self.assertIsNone(self.assertFails('rate_limited').retry_after)
-
-    def test_other_http_errors(self):
-        for code in (400, 401, 500, 503):
-            self.urlopen.side_effect = http_error(code)
-            with self.subTest(code=code):
-                self.assertFails('http_error')
-
-    def test_timeouts_and_network_errors(self):
-        for error, reason in (
-            (TimeoutError(), 'timeout'),
-            (urllib.error.URLError(TimeoutError()), 'timeout'),
-            (urllib.error.URLError(ConnectionRefusedError()), 'unreachable'),
-            (ConnectionResetError(), 'unreachable'),
-        ):
-            self.urlopen.side_effect = error
-            with self.subTest(error=error):
-                self.assertFails(reason)
 
     def test_answers_that_are_not_json(self):
         for body in (b'<html>error</html>', chat('esto no es JSON'), chat(None), {'choices': []}):
@@ -141,7 +113,6 @@ class SimulatedProviderTests(SimpleTestCase):
 
     def test_replays_what_was_recorded(self):
         provider = SimulatedProvider(RECORDING)
-        self.assertFalse(provider.counts_against_budget)
         self.assertEqual(
             provider.complete('sistema', 'mensaje grabado'),
             Completion(data=ANSWER, model='modelo-grabado', prompt_tokens=10, completion_tokens=5),
@@ -167,6 +138,46 @@ class SimulatedProviderTests(SimpleTestCase):
                              {'mensaje grabado', 'mensaje que falló'})
 
 
+@override_settings(
+    LLM_PROVIDER='openai', LLM_BASE_URL='https://api.groq.com/openai/v1', LLM_MODEL='openai/gpt-oss-20b',
+    LLM_API_KEY='clave-falsa', LLM_FALLBACKS=['groq:gpt-oss-120b'],
+)
+class GatewayProviderTests(SimpleTestCase):
+
+    def setUp(self):
+        for target, name in (('ai_gateway.client.urllib.request.urlopen', 'urlopen'), ('ai_gateway.gateway.DatabaseLedger', 'ledger')):
+            patcher = mock.patch(target)
+            setattr(self, name, patcher.start())
+            self.addCleanup(patcher.stop)
+        self.ledger.return_value = MemoryLedger()
+        self.provider, _ = get_provider()
+
+    def test_the_request_is_the_same_the_evaluation_measures(self):
+        self.urlopen.return_value = http_response(chat(json.dumps(ANSWER)))
+        self.provider.complete('sistema', 'usuario')
+        measured = OpenAICompatibleProvider(
+            'https://api.groq.com/openai/v1', 'clave-falsa', 'openai/gpt-oss-20b', 5, reasoning_effort='low',
+        )
+        self.assertEqual(json.loads(self.urlopen.call_args.args[0].data), measured.body('sistema', 'usuario'))
+
+    def test_an_answer_outside_the_schema_goes_to_the_next_model(self):
+        self.urlopen.side_effect = [
+            http_response(chat(json.dumps({**ANSWER, 'profession': 'ASTRONAUT'}))),
+            http_response({**chat(json.dumps(ANSWER)), 'model': 'openai/gpt-oss-120b'}),
+        ]
+        with self.assertLogs('ai_gateway.gateway', 'WARNING'):
+            completion = self.provider.complete('sistema', 'usuario')
+        self.assertEqual(completion, Completion(
+            data=ANSWER, model='openai/gpt-oss-120b', prompt_tokens=900, completion_tokens=120, provider='groq',
+        ))
+
+    def test_when_no_model_answers(self):
+        self.urlopen.side_effect = [http_error(503), TimeoutError()]
+        with self.assertLogs('ai_gateway.gateway', 'WARNING'), self.assertRaises(ProviderError) as caught:
+            self.provider.complete('sistema', 'usuario')
+        self.assertEqual(caught.exception.reason, 'timeout')
+
+
 class GetProviderTests(SimpleTestCase):
 
     @override_settings(LLM_PROVIDER='openai', LLM_API_KEY='')
@@ -177,18 +188,12 @@ class GetProviderTests(SimpleTestCase):
     def test_off(self):
         self.assertEqual(get_provider(), (None, 'disabled'))
 
-    @override_settings(
-        LLM_PROVIDER='openai', LLM_API_KEY='clave-falsa', LLM_BASE_URL='https://llm.invalid/v1',
-        LLM_MODEL='un-modelo', LLM_TIMEOUT_SECONDS=3, LLM_REASONING_EFFORT='medium',
-    )
+    @override_settings(LLM_PROVIDER='openai', LLM_API_KEY='clave-falsa', LLM_BASE_URL='https://llm.invalid/v1', LLM_MODEL='un-modelo')
     def test_openai_with_a_key(self):
         provider, reason = get_provider()
         self.assertEqual(reason, '')
-        self.assertIsInstance(provider, OpenAICompatibleProvider)
-        self.assertEqual(
-            (provider.url, provider.api_key, provider.model, provider.timeout, provider.reasoning_effort),
-            ('https://llm.invalid/v1/chat/completions', 'clave-falsa', 'un-modelo', 3, 'medium'),
-        )
+        self.assertIsInstance(provider, GatewayProvider)
+        self.assertEqual([deployment.model for deployment in provider.route.deployments], ['un-modelo'])
 
     @override_settings(LLM_PROVIDER='simulated', LLM_MODEL='modelo-sin-grabar')
     def test_simulated(self):
