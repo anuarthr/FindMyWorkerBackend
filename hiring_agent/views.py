@@ -16,9 +16,24 @@ from .transcript import transcript
 BUSY = 'Todavía estoy contestando tu mensaje anterior. Espera unos segundos y vuelve a intentarlo.'
 
 
+class AvailabilityView(APIView):
+    """
+    GET /api/agent/
+
+    200: {"available": true | false}, with any session: whether the agent is on. The web asks for
+    it each time a client comes in, to know if it can offer the agent. That is why this one, unlike
+    the others, is not a 404 when it is off: the browser would show an error to everybody.
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        return Response({'available': settings.HIRING_AGENT_ENABLED})
+
+
 class AgentView(APIView):
     """
-    What the three share: they need a session and HIRING_AGENT_ENABLED. Without the variable
+    What the other three share: they need a session and HIRING_AGENT_ENABLED. Without the variable
     everything is a 404, also without a session, as if the agent were not there.
 
     A conversation of somebody else answers the same 404 as one that does not exist.
@@ -82,7 +97,7 @@ class MessagesView(AgentView):
     Body: {"text": "Se me tapó el sanitario"} (1 to 1000 characters).
 
     200: {"kind": "message" | "proposal", "text", "proposal": null | {"description", "options":
-          [{"worker": {...}, "reason", "available"}]}, "source": "model" | "rules" | "guard",
+          [{"worker": {...}, "reason", "reason_kept", "available"}]}, "source": "model" | "rules" | "guard",
           "fallback_reason"}
     409: {"detail", "code": "busy"}, when another message of the conversation is being answered.
 

@@ -23,6 +23,8 @@ class WorkerSerializer(serializers.Serializer):
 class OptionSerializer(serializers.Serializer):
     worker = WorkerSerializer()
     reason = serializers.CharField()
+    # False: it is not the model's but the worker's data in a sentence, which the web already shows apart.
+    reason_kept = serializers.BooleanField()
     # In a new proposal, always. In an old one, the worker may have lost the verification or the rate.
     available = serializers.BooleanField(source='worker.can_take_orders')
 

@@ -27,6 +27,10 @@ DAY = timedelta(hours=24)
 # Normal cases, not faults: there is no model, or no quota left for this turn.
 EXPECTED_REASONS = frozenset({'disabled', 'no_key', 'not_recorded', 'person_limit', 'daily_limit', 'cooling_down'})
 UNFINISHED = 'No pude terminar esta respuesta. Escríbeme otra vez, si quieres con otras palabras.'
+# Messages of the client in a conversation. Each new one reads the whole log and works out its notes
+# again, and that grows with it (docs/AGENT_API.md has the figures).
+MAX_MESSAGES = 50
+FULL = 'Esta conversación ya es muy larga. Empieza una nueva y cuéntame otra vez qué necesitas.'
 
 
 @dataclass(frozen=True)
@@ -49,6 +53,8 @@ def answer(conversation_id, client, text):
     conversation was deleted, or lost its turn, while this one was being answered.
     """
     with store.turn(conversation_id, client) as conversation:
+        if len(conversation.starts) >= MAX_MESSAGES:
+            return Answer(FULL, source='guard')
         toolbox = DatabaseToolbox(client)
         memory.catch_up(conversation, toolbox.workers(conversation.evidence.workers))
         model, reason = model_for(client)
