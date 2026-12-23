@@ -29,10 +29,11 @@ from typing import Callable
 from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
 
-# Limits in seconds, the ones each step had in entrypoint.sh.
+# Limits in seconds: the ones the first steps had in entrypoint.sh, and the knowledge base's.
 CHECK_S3_SECONDS = 90
 CREATE_SUPERUSER_SECONDS = 60
 SEED_DEMO_SECONDS = 240
+LOAD_KNOWLEDGE_SECONDS = 60
 FLUSH_TOKENS_SECONDS = 60
 
 
@@ -88,7 +89,7 @@ def time_limit(seconds):
 class Command(BaseCommand):
     help = (
         "Run the boot's best-effort steps (media storage check, superuser, demo "
-        "seed, expired token cleanup) in one process, each with its time limit."
+        "seed, knowledge base, expired token cleanup) in one process, each with its time limit."
     )
 
     # No system checks: they import the URLs, the views and, with them, the
@@ -131,6 +132,14 @@ class Command(BaseCommand):
             SEED_DEMO_SECONDS,
             "demo seed skipped",
             lambda: self.call("seed_demo", reset_on=os.environ.get("SEED_DEMO_RESET", "")),
+        ))
+        # A failure leaves the passages of the last boot that loaded them, or none on
+        # the first one: the questions get «not in the sources» until the next boot.
+        steps.append(Step(
+            "Loading the knowledge base",
+            LOAD_KNOWLEDGE_SECONDS,
+            "knowledge base not up to date",
+            lambda: self.call("load_knowledge"),
         ))
         # Render's free plan has no shell, so expired refresh tokens are cleaned
         # up here.

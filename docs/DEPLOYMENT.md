@@ -20,6 +20,13 @@ usando Supabase para Postgres/PostGIS y para la media (Supabase Storage).
    ```sql
    create extension if not exists postgis;
    ```
+   pgvector no hace falta habilitarla a mano: la activa la migración de `knowledge`, en
+   el esquema `extensions`. Si esa migración fallara, el despliegue se detiene; se puede
+   comprobar antes y habilitarla aquí mismo (la migración ve que ya está y sigue):
+   ```sql
+   select name, default_version, installed_version from pg_available_extensions where name = 'vector';
+   create extension vector with schema extensions;
+   ```
 3. Copia la cadena del **Session pooler**: en el panel del proyecto, **Connect → Session
    pooler**. El host es `aws-<n>-<región>.pooler.supabase.com`, el puerto **5432** y el
    usuario `postgres.<ref-del-proyecto>`. Cambia `[YOUR-PASSWORD]` por la contraseña de la
@@ -205,6 +212,15 @@ FRONTEND_URL=https://tu-frontend.com
 EMAIL_BACKEND=anymail.backends.resend.EmailBackend  # API del proveedor (sección 4)
 ANYMAIL_RESEND_API_KEY=...
 DEFAULT_FROM_EMAIL=FindMyWorker <onboarding@resend.dev>  # sin dominio verificado (sección 4)
+```
+
+Las preguntas con fuentes (IA-13) también funcionan sin variables nuevas, buscando solo por
+palabras. Para añadir los vectores, la cuenta y la clave de Cloudflare Workers AI (ver
+`docs/KNOWLEDGE_RAG.md`, «Encender los vectores»):
+
+```
+CLOUDFLARE_ACCOUNT_ID=...
+CLOUDFLARE_API_TOKEN=...
 ```
 
 «Cuéntame qué pasa» (IA-02) funciona sin variables nuevas: con `LLM_PROVIDER=simulated`

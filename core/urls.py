@@ -43,6 +43,8 @@ urlpatterns = [
     path('api/orders/', include('orders.urls')),
     # «Cuéntame qué pasa» (IA-02): a description in, a structured request out
     path('api/intake/', include('intake.urls')),
+    # Preguntas contestadas con pasajes literales de las fuentes (IA-13)
+    path('api/knowledge/', include('knowledge.urls')),
     # Panel de calidad de la IA (IA-11): solo administradores, solo lectura
     path('api/admin/ai-quality/', AIQualityView.as_view(), name='ai-quality'),
     path('api/reviews/', list_reviews, name='list-reviews'),
