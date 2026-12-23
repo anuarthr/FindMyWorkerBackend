@@ -8,8 +8,8 @@ reparten las dos o tres llamadas de un turno.
 Aquí se explica dónde se guarda la conversación con el agente (`docs/HIRING_AGENT.md`), qué
 parte de ella lee el modelo en cada llamada y cómo se midió.
 
-Estado (2026-12-23): están el guardado, la compactación y su evaluación. El agente no tiene
-endpoint, así que la aplicación todavía no usa nada de esto.
+Estado (2026-12-23): están el guardado, la compactación y su evaluación. Los usan los endpoints del
+agente, que nacen apagados (`docs/AGENT_API.md`).
 
 | Fichero | Qué hace |
 |---|---|
@@ -85,6 +85,24 @@ En PostgreSQL, la base que la aplicación ya tiene.
 | **Cada quien ve solo lo suyo** | La conversación de otra persona «no existe» |
 | **Los datos personales, tapados** | Se guarda lo que leyó el modelo, con correos, enlaces, teléfonos, direcciones y documentos tapados (`intake/privacy.py`). Los nombres no se tapan |
 | **No es para siempre** | Se borra tras 30 días sin mensajes, o con la cuenta |
+
+### Cuando los datos cambiaron
+
+Entre un mensaje y el siguiente pueden pasar días. Antes de contestar se vuelven a leer de la base los
+trabajadores de los que ya se habló (`memory.catch_up`). Si algo de lo que se enseña cambió, o si alguien
+ya no puede recibir solicitudes:
+
+- la propuesta se comprueba con los datos de hoy;
+- las notas se escriben de nuevo con ellos;
+- el modelo recibe un aviso, porque en el registro siguen los resultados que leyó aquel día:
+
+```
+[Aviso de la aplicación] Estos datos cambiaron desde el último mensaje. Valen los de esta lista y no los de antes:
+- 101 Carlos R., PLUMBER. Calificación 4,8, 50.000 pesos por hora, 12 años de experiencia.
+```
+
+Si no cambió nada, no se dice nada. No se ha medido con un modelo si hace caso del aviso; lo que propone
+sí lo comprueba el código.
 
 ## La evaluación
 
@@ -164,9 +182,10 @@ del día, la misma orden sigue después donde se quedó.
 
 ## Lo que falta
 
-1. El endpoint. Con él, dos cosas de aquí: enseñar «se está contestando otro mensaje» cuando la
-   conversación está tomada y un botón para borrarla.
-2. Al conectar el buscador real, releer de la base a los trabajadores guardados: entre un
-   mensaje y el siguiente pudo cambiar la tarifa o la verificación.
-3. Conversaciones nuevas, escritas por otra persona, para una cifra final. Estas ocho ya
+1. En la pantalla: enseñar «se está contestando otro mensaje» cuando la conversación está tomada
+   (el endpoint contesta 409) y un botón para borrarla.
+2. Conversaciones nuevas, escritas por otra persona, para una cifra final. Estas ocho ya
    sirvieron para ajustar las notas.
+3. En una conversación larga, un mensaje de tres llamadas no siempre cabe en el minuto: la pasarela
+   aparta además 1.024 tokens para cada respuesta. Entonces lo terminan las reglas
+   (`docs/AGENT_API.md`, «La cuota»).

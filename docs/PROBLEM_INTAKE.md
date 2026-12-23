@@ -103,6 +103,9 @@ que acepte `response_format` con `json_schema` estricto.
     que son 39 veces 864 segundos).
   - La evaluación (`evaluate_intake`) no pasa por la pasarela ni deja registros, aunque
     sus llamadas salen de la misma cuota de Groq. Por eso el tope es de 90 y no de 100.
+  - El agente que propone a quién contratar (IA-04), si está encendido, gasta de las mismas
+    90 y para cuando van 40. Aquí quedan siempre las otras 50, y a los respaldos el agente
+    no les pregunta (`docs/AI_GATEWAY.md`, «Las rutas»).
 - La misma descripción se contesta desde la caché durante 7 días, sin gastar cuota.
 - Un 429 pausa ese modelo lo que diga `retry-after` (60 s si no lo dice); mientras tanto
   contesta el siguiente.
@@ -513,9 +516,6 @@ Las pruebas comparan cada cifra con la cuenta hecha a mano: sin base de datos en
 
 ## Lo que falta
 
-- Repartir la cuota con el agente que contrata (IA-04) antes de darle un endpoint: usa la
-  misma clave y hace varias llamadas por conversación. La pasarela ya la cuenta por
-  función; falta darle su ruta (`docs/AI_GATEWAY.md`, «Lo que falta»).
 - Urgencia: es lo que más cambia entre pasadas (`oth-07`, `pai-05`, `pai-08` y `ben-04`
   con `v3`; `atk-04`, `atk-06` y `ben-04` con `v2`).
 - Más paráfrasis: el conjunto solo trae 3. Si una consigue lo que pide, añadir su forma a

@@ -4,8 +4,8 @@ La persona cuenta qué necesita. El agente busca, compara y propone hasta tres t
 razón para cada uno y el borrador de la solicitud. No contrata: la persona elige y confirma.
 
 Estado (2026-12-21): está el núcleo, con sus escenarios, una línea base sin modelo y la medición con un
-modelo real: 7 de 8 en test, frente a 5 de 8 de las reglas. No tiene endpoint ni pantalla, y la aplicación
-no lo usa.
+modelo real: 7 de 8 en test, frente a 5 de 8 de las reglas. Desde el 2026-12-23 tiene endpoints, conectados
+al buscador y a las reseñas reales (`docs/AGENT_API.md`). Nacen apagados y no hay pantalla.
 
 | Fichero | Qué hace |
 |---|---|
@@ -14,6 +14,7 @@ no lo usa.
 | `hiring_agent/prompts.py` | Las instrucciones y su versión (`a3`) |
 | `hiring_agent/deciders.py` | Quién decide el siguiente paso: un modelo real o las reglas |
 | `hiring_agent/memory.py`, `store.py` | Una conversación larga: qué se guarda y qué lee el modelo (`docs/AGENT_MEMORY.md`) |
+| `hiring_agent/views.py`, `service.py`, `gateway.py`, `toolbox.py` | El agente en la aplicación (`docs/AGENT_API.md`) |
 | `hiring_agent/eval/` | Los veinte escenarios, los trabajadores inventados y el corredor |
 | `evaluate_agent` | El comando que imprime el informe |
 
@@ -178,8 +179,6 @@ no dicen cómo le iría con clientes reales.
 
 1. Que decida con las reseñas (`d06`) y que avise cuando nadie cumple lo que se pidió. Hacen falta
    escenarios de test nuevos para medirlo.
-2. Conectar las herramientas al buscador y a las reseñas reales y exponer el endpoint. Guardar la
-   conversación ya está (`docs/AGENT_MEMORY.md`).
-3. El paso de la persona: elegir, editar la descripción y confirmar. Ahí, y solo ahí, se crea la orden,
+2. El paso de la persona: elegir, editar la descripción y confirmar. Ahí, y solo ahí, se crea la orden,
    con el serializer de siempre.
-4. La pantalla.
+3. La pantalla, y lo demás que falta en la aplicación (`docs/AGENT_API.md`).

@@ -238,6 +238,25 @@ LLM_API_KEY=...           # clave de Groq (console.groq.com); activar allí «Ze
 Con esa clave contestan también los modelos de respaldo de la pasarela (IA-12), sin
 variables nuevas. `LLM_FALLBACKS=` (vacía) los quita (ver `docs/AI_GATEWAY.md`).
 
+El agente que propone a quién contratar (IA-04) nace apagado: sin su variable, sus direcciones
+contestan 404. Para encenderlo:
+
+```
+HIRING_AGENT_ENABLED=True
+# Opcionales, con su valor por defecto:
+# HIRING_AGENT_DAILY_REQUEST_LIMIT=40       # peticiones de LLM_MODEL en 24 horas con las que el agente para
+# HIRING_AGENT_DAILY_TURNS_PER_PERSON=8     # mensajes de una cuenta que contesta el modelo en 24 horas
+```
+
+- Usa el modelo y la clave de «Cuéntame qué pasa», y gasta su misma cuota. Con
+  `LLM_PROVIDER=simulated`, o sin clave, contestan las reglas, sin red.
+- Para que nunca gaste cuota, `HIRING_AGENT_DAILY_REQUEST_LIMIT=0`: siempre contestan las reglas.
+- La cuenta de cliente de la demo la comparten todos los visitantes, así que sus 8 mensajes al día con
+  el modelo también. Si la demo es lo que más se usa, sube ese número: el tope de 40 sigue.
+- Apagarlo no borra nada. Las conversaciones se borran solas tras 30 días sin mensajes.
+
+El reparto de la cuota y lo que falta por comprobar, en `docs/AGENT_API.md`.
+
 ## Notas
 
 - **HTTPS detrás de proxy:** en producción se activa `SECURE_PROXY_SSL_HEADER`, así que

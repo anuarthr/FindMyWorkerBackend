@@ -1,0 +1,137 @@
+# El agente en la API (IA-04)
+
+El agente que busca, compara y propone a quién contratar (`docs/HIRING_AGENT.md`) se puede usar desde
+la API: con los trabajadores y las reseñas de la base, con la conversación guardada
+(`docs/AGENT_MEMORY.md`) y con el modelo de la pasarela (`docs/AI_GATEWAY.md`). Cuando no hay modelo
+contestan unas reglas, así que siempre hay respuesta.
+
+Estado (2026-12-23): están los endpoints y sus pruebas. Nace apagado (`HIRING_AGENT_ENABLED`) y no tiene
+pantalla. **Ningún modelo real ha contestado todavía por este camino**: las pruebas usan un proveedor de
+mentira, y las cifras de calidad del agente se midieron fuera de la aplicación.
+
+| Fichero | Qué hace |
+|---|---|
+| `hiring_agent/views.py`, `serializers.py`, `urls.py` | Los endpoints |
+| `hiring_agent/service.py` | Un mensaje de principio a fin, y el límite por persona |
+| `hiring_agent/gateway.py` | Quién contesta: el modelo y, si no puede, las reglas |
+| `hiring_agent/toolbox.py` | Las herramientas sobre la base: el buscador y las reseñas |
+| `hiring_agent/transcript.py` | Lo que vio la persona, sacado del registro de la conversación |
+| `ai_gateway/routes.py` | El reparto de la cuota del modelo |
+
+## Los endpoints
+
+| Petición | Qué hace |
+|---|---|
+| `POST /api/agent/conversations/` | Empieza una conversación |
+| `POST /api/agent/conversations/<id>/messages/` | Manda un mensaje y devuelve la respuesta |
+| `GET /api/agent/conversations/<id>/` | La conversación, como la vio la persona |
+| `DELETE /api/agent/conversations/<id>/` | La borra del todo, también si se está contestando un mensaje |
+
+Los campos, con ejemplos, en `docs/FRONTEND_API_SPEC.md`, sección 5.7.
+
+- **Hace falta sesión, de cualquier rol**, como en «Cuéntame qué pasa» y como al crear una orden.
+- **La conversación de otra persona contesta lo mismo que una que no existe**: el mismo 404.
+- **Dos mensajes a la vez en una conversación**: el segundo recibe un 409 con `code: "busy"`.
+- **No hay lista de conversaciones.** La cuenta de cliente de la demo la comparten todos los visitantes,
+  y una lista le enseñaría a cada uno lo que escribieron los demás. Quien empieza una guarda su id.
+- **Si el navegador deja de esperar, la respuesta se guarda igual.** Hay que volver a leer la
+  conversación, no repetir el mensaje.
+
+## Un mensaje, de principio a fin
+
+1. Se toma la conversación, para que no se conteste otro mensaje a la vez (`store.turn`).
+2. Se vuelven a leer de la base los trabajadores de los que ya se habló.
+3. Se decide quién contesta, el modelo o las reglas.
+4. Corre el bucle de `docs/HIRING_AGENT.md`: buscar, leer reseñas, preguntar o proponer.
+5. Se apunta lo que gastó (`AgentTurnLog`, una fila por mensaje y sin el texto) y se guarda la
+   conversación.
+
+La respuesta es un texto o una propuesta con el borrador de la solicitud y de una a tres opciones. **La
+propuesta no crea nada** y ninguna herramienta escribe en la base. La persona elige, y la orden se crea
+con el endpoint de siempre (`POST /api/orders/`), que vuelve a comprobar al trabajador.
+
+### Lo que cambió desde el último mensaje
+
+Entre un mensaje y el siguiente pueden pasar días. Si cambió la tarifa, la calificación, la verificación
+o la cuenta de alguien de quien ya se habló, la propuesta se comprueba con los datos de hoy y el modelo
+recibe un aviso con ellos. Sin el aviso contestaría «¿cuánto cobra?» con la tarifa que leyó aquel día.
+
+Al volver a leer una conversación pasa lo mismo: las opciones salen con los datos de hoy, con
+`available: false` si esa persona ya no puede recibir solicitudes. Quien cerró su cuenta deja de salir.
+
+## Quién contesta
+
+`source` lo dice en cada respuesta: `model`, `rules` o `guard` (el mensaje solo traía órdenes para el
+asistente y no se le preguntó a nadie). Con `rules`, `fallback_reason` dice por qué:
+
+| `fallback_reason` | Qué pasó |
+|---|---|
+| `disabled`, `no_key`, `not_recorded` | No hay modelo: está apagado, falta la clave, o `LLM_PROVIDER=simulated`, que no tiene respuestas grabadas del agente |
+| `person_limit` | Esa cuenta ya gastó sus mensajes con el modelo de las últimas 24 horas |
+| `daily_limit` | Se acabó la parte del día del agente |
+| `cooling_down` | No cabe en lo que queda del minuto, o el modelo está en pausa |
+| `too_long` | La petición no cabe en el modelo aunque se espere. Con el presupuesto de la memoria no debería pasar |
+| `step_limit` | El modelo dio cuatro pasos sin terminar |
+| `timeout`, `rate_limited`, `http_error`, `unreachable`, `bad_response`, `invalid_output` | El modelo falló |
+
+Si el modelo se para a mitad de un mensaje, las reglas lo terminan. Son más pobres: buscan con todo lo
+que ha dicho la persona y proponen a los tres primeros, así que no entienden «ese no». En los escenarios
+de test completan 5 de 8, y el modelo 7 (2026-12-21, `docs/HIRING_AGENT.md`).
+
+## La cuota
+
+El agente solo usa el modelo titular (`LLM_MODEL`), porque es el único que se midió con él
+(`gpt-oss-20b`). El de respaldo de la pasarela queda fuera hasta que se mida.
+
+| Límite | Valor | Dónde se cambia |
+|---|---|---|
+| Peticiones del titular con las que el agente para, en 24 horas | 40 de 90 | `HIRING_AGENT_DAILY_REQUEST_LIMIT` |
+| Mensajes de una cuenta que contesta el modelo, en 24 horas | 8 | `HIRING_AGENT_DAILY_TURNS_PER_PERSON` |
+| Mensajes y conversaciones nuevas de una cuenta, por minuto | 10 | `'agent'` en `core/settings.py` |
+
+- **«Cuéntame qué pasa» no se queda sin peticiones.** El agente para cuando se han gastado 40 en las
+  últimas 24 horas, las suyas y las de «Cuéntame qué pasa». Las otras 50 quedan para «Cuéntame qué
+  pasa», y a los respaldos el agente no les pregunta. Los tokens del día se reparten en la misma
+  proporción.
+- **Un mensaje gasta unas dos peticiones**: 43 en los 23 mensajes de la evaluación (2026-12-21, sobre
+  `92fa3c0`). Con 40 salen unos 21 mensajes al día entre todas las cuentas.
+- **El límite por persona se cuenta en la base.** No vuelve a cero cuando el servidor se reinicia ni al
+  borrar la conversación. La cuenta de cliente de la demo la comparten todos los visitantes, así que
+  esos 8 mensajes también.
+- **El minuto también cuenta.** Groq da 8.000 tokens por minuto y cada mensaje vuelve a mandar la
+  conversación. Con las 8 conversaciones de guion de `docs/AGENT_MEMORY.md` y 30 segundos entre una
+  respuesta y el siguiente mensaje, caben 47 de sus 51 turnos; con 20 segundos, 34, y con 10, 20. Los dos
+  primeros mensajes caben siempre. Los que no caben los contestan las reglas. Es una estimación sin
+  modelo (2026-12-23, sobre `7d2511a` con este cambio) que repite `MinuteTests`, en
+  `hiring_agent/tests/test_gateway.py`.
+
+## El tiempo
+
+La web espera 60 segundos y la conversación queda reservada 90. El modelo tiene 40 para todas sus
+llamadas de un mensaje; al acabarse, contestan las reglas. Los otros 20 son para la base, el buscador y
+las reglas.
+
+Medido el 2026-12-23 sobre `7d2511a` con este cambio, con el servidor real (`daphne`) en un equipo local,
+SQLite y un modelo de mentira que tarda 11 segundos en cada llamada: el mensaje acabó en 38 segundos, con
+las reglas. En Render, que tiene mucho menos procesador, no se ha medido.
+
+## Las herramientas sobre la base
+
+- **Buscar** usa el motor híbrido de la web (`RecommendationEngine`). Pide 10 y devuelve los 5 primeros
+  que pueden recibir una solicitud: verificados, con la cuenta activa y con tarifa. Nadie se encuentra a
+  sí mismo.
+- Si el modelo eligió un oficio que las palabras no dicen («se cayó un pedazo del techo», albañilería),
+  se añade a la búsqueda. Con una zona, la cercanía cuenta en el orden y nadie queda fuera por lejos.
+- **Leer reseñas** devuelve las 10 más recientes, las primeras del perfil público. El total que lee el
+  modelo es el de esas, no el de todas.
+- Las bios y las reseñas llegan al modelo sin teléfonos, correos, enlaces, direcciones ni documentos.
+- Estas búsquedas no se apuntan en `RecommendationLog`: las métricas del buscador son las de la web.
+
+## Lo que falta
+
+1. La pantalla: conversar, ver las opciones, editar el borrador y confirmar.
+2. Probarlo encendido con un modelo real. Gasta cuota, así que hay que decidir cuándo.
+3. Medir `gpt-oss-120b` con el agente, para que pueda tener respaldo. Son unas 43 peticiones, las que
+   gastó `gpt-oss-20b` en la evaluación.
+4. En la web, el panel de la pasarela enseña solo la primera ruta (`AIGatewayPage.jsx`, `29eee6d`): las
+   llamadas del agente cuentan en la cuota de cada modelo, pero sus peticiones no se ven aparte.
