@@ -6,7 +6,7 @@ from django.contrib.gis.measure import D
 
 from .models import WorkerProfile
 from .serializers import WorkerProfileSerializer
-from .filters import WorkerFilter
+from .filters import WorkerFilter, WorkerSearchFilter
 
 class WorkerDiscoveryViewSet(viewsets.ReadOnlyModelViewSet):
     # Catálogo público: todos los trabajadores de cuentas activas.
@@ -30,15 +30,16 @@ class WorkerDiscoveryViewSet(viewsets.ReadOnlyModelViewSet):
 
     filter_backends = [
         DjangoFilterBackend,    # Maneja min_price, max_price, min_rating
-        filters.SearchFilter,   # Maneja ?search= (Texto general)
+        WorkerSearchFilter,     # Maneja ?search= (Nombre, oficio y biografía)
         filters.OrderingFilter  # Maneja ?ordering= (Precio/Rating)
     ]
 
     # Conectamos tu clase de filtros personalizada
     filterset_class = WorkerFilter
 
-    # Campos para búsqueda de texto (?search=)
-    search_fields = ['profession', 'bio']
+    # Campos para búsqueda de texto (?search=). El oficio no está aquí porque la base
+    # guarda su código en inglés (PLUMBER): WorkerSearchFilter lo busca por sus nombres.
+    search_fields = ['user__first_name', 'user__last_name', 'bio']
 
     # Campos permitidos para ordenamiento (?ordering=)
     ordering_fields = ['hourly_rate', 'average_rating']
