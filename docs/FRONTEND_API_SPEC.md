@@ -458,11 +458,11 @@ PUT /api/workers/me/
 GET /api/workers/
 ```
 
-**Público** - No requiere autenticación
+**Requiere autenticación:** ✅ (Cualquier rol)
 
 **Query Parameters:**
 
-- `search` (string): Búsqueda por nombre o profesión
+- `search` (string): Cada palabra se busca en el nombre, el apellido, el oficio (en español o en inglés) y la biografía, y tienen que encontrarse todas, salvo las de enlace (`de`, `un`). Vale a medio escribir, sin tildes y, para el oficio, en plural: `plom`, `albanil`, `plumbers`
 - `profession` (string): Filtrar por profesión (PLUMBER, ELECTRICIAN, etc.)
 - `min_rating` (float): Rating mínimo (0-5)
 - `page` (int): Número de página
