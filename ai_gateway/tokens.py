@@ -1,12 +1,13 @@
 """
 How many tokens a request can spend, before sending it.
 
-When a request arrives, Groq sets aside the prompt plus max_completion_tokens
-from the tokens of the minute, and gives back later what was not used (seen on
-2026-12-23: 7,864 of 8,000 left after a request of 76 tokens and 60 at most;
-and 65 requests that together set aside more than the quota, without a 429).
-Knowing that number beforehand lets the gateway pick a model with room, not
-find out with a 429.
+When a request arrives, Groq sets aside the prompt plus the output it expects,
+at most max_completion_tokens, and gives back later what was not used. Seen on
+2026-12-23 with prompts of 76 tokens: with 60 of output at most it set aside
+the 60; with 2,000 it set aside 935, and half a second later the rest was back.
+The gateway counts the maximum, so it can skip a model that still had room, but
+it does not send a request that does not fit. Knowing the number beforehand
+lets it pick a model with room, not find out with a 429.
 
 It is an estimate from the length of the text. The exact count needs the
 tokenizer of each model: another package, a vocabulary file to download when

@@ -50,6 +50,9 @@ CATALOG = (
         id='groq:gpt-oss-120b', provider='groq', model='openai/gpt-oss-120b', base_url=GROQ_URL,
         limits=GROQ_FREE, context_window=131_072, reasoning_effort='low', list_price=(0.33, 0.71),
     ),
+    # Not in the default route. Groq lists it as a preview model, not meant for production,
+    # and its free quota has one more limit, which is not in the table of the documentation:
+    # 1,000 output tokens a minute (it is in the text of its 429, 2026-12-23).
     Deployment(
         id='groq:qwen3.8-27b', provider='groq', model='qwen/qwen3.8-27b', base_url=GROQ_URL,
         limits=GROQ_FREE, context_window=131_072, reasoning_effort='low', list_price=(0.80, 4.00),

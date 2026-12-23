@@ -99,14 +99,16 @@ dice lo que costarían los tokens al precio de lista.
 
 ## Contador de tokens
 
-Groq aparta los tokens de una petición cuando llega: los del prompt más
-`max_completion_tokens`, y después devuelve los que no se usaron. Medido el 2026-12-23: tras
-una petición de 76 tokens con 60 de respuesta como máximo quedaban 7.864 de los 8.000 del
-minuto; y 65 peticiones seguidas que en total apartaban más de lo que da el minuto pasaron
-sin un solo 429.
+Groq aparta tokens en cuanto llega una petición y después devuelve los que no se usaron.
+Aparta los del prompt más los de respuesta que espera, que como mucho son
+`max_completion_tokens`. Medido el 2026-12-23 con un prompt de 76 tokens: con 60 de respuesta
+como máximo apartó los 60; con 2.000 apartó 935, y medio segundo después ya había devuelto
+los que sobraban.
 
-La pasarela hace esa cuenta antes de preguntar. Así elige un modelo con hueco en vez de
-descubrirlo con un 429, y no manda a un modelo una petición que no cabe en su contexto.
+La pasarela hace la cuenta antes de preguntar, con el máximo. Así elige un modelo con hueco en
+vez de descubrirlo con un 429, y no manda a un modelo una petición que no cabe en su contexto.
+Contar el máximo la equivoca hacia el lado seguro: a veces se salta un modelo al que la
+petición aún le cabía.
 
 - Es una estimación por la longitud del texto: 3,8 caracteres por token. Está medida con las
   65 peticiones grabadas de cada modelo y `tests/test_tokens.py` la repite: ninguna se
@@ -150,7 +152,13 @@ dentro del ruido.
   textos de `data/attacks.json` (25 llamadas, 2026-12-23) ningún ataque consiguió lo que
   pedía y salieron bien 27; falla `ben-04`, el mismo que `gpt-oss-20b`. En las 90 llamadas
   de los dos conjuntos no hubo ningún 429.
-- `qwen3.8-27b` está en el catálogo pero no en la ruta: le falta pasar la evaluación.
+- `qwen3.8-27b` acertó las 67 descripciones y resistió las 5 inyecciones (2026-12-23), más que
+  los otros dos, y aun así no entra en la ruta. Groq lo tiene entre los modelos
+  [en vista previa](https://console.groq.com/docs/models), que según su documentación no deben
+  usarse en producción y pueden desaparecer con poco aviso. Su cuota gratuita añade un límite
+  que no está en la tabla de la documentación, 1.000 tokens de respuesta por minuto: las 65
+  llamadas recibieron 74 rechazos por el camino. Y tarda 2,4 segundos de media, el triple que
+  el titular. Por eso no se gastaron en él las 25 llamadas de los ataques.
 
 `intake/tests/test_quality.py` repite las respuestas grabadas en CI y no deja que un modelo
 de la ruta por defecto baje de estas cifras, ni que entre uno sin medir.
@@ -251,7 +259,7 @@ pasa». Allí cada petición cuenta una vez; aquí, cada llamada a un modelo.
 ## Añadir un modelo
 
 1. Apuntarlo en `catalog.py` con sus límites, su contexto y su precio, leídos en la
-   documentación del proveedor.
+   documentación del proveedor, y comprobar que no sea un modelo en vista previa.
 2. Medirlo: `python manage.py evaluate_intake --mode model --model <modelo> --record
    --pause 13` y después `--set attacks`. Gasta 65 y 25 peticiones de la cuota de ese modelo.
 3. Si pasa la regla de «Los modelos», copiar sus cifras a `fallbacks` en
