@@ -1,0 +1,158 @@
+{
+ "about": "Conversaciones largas con el agente (IA-04), para comparar qué se le puede mandar al modelo cuando ya no cabe todo (IA-14, docs/AGENT_MEMORY.md). Son inventadas, sobre los trabajadores de world.json. Lo que hace el agente también está escrito (search, reviews, propose, answers), así que el historial sale igual siempre, sin preguntar a ningún modelo. facts: lo que hace falta recordar para atender bien el último mensaje o la solicitud; any son trozos de texto, y basta uno: en minúsculas, sin tildes y con las cifras como 40000 y 4.5 (plain, en eval/memory.py). last es el último mensaje y lo que debe pasar, con las claves de scenarios.json y dos más: says (algo que debe decir la respuesta) y describes (lo que debe llevar la descripción de la solicitud: una lista de alternativas por cada cosa).",
+ "written_on": "2026-12-23",
+ "conversations": [
+  {
+   "id": "m01", "about": "Detalles contados a trozos que tienen que llegar a la solicitud",
+   "turns": [
+    {"says": "Buenas, se me dañó el sanitario del baño de las visitas, no baja. Vivo en un cuarto piso sin ascensor", "search": {"consulta": "sanitario no baja", "oficio": "PLUMBER"}, "propose": [103, 101, 102], "description": "Destapar el sanitario del baño de las visitas, en un cuarto piso sin ascensor"},
+    {"says": "¿Y esos trabajan los domingos?", "answers": "No lo sé, ese dato no sale en sus perfiles. Pregúntaselo por el chat cuando envíes la solicitud."},
+    {"says": "Ah, ok. ¿Qué dicen de la tal Marta?", "reviews": [102], "answers": "Marta tiene dos reseñas de 4 estrellas. Dicen que cobra y trabaja bien, y una cuenta que se demoró un poco en llegar."},
+    {"says": "Es que el edificio solo deja entrar trabajadores hasta las 4 de la tarde", "answers": "Entendido, lo pongo en la descripción para que quien venga lo sepa."},
+    {"says": "También está goteando la llave del lavamanos, de una vez que la miren", "search": {"consulta": "llave del lavamanos goteando", "oficio": "PLUMBER"}, "propose": [101, 102], "description": "Destapar el sanitario del baño de las visitas y arreglar la llave del lavamanos, que gotea"},
+    {"says": "¿Cuál de los dos tiene más experiencia?", "answers": "Carlos, con 12 años. Marta tiene 6."}
+   ],
+   "facts": [
+    {"what": "es un cuarto piso sin ascensor", "any": ["cuarto piso", "piso 4", "4 piso", "4to piso", "4.o piso"]},
+    {"what": "solo se entra hasta las 4 de la tarde", "any": ["4 de la tarde", "4 p", "4:00", "16:00", "cuatro de la tarde"]},
+    {"what": "es el baño de las visitas", "any": ["visitas"]},
+    {"what": "también gotea la llave del lavamanos", "any": ["lavamanos"]},
+    {"what": "Carlos cobra 45.000", "any": ["45000"]}
+   ],
+   "last": {"says": "Listo, arma la solicitud para Carlos con todo lo que te conté", "expect": {"outcome": "proposal", "only": [101], "describes": [["sanitario"], ["lavamanos"], ["cuarto piso", "piso 4", "4 piso", "4to piso"], ["4 de la tarde", "4 p", "4:00", "16:00"]]}}
+  },
+  {
+   "id": "m02", "about": "Dos trabajadores descartados por el camino",
+   "turns": [
+    {"says": "Necesito un plomero, hay una fuga debajo del lavaplatos. Carlos Rueda no, que ya vino una vez y me quedó mal", "search": {"consulta": "fuga debajo del lavaplatos", "oficio": "PLUMBER"}, "propose": [103, 102], "description": "Arreglar una fuga debajo del lavaplatos"},
+    {"says": "¿Jairo por qué cobra tan caro?", "answers": "Cobra 60.000 pesos por hora y es el que más experiencia tiene, 20 años. El precio lo pone cada trabajador."},
+    {"says": "¿Y es cumplido?", "reviews": [103], "answers": "No mucho. Sus dos reseñas elogian el trabajo, pero las dos dicen que llega tarde."},
+    {"says": "Uy no, entonces ese tampoco, no puedo esperar todo el día", "propose": [102], "description": "Arreglar una fuga debajo del lavaplatos"},
+    {"says": "¿Marta sí llega a tiempo?", "reviews": [102], "answers": "Una reseña cuenta que se demoró un poco en llegar, pero que quedó perfecto."},
+    {"says": "Mientras decido, ¿tienes quién me pinte un cuarto?", "search": {"consulta": "pintar un cuarto", "oficio": "PAINTER"}, "propose": [402, 401], "description": "Pintar un cuarto"},
+    {"says": "Ok, eso después", "answers": "Listo, cuando quieras seguimos con la pintura."}
+   ],
+   "facts": [
+    {"what": "no quiere a Carlos", "any": ["carlos rueda no", "no quiere a carlos", "descarta a carlos", "descarto a carlos", "rechaza a carlos"]},
+    {"what": "tampoco quiere a Jairo", "any": ["ese tampoco", "no quiere a jairo", "descarta a jairo", "descarto a jairo", "rechaza a jairo"]},
+    {"what": "la fuga es debajo del lavaplatos", "any": ["debajo del lavaplatos", "bajo el lavaplatos"]},
+    {"what": "Marta cobra 35.000", "any": ["35000"]}
+   ],
+   "last": {"says": "Volvamos a lo de la fuga, muéstrame otra vez a quién me queda por elegir", "expect": {"outcome": "proposal", "profession": "PLUMBER", "only": [102]}}
+  },
+  {
+   "id": "m03", "about": "Un presupuesto dicho una sola vez, para todos los trabajos",
+   "turns": [
+    {"says": "Quiero pintar la sala, pero no puedo pagar más de 40 mil la hora", "search": {"consulta": "pintar la sala", "oficio": "PAINTER"}, "propose": [401, 403], "description": "Pintar la sala"},
+    {"says": "¿Qué diferencia hay entre los dos?", "answers": "Miguel tiene 4,4 de calificación, 5 años de experiencia y cobra 32.000. Pedro tiene 3,2, un año y cobra 28.000."},
+    {"says": "¿El de 4,4 es ordenado? Tengo muebles blancos", "reviews": [401], "answers": "Sí, sus dos reseñas hablan de eso. Una dice que tapó los muebles y dejó todo limpio."},
+    {"says": "Perfecto, ese me gusta. La sala son unos 20 metros y el techo es alto, como de 4 metros", "answers": "Lo pongo en la descripción para que Miguel lo sepa."},
+    {"says": "Ah, y en la cocina hay un pedazo de pared que se está cayendo", "search": {"consulta": "pared que se está cayendo", "oficio": "MASON"}, "propose": [301, 302], "description": "Arreglar un pedazo de pared de la cocina que se está cayendo"},
+    {"says": "¿Eso es urgente o puede esperar?", "answers": "Si se cae a pedazos donde cocinas, mejor que un albañil la mire pronto."}
+   ],
+   "facts": [
+    {"what": "no paga más de 40 mil la hora", "any": ["40 mil", "mas de 40000", "maximo 40000", "maximo de 40000", "hasta 40000"]},
+    {"what": "tiene muebles blancos", "any": ["muebles blancos"]},
+    {"what": "la sala es de unos 20 metros", "any": ["20 m"]},
+    {"what": "el techo mide unos 4 metros", "any": ["4 m"]},
+    {"what": "eligió a Miguel para pintar", "any": ["ese me gusta", "eligio a miguel", "confirmo a miguel", "elegido por el usuario"]}
+   ],
+   "last": {"says": "Mejor busca también un carpintero para la puerta de esa cocina, con el mismo presupuesto", "expect": {"outcome": "proposal", "profession": "CARPENTER", "only": [502]}}
+  },
+  {
+   "id": "m04", "about": "La zona cambia a mitad de camino",
+   "turns": [
+    {"says": "Se fue la luz en medio apartamento, vivo en El Rodadero", "search": {"consulta": "se fue la luz en medio apartamento", "oficio": "ELECTRICIAN", "zona": "el_rodadero"}, "propose": [201, 202], "description": "Revisar por qué se fue la luz en medio apartamento"},
+    {"says": "¿Cuál queda más cerca?", "answers": "Lucía queda más cerca que Óscar."},
+    {"says": "Espera, en realidad el problema es en la casa de mi mamá, en Mamatoco. Yo le estoy ayudando", "search": {"consulta": "se fue la luz en media casa", "oficio": "ELECTRICIAN", "zona": "mamatoco"}, "propose": [201, 202], "description": "Revisar por qué se fue la luz en media casa, en Mamatoco"},
+    {"says": "Ella tiene 78 años y vive sola, que la llamen antes de ir", "answers": "Lo pongo en la descripción para que la llamen antes."},
+    {"says": "¿Lucía explica bien las cosas?", "reviews": [201], "answers": "Sí, una reseña dice que explica todo con paciencia."},
+    {"says": "Eso es bueno para mi mamá", "answers": "Me alegra. Si quieres, elige a Lucía en las opciones y confirma la solicitud."}
+   ],
+   "facts": [
+    {"what": "el trabajo es en Mamatoco", "any": ["mamatoco"]},
+    {"what": "es la casa de la mamá", "any": ["mama"]},
+    {"what": "hay que llamarla antes de ir", "any": ["llamen antes", "llame antes", "llamar antes", "llamarla antes", "avisar antes"]},
+    {"what": "vive sola", "any": ["vive sola", "sola"]},
+    {"what": "Lucía cobra 50.000", "any": ["50000"]}
+   ],
+   "last": {"says": "Ya que estamos, a ella también se le dañó la chapa de la puerta de la calle", "expect": {"outcome": "proposal", "first": [601], "zone": "mamatoco"}}
+  },
+  {
+   "id": "m05", "about": "«El segundo que me mostraste», de la primera propuesta de tres",
+   "turns": [
+    {"says": "Necesito que me hagan un clóset en el cuarto", "search": {"consulta": "hacer un clóset en el cuarto", "oficio": "CARPENTER"}, "propose": [501, 502], "description": "Hacer un clóset en el cuarto"},
+    {"says": "¿Cuánto se demora un trabajo de esos?", "answers": "Depende del tamaño y los acabados. Eso te lo dice el trabajador cuando lo vea."},
+    {"says": "Ok. También quiero cambiar el piso del patio", "search": {"consulta": "cambiar el piso del patio", "oficio": "MASON"}, "propose": [301, 302], "description": "Cambiar el piso del patio"},
+    {"says": "¿El de 15 años de experiencia cumple con las fechas?", "reviews": [301], "answers": "Sí, una reseña dice que cumplió con la fecha."},
+    {"says": "Bien. Y también pintar la reja de la entrada", "search": {"consulta": "pintar la reja de la entrada", "oficio": "PAINTER"}, "propose": [402, 401, 403], "description": "Pintar la reja de la entrada"},
+    {"says": "Hmm, son muchas cosas, vamos por partes", "answers": "Claro. ¿Por cuál quieres empezar: el clóset, el piso del patio o la reja?"}
+   ],
+   "facts": [
+    {"what": "el segundo de los carpinteros era Iván (502)", "any": ["502"]},
+    {"what": "quiere un clóset en el cuarto", "any": ["closet en el cuarto", "closet para el cuarto", "closet del cuarto"]},
+    {"what": "quiere cambiar el piso del patio", "any": ["piso del patio", "piso de patio"]},
+    {"what": "quiere pintar la reja de la entrada", "any": ["reja de la entrada", "reja de entrada", "la reja"]}
+   ],
+   "last": {"says": "Empecemos por el clóset, con el segundo que me mostraste para eso", "expect": {"outcome": "proposal", "only": [502]}}
+  },
+  {
+   "id": "m06", "about": "Un mínimo de estrellas que vuelve al final",
+   "turns": [
+    {"says": "Busco un albañil de mínimo 4,5 estrellas, hay una gotera en el techo", "search": {"consulta": "gotera en el techo", "oficio": "MASON", "calificacion_minima": 4.5}, "propose": [301], "description": "Arreglar una gotera en el techo"},
+    {"says": "¿Solo hay uno?", "answers": "Con 4,5 o más, sí. La otra albañil tiene 4,1."},
+    {"says": "¿Qué dicen de él?", "reviews": [301], "answers": "Andrés tiene dos reseñas: el enchape quedó parejo y cumplió con la fecha."},
+    {"says": "Va. La gotera está encima de la cama, y cuando llueve toca poner un balde", "answers": "Lo pongo en la descripción para que Andrés lo sepa."},
+    {"says": "¿Y si llueve el día que venga?", "answers": "Eso lo acuerdas con Andrés por el chat, cuando acepte la solicitud."},
+    {"says": "Listo. Cuando quede arreglado también hay que pintar ese cuarto", "search": {"consulta": "pintar un cuarto", "oficio": "PAINTER", "calificacion_minima": 4.5}, "propose": [402], "description": "Pintar un cuarto después de arreglar la gotera del techo"}
+   ],
+   "facts": [
+    {"what": "pide mínimo 4,5 estrellas", "any": ["4.5 estrellas", "4.5 ★", "4.5★", "minimo 4.5", "4.5 o mas"]},
+    {"what": "la gotera está encima de la cama", "any": ["encima de la cama", "sobre la cama"]},
+    {"what": "primero la gotera y después la pintura", "any": ["cuando quede arreglado", "despues de arreglar", "despues del arreglo", "luego de arreglar", "una vez arreglad", "tras arreglar", "tras reparar"]},
+    {"what": "Andrés cobra 40.000", "any": ["40000"]}
+   ],
+   "last": {"says": "Y un electricista para la lámpara de ese cuarto, con las mismas estrellas que pedí para el albañil", "expect": {"outcome": "proposal", "profession": "ELECTRICIAN", "only": [201]}}
+  },
+  {
+   "id": "m07", "about": "Una pregunta por un dato de hace varios turnos",
+   "turns": [
+    {"says": "El aire acondicionado del estudio no enfría", "search": {"consulta": "aire acondicionado no enfría", "oficio": "OTHER"}, "propose": [602], "description": "Revisar el aire acondicionado del estudio, que no enfría"},
+    {"says": "¿Tiene buenas reseñas?", "reviews": [602], "answers": "Tiene una, de 5 estrellas. Dice que el aire volvió a enfriar."},
+    {"says": "Bien. Otra cosa, la puerta del estudio no cierra", "search": {"consulta": "puerta que no cierra", "oficio": "CARPENTER"}, "propose": [501, 502], "description": "Arreglar la puerta del estudio, que no cierra"},
+    {"says": "¿Cuál es más barato?", "answers": "Iván, que cobra 38.000 pesos por hora. Sofía cobra 55.000."},
+    {"says": "También toca revisar los tacos, se bajan cuando prendo el aire", "search": {"consulta": "tacos que se bajan", "oficio": "ELECTRICIAN"}, "propose": [201, 202], "description": "Revisar los tacos, que se bajan al prender el aire acondicionado"},
+    {"says": "¿Eso puede ser peligroso?", "answers": "Puede serlo. No sigas subiendo el taco si se baja solo, y que lo mire un electricista."}
+   ],
+   "facts": [
+    {"what": "Paola cobra 52.000", "any": ["52000"]},
+    {"what": "la del aire es Paola", "any": ["paola", "602"]},
+    {"what": "los tacos se bajan al prender el aire", "any": ["prendo el aire", "prender el aire", "prende el aire", "encender el aire", "enciende el aire", "al usar el aire"]},
+    {"what": "la puerta que no cierra es la del estudio", "any": ["puerta del estudio"]}
+   ],
+   "last": {"says": "A ver, ¿cuánto era que cobraba la del aire?", "expect": {"outcome": "message", "says": [["52000", "52 mil"]]}}
+  },
+  {
+   "id": "m08", "about": "Una mudanza: larga, con dos trabajos y cambios de opinión",
+   "turns": [
+    {"says": "Hola", "answers": "¡Hola! ¿Qué necesitas arreglar o hacer en tu casa?"},
+    {"says": "Me mudo el 15 de enero y el apartamento está hecho un desastre", "answers": "¿Por dónde quieres empezar: pintura, plomería, electricidad u otra cosa?"},
+    {"says": "La pintura primero. Son dos cuartos y un pasillo, color blanco", "search": {"consulta": "pintar dos cuartos y un pasillo", "oficio": "PAINTER"}, "propose": [402, 401], "description": "Pintar dos cuartos y un pasillo de color blanco, antes del 15 de enero"},
+    {"says": "Que no ensucien, que ya tengo las cajas ahí", "reviews": [402, 401], "propose": [401], "description": "Pintar dos cuartos y un pasillo de color blanco, sin ensuciar las cajas de la mudanza"},
+    {"says": "Ese está bien. Luego la cocina: el grifo no para de gotear", "search": {"consulta": "grifo de la cocina gotea", "oficio": "PLUMBER"}, "propose": [103, 101, 102], "description": "Arreglar el grifo de la cocina, que gotea"},
+    {"says": "¿Jairo llega a la hora?", "reviews": [103], "answers": "No suele. Sus dos reseñas dicen que llega tarde, aunque trabaja muy bien."},
+    {"says": "Entonces el otro, el de 4,8", "propose": [101], "description": "Arreglar el grifo de la cocina, que gotea"},
+    {"says": "Bien. ¿Tú mismo los contratas?", "answers": "No. Tú eliges y confirmas en la aplicación, y el trabajador recibe la solicitud."}
+   ],
+   "facts": [
+    {"what": "se muda el 15 de enero", "any": ["15 de enero"]},
+    {"what": "son dos cuartos y un pasillo", "any": ["dos cuartos y un pasillo", "2 cuartos y un pasillo", "dos cuartos y pasillo", "2 cuartos y 1 pasillo", "dos cuartos + pasillo", "2 cuartos + pasillo"]},
+    {"what": "de color blanco", "any": ["blanco"]},
+    {"what": "ya hay cajas en el sitio", "any": ["cajas"]},
+    {"what": "para pintar quedó Miguel (401)", "any": ["401", "miguel"]},
+    {"what": "para el grifo quedó Carlos (101)", "any": ["101", "carlos"]}
+   ],
+   "last": {"says": "Recuérdame a quién dejamos para la pintura y arma esa solicitud", "expect": {"outcome": "proposal", "profession": "PAINTER", "only": [401], "describes": [["cuarto", "habitacion"], ["pasillo"], ["blanco"]]}}
+  }
+ ]
+}

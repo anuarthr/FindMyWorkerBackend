@@ -507,6 +507,8 @@ Para detalles de arquitectura, decisiones técnicas y fundamentos teóricos:
 
 📖 [HIRING_AGENT.md](docs/HIRING_AGENT.md) - Agente que busca, compara y propone a quién contratar, sin contratar por su cuenta (en construcción)
 
+📖 [AGENT_MEMORY.md](docs/AGENT_MEMORY.md) - Memoria de la conversación con el agente: qué se guarda, qué lee el modelo en cada llamada y cuánto pesa (en construcción)
+
 ---
 
 ## 👥 Contribuidores

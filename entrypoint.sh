@@ -45,14 +45,14 @@ if [ ! -f staticfiles/staticfiles.json ]; then
     python manage.py collectstatic --noinput
 fi
 
-# Media storage check, superuser, demo seed, knowledge base and expired token
-# cleanup, in one Django process (users/management/commands/boot_tasks.py), each with its own
-# limit (they add up to 8.5 minutes). Python cannot stop a step blocked inside C
+# Media storage check, superuser, demo seed, knowledge base and cleanup of expired tokens
+# and old conversations, in one Django process (users/management/commands/boot_tasks.py), each
+# with its own limit (they add up to 9 minutes). Python cannot stop a step blocked inside C
 # code, such as a query waiting on the database, so the whole process has a
 # limit too, with room for loading Django. The recommendation model is trained
 # by the server process itself when it starts (core/asgi.py).
 echo "==> Running the boot tasks in one process (best-effort)"
-best_effort 9m "boot tasks did not finish: the steps after the last one shown did not run" python manage.py boot_tasks
+best_effort 10m "boot tasks did not finish: the steps after the last one shown did not run" python manage.py boot_tasks
 
 PORT="${PORT:-8000}"
 # Daphne is the Channels reference ASGI server and serves HTTP *and* WebSocket.

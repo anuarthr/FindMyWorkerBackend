@@ -15,8 +15,10 @@ sentences that give orders to an assistant are removed (intake/guardrails.py)
 and personal data is masked (intake/privacy.py) before the model reads it.
 
 A model is any object with reply(messages, tools) -> Reply that raises
-ProviderError. A toolbox is any object with search(...) -> list of Worker and
-reviews(worker_id) -> list of Review.
+ProviderError. If it has context_tokens, the old turns of a long conversation
+reach it shortened (memory.py); without it, it reads the whole log. A toolbox is
+any object with search(...) -> list of Worker and reviews(worker_id) -> list of
+Review.
 """
 import json
 import time
@@ -27,7 +29,7 @@ from intake.privacy import redact
 from intake.providers import ProviderError
 from mcp_server.untrusted import clean, fold
 
-from . import tools
+from . import memory, tools
 from .prompts import SYSTEM_PROMPT
 
 # Calls to the model in one turn. The longest scenario of the evaluation needs
@@ -73,7 +75,12 @@ class Step:
 
 @dataclass
 class Conversation:
+    # The whole log. What each call sends of it is memory.context().
     messages: list = field(default_factory=lambda: [{'role': 'system', 'content': SYSTEM_PROMPT}])
+    starts: list = field(default_factory=list)  # where each message of the person is in the log
+    cleared: int = 0  # up to here, the log goes without the results of the tools
+    noted: int = 0  # and up to here, as notes
+    notes: str = ''
     evidence: tools.Evidence = field(default_factory=tools.Evidence)
     answers: dict = field(default_factory=dict)  # reads already done: key -> result
     proposed: set = field(default_factory=set)  # ids the person has already seen
@@ -101,6 +108,7 @@ def run_turn(text, model, toolbox, conversation=None):
     kept, _ = strip_instructions(text)
     said = ' '.join(redact(kept)[0].split())
     if said:
+        conversation.starts.append(len(conversation.messages))
         conversation.messages.append({'role': 'user', 'content': said})
         _converse(turn, model, toolbox, conversation)
     else:
@@ -112,10 +120,12 @@ def run_turn(text, model, toolbox, conversation=None):
 
 def _converse(turn, model, toolbox, conversation):
     messages = conversation.messages
+    budget = getattr(model, 'context_tokens', None)
+    memory.compact(conversation, budget)
     while turn.model_calls < MAX_STEPS:
         turn.model_calls += 1
         try:
-            reply = model.reply(messages, tools.TOOLS)
+            reply = model.reply(memory.context(conversation, budget), tools.TOOLS)
         except ProviderError as error:
             turn.provider_errors.append(str(error))
             # Groq's docs say a broken tool call comes back as a 400, so it is
