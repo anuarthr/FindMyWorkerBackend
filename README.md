@@ -146,6 +146,7 @@ DELETE /api/users/workers/portfolio/{id}/             # Eliminar item
 ### Preguntas con fuentes (IA-13)
 ```
 POST   /api/knowledge/   # Pregunta -> pasajes literales con su enlace, o «No lo encuentro en las fuentes»
+POST   /api/knowledge/answer/   # Lo mismo, redactado por un modelo con citas que el código comprueba (apagado por defecto)
 ```
 
 Busca en textos sobre cómo funciona FindMyWorker y en artículos de la Ley 1480 de 2011 (Estatuto del Consumidor), copiados en `knowledge/corpus/`. Es información general y no asesoría legal. Las normas se pueden reproducir según el artículo 41 de la [Ley 23 de 1982](https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=3431): «Es permitido a todos reproducir la Constitución, leyes, decretos, ordenanzas, acuerdos, reglamentos, demás actos administrativos y decisiones judiciales, bajo la obligación de conformarse puntualmente con la edición oficial, siempre y cuando no esté prohibido.»
