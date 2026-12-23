@@ -27,7 +27,7 @@ class KnowledgeView(APIView):
     """
     POST /api/knowledge/
 
-    Body: {"question": "¿Cuánto dura la garantía de un arreglo?"} (5 to 500 characters).
+    Body: {"question": "¿Cuánto dura la garantía de una reparación?"} (5 to 500 characters).
 
     200: {"answered": true, "message": "", "mode": "words" | "hybrid",
           "passages": [{"key", "kind": "app" | "ley", "title", "section", "text",

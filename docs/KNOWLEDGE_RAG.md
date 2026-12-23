@@ -1,6 +1,6 @@
 # Preguntas con fuentes (IA-13)
 
-Una persona pregunta «¿cuánto dura la garantía de un arreglo?» y recibe los pasajes que lo contestan, copiados de su fuente y con el enlace para comprobarlos. Si las fuentes no lo dicen, recibe «No lo encuentro en las fuentes».
+Una persona pregunta «¿cuánto dura la garantía de una reparación?» y recibe los pasajes que lo contestan, copiados de su fuente y con el enlace para comprobarlos. Si las fuentes no lo dicen, recibe «No lo encuentro en las fuentes».
 
 Es la primera etapa de un RAG (buscar en fuentes antes de contestar): busca y copia. **Ningún modelo redacta nada**, así que no puede inventar una frase. Sí puede equivocarse de dos maneras, que están medidas abajo: traer un pasaje que no contesta, o contestar cuando debía callar. La segunda etapa, en otro PR, redactará una respuesta con citas a partir de estos pasajes.
 
@@ -51,6 +51,7 @@ En dev, el orden: palabras 0,551 de NDCG@5, vectores 0,545 y las dos 0,643.
 - **Son pocas:** 20 con respuesta y 10 sin respuesta en cada mitad. Un cambio de una sola pregunta sin respuesta mueve la abstención 0,10.
 - **Son 77 pasajes.** Con miles habría más pasajes parecidos entre sí y las cifras serían otras.
 - **El modelo medido no es el de producción.** Los vectores de las tablas son de multilingual-e5-small, el que ya estaba en el equipo. bge-m3, el que usaría producción, no se ha medido: falta la clave.
+- **Las palabras de la calle se pierden.** «¿Cuánto dura la garantía de un arreglo?» no llega al mínimo y «de una reparación» sí: las fuentes dicen «reparación», y la búsqueda por palabras no sabe que es lo mismo. Una prueba lo deja escrito (`knowledge/tests/test_retrieval.py`).
 - No mide si la persona entiende el pasaje ni si le resuelve el problema.
 
 ## Cómo funciona
@@ -114,7 +115,7 @@ La documentación no dice a partir de cuántas filas compensa. Nuestra estimaci�
 `POST /api/knowledge/`, con sesión y 20 preguntas por minuto y usuario.
 
 ```json
-{"question": "¿Cuánto dura la garantía de un arreglo?"}
+{"question": "¿Cuánto dura la garantía de una reparación?"}
 ```
 
 ```json

@@ -24,6 +24,15 @@ from knowledge.throttles import KnowledgeThrottle
 from users.models import User
 
 GUARANTEE = '¿Cuánto dura la garantía de una reparación?'
+# Los ejemplos que enseña la web, con el pasaje que los contesta.
+WEB_EXAMPLES = {
+    GUARANTEE: 'ley-1480/articulo-08#3',
+    '¿Me cobran si cancelo una orden?': 'findmyworker/cancelar#1',
+    '¿Qué significa que un trabajador esté verificado?': 'findmyworker/verificacion#1',
+    '¿Cómo se calcula el precio de una orden?': 'findmyworker/precio#1',
+    '¿Puedo corregir las horas que ya registré?': 'findmyworker/horas#3',
+    '¿Quién puede dejarme una reseña?': 'findmyworker/resenas#1',
+}
 OFF = override_settings(CLOUDFLARE_ACCOUNT_ID='', CLOUDFLARE_API_TOKEN='')
 
 
@@ -121,6 +130,18 @@ class RetrieveTests(TestCase):
         texts = {passage.key: passage.text for passage in load_passages()}
         for passage in found.passages:
             self.assertEqual(passage.text, texts[passage.key])
+
+    def test_the_examples_of_the_web_are_answered(self):
+        """Cada ejemplo se contesta, con su pasaje entre los dos primeros"""
+        for question, expected in WEB_EXAMPLES.items():
+            with self.subTest(question):
+                found = retrieve(question)
+                self.assertTrue(found.answered)
+                self.assertIn(expected, [passage.key for passage in found.passages[:2]])
+
+    def test_a_word_the_sources_do_not_use_is_not_found(self):
+        """Límite conocido: «arreglo» no es «reparación» para la búsqueda por palabras. Si se añaden sinónimos, cambia"""
+        self.assertFalse(retrieve('¿Cuánto dura la garantía de un arreglo?').answered)
 
     def test_says_when_it_is_not_there(self):
         """Una pregunta ajena a las fuentes no trae trozos"""
