@@ -26,7 +26,7 @@ from users.models import User
 GUARANTEE = '¿Cuánto dura la garantía de una reparación?'
 # Los ejemplos que enseña la web, con el pasaje que los contesta.
 WEB_EXAMPLES = {
-    GUARANTEE: 'ley-1480/articulo-08#3',
+    '¿Cuántos meses dura la garantía de una reparación?': 'ley-1480/articulo-08#3',
     '¿Me cobran si cancelo una orden?': 'findmyworker/cancelar#1',
     '¿Qué significa que un trabajador esté verificado?': 'findmyworker/verificacion#1',
     '¿Cómo se calcula el precio de una orden?': 'findmyworker/precio#1',
