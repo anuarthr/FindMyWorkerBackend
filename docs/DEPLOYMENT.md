@@ -214,6 +214,15 @@ ANYMAIL_RESEND_API_KEY=...
 DEFAULT_FROM_EMAIL=FindMyWorker <onboarding@resend.dev>  # sin dominio verificado (sección 4)
 ```
 
+Las preguntas con fuentes (IA-13) también funcionan sin variables nuevas, buscando solo por
+palabras. Para añadir los vectores, la cuenta y la clave de Cloudflare Workers AI (ver
+`docs/KNOWLEDGE_RAG.md`, «Encender los vectores»):
+
+```
+CLOUDFLARE_ACCOUNT_ID=...
+CLOUDFLARE_API_TOKEN=...
+```
+
 «Cuéntame qué pasa» (IA-02) funciona sin variables nuevas: con `LLM_PROVIDER=simulated`
 (el valor por defecto) contestan las respuestas grabadas y las reglas, sin red. Para el
 modelo real, en el panel de Render (ver `docs/PROBLEM_INTAKE.md`):
@@ -222,15 +231,6 @@ modelo real, en el panel de Render (ver `docs/PROBLEM_INTAKE.md`):
 LLM_PROVIDER=openai
 LLM_API_KEY=...           # clave de Groq (console.groq.com); activar allí «Zero Data Retention»
 # Opcionales: LLM_MODEL=openai/gpt-oss-20b, LLM_DAILY_REQUEST_LIMIT=90
-```
-
-Las preguntas con fuentes (IA-13) también funcionan sin variables nuevas, buscando solo por
-palabras. Para añadir los vectores, la cuenta y la clave de Cloudflare Workers AI (ver
-`docs/KNOWLEDGE_RAG.md`, «Encender los vectores»):
-
-```
-CLOUDFLARE_ACCOUNT_ID=...
-CLOUDFLARE_API_TOKEN=...
 ```
 
 ## Notas

@@ -120,13 +120,6 @@ POST   /api/intake/   # Descripción en lenguaje natural -> oficio, urgencia y p
 GET    /api/intake/   # Ejemplos para el formulario
 ```
 
-### Preguntas con fuentes (IA-13)
-```
-POST   /api/knowledge/   # Pregunta -> pasajes literales con su enlace, o «No lo encuentro en las fuentes»
-```
-
-Busca en textos sobre cómo funciona FindMyWorker y en artículos de la Ley 1480 de 2011 (Estatuto del Consumidor), copiados en `knowledge/corpus/`. Es información general y no asesoría legal. Las normas se pueden reproducir según el artículo 41 de la [Ley 23 de 1982](https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=3431): «Es permitido a todos reproducir la Constitución, leyes, decretos, ordenanzas, acuerdos, reglamentos, demás actos administrativos y decisiones judiciales, bajo la obligación de conformarse puntualmente con la edición oficial, siempre y cuando no esté prohibido.»
-
 ### Portafolio Visual (HU4)
 ```
 POST   /api/users/workers/portfolio/                  # Crear item de portfolio
@@ -135,6 +128,13 @@ GET    /api/users/workers/{id}/portfolio/             # Portfolio público
 PATCH  /api/users/workers/portfolio/{id}/             # Actualizar item
 DELETE /api/users/workers/portfolio/{id}/             # Eliminar item
 ```
+
+### Preguntas con fuentes (IA-13)
+```
+POST   /api/knowledge/   # Pregunta -> pasajes literales con su enlace, o «No lo encuentro en las fuentes»
+```
+
+Busca en textos sobre cómo funciona FindMyWorker y en artículos de la Ley 1480 de 2011 (Estatuto del Consumidor), copiados en `knowledge/corpus/`. Es información general y no asesoría legal. Las normas se pueden reproducir según el artículo 41 de la [Ley 23 de 1982](https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=3431): «Es permitido a todos reproducir la Constitución, leyes, decretos, ordenanzas, acuerdos, reglamentos, demás actos administrativos y decisiones judiciales, bajo la obligación de conformarse puntualmente con la edición oficial, siempre y cuando no esté prohibido.»
 
 ### WebSocket
 ```
@@ -492,13 +492,13 @@ Para detalles de arquitectura, decisiones técnicas y fundamentos teóricos:
 
 📖 [TECHNICAL_DECISIONS.md](docs/TECHNICAL_DECISIONS.md) - Decisiones técnicas y patrones aplicados
 
+📖 [KNOWLEDGE_RAG.md](docs/KNOWLEDGE_RAG.md) - Preguntas contestadas con pasajes literales de fuentes reales: búsqueda por palabras y por vectores en PostgreSQL, y lo que miden
+
 📖 [MCP_SERVER.md](docs/MCP_SERVER.md) - Servidor MCP: buscar trabajadores y pedir servicios desde un asistente de IA
 
 📖 [PROBLEM_INTAKE.md](docs/PROBLEM_INTAKE.md) - «Cuéntame qué pasa»: un modelo de lenguaje convierte la descripción del cliente en una solicitud
 
 📖 [HIRING_AGENT.md](docs/HIRING_AGENT.md) - Agente que busca, compara y propone a quién contratar, sin contratar por su cuenta (en construcción)
-
-📖 [KNOWLEDGE_RAG.md](docs/KNOWLEDGE_RAG.md) - Preguntas contestadas con pasajes literales de fuentes reales: búsqueda por palabras y por vectores en PostgreSQL, y lo que miden
 
 ---
 
