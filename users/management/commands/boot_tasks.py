@@ -29,12 +29,13 @@ from typing import Callable
 from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
 
-# Limits in seconds: the ones the first steps had in entrypoint.sh, and the knowledge base's.
+# Limits in seconds: the ones the first steps had in entrypoint.sh, and those of the steps added later.
 CHECK_S3_SECONDS = 90
 CREATE_SUPERUSER_SECONDS = 60
 SEED_DEMO_SECONDS = 240
 LOAD_KNOWLEDGE_SECONDS = 60
 FLUSH_TOKENS_SECONDS = 60
+PURGE_CONVERSATIONS_SECONDS = 30
 
 
 class StepTimeout(BaseException):
@@ -89,7 +90,8 @@ def time_limit(seconds):
 class Command(BaseCommand):
     help = (
         "Run the boot's best-effort steps (media storage check, superuser, demo "
-        "seed, knowledge base, expired token cleanup) in one process, each with its time limit."
+        "seed, knowledge base, cleanup of expired tokens and old conversations) in "
+        "one process, each with its time limit."
     )
 
     # No system checks: they import the URLs, the views and, with them, the
@@ -148,6 +150,13 @@ class Command(BaseCommand):
             FLUSH_TOKENS_SECONDS,
             "token cleanup skipped",
             lambda: self.call("flushexpiredtokens"),
+        ))
+        # The conversations with the hiring agent are kept for a month.
+        steps.append(Step(
+            "Deleting old conversations with the agent",
+            PURGE_CONVERSATIONS_SECONDS,
+            "conversation cleanup skipped",
+            lambda: self.call("purge_agent_conversations"),
         ))
         return steps
 

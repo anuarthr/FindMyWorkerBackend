@@ -33,7 +33,9 @@ from users.management.commands.seed_demo import DEMO_CLIENT_EMAIL, WORKERS
 
 User = get_user_model()
 
-ALL_STEPS = ['check_s3', 'createsuperuser', 'seed_demo', 'load_knowledge', 'flushexpiredtokens']
+ALL_STEPS = [
+    'check_s3', 'createsuperuser', 'seed_demo', 'load_knowledge', 'flushexpiredtokens', 'purge_agent_conversations',
+]
 
 # Media en memoria: check_s3 y seed_demo no salen a la red ni escriben en disco.
 IN_MEMORY_STORAGES = {
@@ -70,7 +72,7 @@ class BootTasksTests(SimpleTestCase):
         return calls, out.getvalue(), err.getvalue()
 
     def test_runs_the_steps_in_order(self):
-        """Los cinco pasos, en su orden y cada uno con su cabecera"""
+        """Los seis pasos, en su orden y cada uno con su cabecera"""
         calls, out, _err = self._boot()
 
         self.assertEqual(calls, ALL_STEPS)
@@ -81,6 +83,7 @@ class BootTasksTests(SimpleTestCase):
             '==> Seeding demo data (best-effort)',
             '==> Loading the knowledge base (best-effort)',
             '==> Flushing expired refresh tokens (best-effort)',
+            '==> Deleting old conversations with the agent (best-effort)',
         ])
         self.assertNotIn('WARN', out)
 
@@ -105,7 +108,7 @@ class BootTasksTests(SimpleTestCase):
         """Sin DJANGO_SUPERUSER_EMAIL no intenta crear el superusuario"""
         calls, out, _err = self._boot(DJANGO_SUPERUSER_EMAIL=None)
 
-        self.assertEqual(calls, ['check_s3', 'seed_demo', 'load_knowledge', 'flushexpiredtokens'])
+        self.assertEqual(calls, [step for step in ALL_STEPS if step != 'createsuperuser'])
         self.assertNotIn('superuser', out)
 
     def test_a_failing_step_warns_and_the_next_ones_run(self):
@@ -227,7 +230,7 @@ class BootTasksWithTheRealStepsTests(TestCase):
         self.assertIn('WARN: superuser already exists or creation skipped', out)
         self.assertEqual(out.count('WARN'), 1)
         self.assertIn('Demo seed complete', out)
-        self.assertIn('==> Flushing expired refresh tokens (best-effort)', out)
+        self.assertIn('==> Deleting old conversations with the agent (best-effort)', out)
 
 
 # Lo que carga un proceso de migrate o de boot_tasks antes de tocar la base: Django
