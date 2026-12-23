@@ -59,6 +59,19 @@ def turn(conversation_id, client, clock=timezone.now):
         raise
 
 
+def read(conversation_id, client):
+    """Its row and the conversation, to show them: it is not taken and nothing is saved. DoesNotExist as in turn()."""
+    row = AgentConversation.objects.get(pk=conversation_id, client=client)
+    return row, _read(row)
+
+
+def delete(conversation_id, client):
+    """Also in the middle of a turn, which then finds nothing to save in. DoesNotExist as in turn()."""
+    with transaction.atomic():
+        # Locked: a turn that ends right now could leave its messages without a conversation.
+        AgentConversation.objects.select_for_update().get(pk=conversation_id, client=client).delete()
+
+
 def purge(now=None):
     """Deletes the conversations without messages in RETENTION. Returns how many."""
     old = AgentConversation.objects.filter(updated_at__lt=(now or timezone.now()) - RETENTION)

@@ -94,8 +94,28 @@ class StoreTests(TestCase):
         for conversation_id, client in ((self.row.id, self.pedro), (uuid4(), self.ana)):
             with self.assertRaises(AgentConversation.DoesNotExist), store.turn(conversation_id, client):
                 self.fail('it is not theirs')
+            for use in (store.read, store.delete):
+                with self.subTest(use=use.__name__), self.assertRaises(AgentConversation.DoesNotExist):
+                    use(conversation_id, client)
         with self.take():
             pass  # and trying did not take it
+
+    def test_reading_it_does_not_take_it(self):
+        with self.take() as conversation:
+            self.say(conversation)
+            row, seen = store.read(self.row.id, self.ana)
+            # In the middle of a turn, what there was before it.
+            self.assertEqual((row.busy_until > timezone.now(), seen.starts), (True, []))
+        row, seen = store.read(self.row.id, self.ana)
+        self.assertEqual((row.busy_until, seen), (None, replace(conversation, answers={})))
+
+    def test_deleting_it_leaves_nothing_even_in_the_middle_of_a_turn(self):
+        with self.take() as conversation:
+            self.say(conversation)
+        with self.assertRaises(store.Busy), self.take() as conversation:
+            self.say(conversation, '¿Y otro?')
+            store.delete(self.row.id, self.ana)
+        self.assertFalse(AgentConversation.objects.exists() or AgentMessage.objects.exists())
 
     def test_what_is_kept_has_no_personal_data(self):
         with self.take() as conversation:
