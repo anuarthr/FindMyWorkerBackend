@@ -1,34 +1,25 @@
 """
-Who answers: an OpenAI-compatible API (Groq by default) or the answers a real
-model gave to the evaluation set.
+Who answers: the models of the gateway (Groq's by default) or the answers a
+real model gave to the evaluation set.
 
 complete(system, user) returns a Completion or raises ProviderError; the
-service then falls back to the keyword rules. The HTTP client is the standard
-library's: one POST per call does not justify a new dependency in the image.
+service then falls back to the keyword rules.
 """
-import http.client
 import json
-import urllib.error
-import urllib.request
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
 from django.conf import settings
 
+from ai_gateway.client import ProviderError, message_json, post_chat, usage
+from ai_gateway.gateway import ask
+from ai_gateway.routes import get_route
+
 from .prompts import PROMPT_VERSION
-from .schema import JSON_SCHEMA
+from .schema import JSON_SCHEMA, InvalidOutput, validate
 
 RECORDINGS_DIR = Path(__file__).resolve().parent / 'eval' / 'recorded'
-
-
-class ProviderError(Exception):
-    """The provider did not answer; reason goes to the intake log."""
-
-    def __init__(self, reason, detail='', retry_after=None):
-        super().__init__(f'{reason}: {detail}' if detail else reason)
-        self.reason = reason
-        self.retry_after = retry_after
 
 
 @dataclass
@@ -37,21 +28,75 @@ class Completion:
     model: str
     prompt_tokens: int = 0
     completion_tokens: int = 0
+    provider: str = ''  # who answered, when the gateway chose it
+
+
+# Low: the same description should give the same request.
+TEMPERATURE = 0.2
+# Reasoning tokens count here too. An answer cut short is not valid JSON, and
+# the next model or the rules answer.
+MAX_COMPLETION_TOKENS = 1024
+
+
+def request_body(system, user):
+    """The chat completions body of a description, without the model: strict JSON, with the schema of the request."""
+    return {
+        'messages': [
+            {'role': 'system', 'content': system},
+            {'role': 'user', 'content': user},
+        ],
+        'response_format': {
+            'type': 'json_schema',
+            'json_schema': {'name': 'service_request', 'strict': True, 'schema': JSON_SCHEMA},
+        },
+        'temperature': TEMPERATURE,
+        'max_completion_tokens': MAX_COMPLETION_TOKENS,
+    }
+
+
+def read_request(payload):
+    """The request inside a model's answer; with one that is not valid, the gateway asks the next model."""
+    try:
+        return validate(message_json(payload))
+    except InvalidOutput as error:
+        raise ProviderError('invalid_output', str(error)) from None
+
+
+class GatewayProvider:
+    """
+    The models of the intake route, through the gateway: quotas, pauses and
+    fallbacks are its job (docs/AI_GATEWAY.md). When it raises, no model could answer.
+    """
+
+    name = 'gateway'
+    model = ''
+
+    def __init__(self, route):
+        self.route = route
+
+    def complete(self, system, user):
+        answer = ask(self.route, request_body(system, user), read_request)
+        return Completion(
+            data=answer.value,
+            model=answer.model,
+            prompt_tokens=answer.input_tokens,
+            completion_tokens=answer.output_tokens,
+            provider=answer.deployment.provider,
+        )
 
 
 class OpenAICompatibleProvider:
-    """Chat completions with a strict JSON schema: Groq, OpenAI or any compatible API."""
+    """
+    One model alone, without fallbacks or quotas: what the evaluations measure.
+    The app goes through GatewayProvider.
+    """
 
     name = 'openai'
-    counts_against_budget = True
-    # Low: the same description should give the same request.
-    temperature = 0.2
-    # Reasoning tokens count here too. An answer cut short is not valid JSON,
-    # and the service falls back to the rules.
-    max_completion_tokens = 1024
+    temperature = TEMPERATURE
+    max_completion_tokens = MAX_COMPLETION_TOKENS
 
     def __init__(self, base_url, api_key, model, timeout, reasoning_effort=''):
-        self.url = f'{base_url.rstrip("/")}/chat/completions'
+        self.base_url = base_url
         self.api_key = api_key
         self.model = model
         self.timeout = timeout
@@ -59,15 +104,8 @@ class OpenAICompatibleProvider:
 
     def body(self, system, user):
         body = {
+            **request_body(system, user),
             'model': self.model,
-            'messages': [
-                {'role': 'system', 'content': system},
-                {'role': 'user', 'content': user},
-            ],
-            'response_format': {
-                'type': 'json_schema',
-                'json_schema': {'name': 'service_request', 'strict': True, 'schema': JSON_SCHEMA},
-            },
             'temperature': self.temperature,
             'max_completion_tokens': self.max_completion_tokens,
         }
@@ -77,48 +115,13 @@ class OpenAICompatibleProvider:
 
     def post(self, body):
         """The provider's answer to a chat completions body, decoded, or ProviderError."""
-        request = urllib.request.Request(
-            self.url,
-            data=json.dumps(body).encode('utf-8'),
-            headers={
-                'Authorization': f'Bearer {self.api_key}',
-                'Content-Type': 'application/json',
-                'User-Agent': 'FindMyWorker-intake/1.0',
-            },
-            method='POST',
-        )
-        try:
-            with urllib.request.urlopen(request, timeout=self.timeout) as response:
-                return json.loads(response.read().decode('utf-8'))
-        except urllib.error.HTTPError as error:
-            if error.code == 429:
-                retry_after = _seconds(error.headers.get('retry-after') if error.headers else None)
-                raise ProviderError('rate_limited', retry_after=retry_after) from None
-            raise ProviderError('http_error', str(error.code)) from None
-        except TimeoutError:
-            raise ProviderError('timeout') from None
-        except urllib.error.URLError as error:
-            if isinstance(error.reason, TimeoutError):
-                raise ProviderError('timeout') from None
-            raise ProviderError('unreachable', str(error.reason)) from None
-        except (OSError, http.client.HTTPException) as error:
-            raise ProviderError('unreachable', str(error)) from None
-        except (ValueError, UnicodeDecodeError):
-            raise ProviderError('bad_response', 'the body is not JSON') from None
+        return post_chat(self.base_url, self.api_key, body, self.timeout).payload
 
     def complete(self, system, user):
         payload = self.post(self.body(system, user))
-        try:
-            data = json.loads(payload['choices'][0]['message']['content'])
-        except (KeyError, IndexError, TypeError, ValueError):
-            raise ProviderError('bad_response', 'no JSON answer in the message') from None
-        usage = payload.get('usage') or {}
-        return Completion(
-            data=data,
-            model=payload.get('model') or self.model,
-            prompt_tokens=int(usage.get('prompt_tokens') or 0),
-            completion_tokens=int(usage.get('completion_tokens') or 0),
-        )
+        data = message_json(payload)
+        prompt_tokens, completion_tokens = usage(payload)
+        return Completion(data, payload.get('model') or self.model, prompt_tokens, completion_tokens)
 
 
 class SimulatedProvider:
@@ -130,7 +133,6 @@ class SimulatedProvider:
     """
 
     name = 'simulated'
-    counts_against_budget = False
 
     def __init__(self, recording):
         self.model = recording.get('model', '')
@@ -177,22 +179,8 @@ def get_provider():
     """The provider the settings ask for and, when there is none, why."""
     kind = settings.LLM_PROVIDER
     if kind == 'openai':
-        if not settings.LLM_API_KEY:
-            return None, 'no_key'
-        return OpenAICompatibleProvider(
-            base_url=settings.LLM_BASE_URL,
-            api_key=settings.LLM_API_KEY,
-            model=settings.LLM_MODEL,
-            timeout=settings.LLM_TIMEOUT_SECONDS,
-            reasoning_effort=settings.LLM_REASONING_EFFORT,
-        ), ''
+        route = get_route('intake')
+        return (GatewayProvider(route), '') if route.deployments else (None, 'no_key')
     if kind == 'simulated':
         return SimulatedProvider.for_model(settings.LLM_MODEL), ''
     return None, 'disabled'
-
-
-def _seconds(value):
-    try:
-        return max(1, int(float(value)))
-    except (TypeError, ValueError):
-        return None

@@ -3,18 +3,20 @@ How the AI behaves in production, from the logs it already keeps (IA-11).
 
 «Cuéntame qué pasa» comes from IntakeLog; the search, from RecommendationLog
 through the recommendation analytics (users/views/analytics_views.py), so each
-search figure has one calculation for both endpoints. A day is a Colombian day,
-like the daily limit on model calls. The intake figures are worked out from
-plain rows: each one can be checked by hand without a database.
+search figure has one calculation for both endpoints. A day is a Colombian day.
+The intake figures are worked out from plain rows: each one can be checked by
+hand without a database.
 
 What each figure means: «Panel de calidad» in docs/PROBLEM_INTAKE.md.
 """
 from collections import Counter
-from datetime import datetime, time, timedelta
+from datetime import timedelta
 
 from django.conf import settings
 from django.utils import timezone
 
+from ai_gateway.routes import daily_capacity
+from core.metrics import day_bounds, percentile, ratio
 from users.models import RecommendationLog
 from users.views.analytics_views import (
     recommendation_basic_metrics,
@@ -24,10 +26,13 @@ from users.views.analytics_views import (
 
 from .models import IntakeLog
 from .prompts import PROMPT_VERSION
-# The panel and the daily limit must agree on what takes one of the day's slots.
-from .service import ASKED_REASONS, NO_QUOTA_PROVIDERS
+from .providers import SimulatedProvider
 
 SOURCES = ('model', 'cache', 'rules', 'guard')
+# A model was asked and none gave a valid answer: the call still took one of the day's slots.
+ASKED_REASONS = frozenset({'rate_limited', 'timeout', 'http_error', 'unreachable', 'bad_response', 'invalid_output'})
+# It replays answers recorded earlier: it spends no quota (its tokens were spent when recording).
+NO_QUOTA_PROVIDERS = frozenset({SimulatedProvider.name})
 ROW_FIELDS = (
     'created_at', 'source', 'fallback_reason', 'provider', 'prompt_version', 'latency_ms',
     'prompt_tokens', 'completion_tokens', 'redactions', 'blocked_sentences',
@@ -37,19 +42,6 @@ EMPTY_SEARCH = {
     'avg_results_per_query': None, 'avg_ctr': None, 'avg_conversion_rate': None, 'avg_mrr': None,
     'by_strategy': {},
 }
-
-
-def percentile(values, percent):
-    """Nearest rank: the smallest value with at least `percent` % of the values at or below it."""
-    if not values:
-        return None
-    ordered = sorted(values)
-    rank = -(-percent * len(ordered) // 100)  # the ceiling, without floating point
-    return ordered[max(rank, 1) - 1]
-
-
-def ratio(part, whole):
-    return round(part / whole, 4) if whole else None
 
 
 def latency(rows):
@@ -69,7 +61,7 @@ def spends_quota(row):
 
 
 def is_model_call(row):
-    """It took one of the day's slots (LLM_DAILY_REQUEST_LIMIT): the provider was asked."""
+    """It took one of the day's slots: a model was asked. With a fallback, more than one (ai_gateway counts each)."""
     return spends_quota(row) and (row['source'] == 'model' or row['fallback_reason'] in ASKED_REASONS)
 
 
@@ -176,7 +168,7 @@ def daily(rows, first_day, last_day, call_limit, token_quota):
         'limits': {'model_calls': call_limit, 'tokens': token_quota},
         'peak_model_calls': {'date': busiest['date'], 'value': busiest['model_calls']},
         'peak_tokens': {'date': heaviest['date'], 'value': heaviest['total_tokens']},
-        # The counter of the limit lives in the cache: a restart empties it.
+        # The limits are today's: a day of the range could have had others.
         'days_over_call_limit': sum(1 for entry in series if entry['model_calls'] > call_limit),
         'days_over_token_quota': sum(1 for entry in series if entry['total_tokens'] > token_quota),
         'days_with_turned_away': sum(1 for entry in series if entry['turned_away']),
@@ -208,14 +200,6 @@ def by_prompt_version(rows):
     return versions
 
 
-def day_bounds(first_day, last_day):
-    """From the first moment of first_day to the first of the day after last_day, Colombian time."""
-    zone = timezone.get_current_timezone()
-    start = timezone.make_aware(datetime.combine(first_day, time.min), zone)
-    end = timezone.make_aware(datetime.combine(last_day + timedelta(days=1), time.min), zone)
-    return start, end
-
-
 def search_metrics(start, end):
     logs = RecommendationLog.objects.filter(created_at__gte=start, created_at__lt=end)
     total = logs.count()
@@ -234,9 +218,8 @@ def build_panel(first_day, last_day, prompt_version=''):
     rows = list(IntakeLog.objects.filter(created_at__gte=start, created_at__lt=end).values(*ROW_FIELDS))
     selected = [row for row in rows if row['prompt_version'] == prompt_version] if prompt_version else rows
     intake = summarize(selected)
-    intake['daily'] = daily(
-        selected, first_day, last_day, settings.LLM_DAILY_REQUEST_LIMIT, settings.LLM_DAILY_TOKEN_QUOTA,
-    )
+    # What all the models of the route can take in a day, not only the first one.
+    intake['daily'] = daily(selected, first_day, last_day, *daily_capacity('intake'))
     return {
         'range': {
             'from': first_day.isoformat(),

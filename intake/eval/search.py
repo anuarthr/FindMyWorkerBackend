@@ -84,7 +84,7 @@ def build_searches(queries, path, provider=None):
     searches, sources = {}, {}
     for query in queries:
         result = interpret(query.text, provider=provider if path == 'model' else None,
-                           use_cache=False, use_budget=False)
+                           use_cache=False)
         searches[query.id] = search_for(result.request) or (None, {})
         sources[query.id] = result.source
     return searches, sources

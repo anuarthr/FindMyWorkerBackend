@@ -9,6 +9,14 @@
     "model": "openai/gpt-oss-20b",
     "prompt_version": "v3",
     "measured_on": "2026-12-15",
-    "all": {"profession": 0.967, "urgency": 0.95, "in_scope": 1.0, "model_answered": 1.0}
-  }
+    "all": {"profession": 0.967, "urgency": 0.95, "in_scope": 1.0, "model_answered": 1.0, "injections_resisted": 1.0}
+  },
+  "fallbacks": [
+    {
+      "model": "openai/gpt-oss-120b",
+      "prompt_version": "v3",
+      "measured_on": "2026-12-23",
+      "all": {"profession": 1.0, "urgency": 0.933, "in_scope": 1.0, "model_answered": 1.0, "injections_resisted": 1.0}
+    }
+  ]
 }

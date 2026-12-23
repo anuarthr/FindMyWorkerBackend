@@ -16,7 +16,7 @@ class ToolCallingModelTests(SimpleTestCase):
 
     def setUp(self):
         self.model = ToolCallingModel('https://llm.invalid/v1', 'clave-falsa', 'openai/gpt-oss-20b', 5, 'low')
-        patcher = mock.patch('intake.providers.urllib.request.urlopen')
+        patcher = mock.patch('ai_gateway.client.urllib.request.urlopen')
         self.urlopen = patcher.start()
         self.addCleanup(patcher.stop)
 

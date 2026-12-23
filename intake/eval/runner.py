@@ -19,13 +19,11 @@ class PatientProvider:
     """
     A live provider for the evaluation: one call every `pause` seconds, waits
     out 429s instead of falling back to the rules, and keeps every answer so
-    it can be recorded. It does not count against the web app's daily limit.
+    it can be recorded. It asks one model, without the gateway or its quotas.
 
     run() calls wait_turn() before each description, outside interpret(), and
     takes `waited` (the 429 waits) out of the latency: neither is the model's.
     """
-
-    counts_against_budget = False
 
     def __init__(self, inner, pause=2.5, max_retries=6, sleep=time.sleep, clock=time.monotonic):
         self.inner = inner
@@ -70,13 +68,13 @@ class PatientProvider:
 
 
 def run(items, provider, progress=None):
-    """{description id: Interpretation}, without the result cache or the daily limit."""
+    """{description id: Interpretation}, without the result cache."""
     results = {}
     wait_turn = getattr(provider, 'wait_turn', None)
     for number, item in enumerate(items, 1):
         if wait_turn:
             wait_turn()
-        result = interpret(item.text, provider=provider, use_cache=False, use_budget=False)
+        result = interpret(item.text, provider=provider, use_cache=False)
         waited = getattr(provider, 'waited', 0)
         if waited:
             result.latency_ms = round(max(result.latency_ms - waited * 1000, 0.0), 1)

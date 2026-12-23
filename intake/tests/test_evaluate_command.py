@@ -27,7 +27,6 @@ class PatientProviderTests(SimpleTestCase):
         self.assertEqual(provider.complete('sistema', 'mensaje').data, ANSWER)
         self.assertEqual((sleeps, provider.retries), ([7], 1))
         self.assertEqual(provider.answers['mensaje'], {'data': ANSWER, 'prompt_tokens': 900, 'completion_tokens': 100})
-        self.assertFalse(provider.counts_against_budget)
 
     def test_gives_up_after_the_last_retry(self):
         inner = FakeProvider(ProviderError('rate_limited'))
