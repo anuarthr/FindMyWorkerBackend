@@ -321,6 +321,8 @@ REST_FRAMEWORK = {
         'password_reset_confirm': '20/hour',
         # «Cuéntame qué pasa» (IA-02): cada llamada puede gastar cuota del modelo.
         'intake': '10/min',
+        # El agente de contratación (IA-04): empezar una conversación y cada mensaje.
+        'agent': '10/min',
     }
 }
 
@@ -516,6 +518,20 @@ LLM_REASONING_EFFORT = config('LLM_REASONING_EFFORT', default='low')
 LLM_DAILY_REQUEST_LIMIT = config('LLM_DAILY_REQUEST_LIMIT', default=90, cast=int)
 # Tokens de LLM_MODEL en 24 horas, los de la cuota gratuita del proveedor.
 LLM_DAILY_TOKEN_QUOTA = config('LLM_DAILY_TOKEN_QUOTA', default=200_000, cast=int)
+
+# ============================================================================
+# AGENTE DE CONTRATACIÓN (IA-04): conversa, busca y propone; nunca crea una orden.
+# Usa el modelo de LLM_MODEL y, sin él, unas reglas. Ver docs/AGENT_API.md.
+# ============================================================================
+# Apagado, sus direcciones contestan 404, como si no existieran.
+HIRING_AGENT_ENABLED = config('HIRING_AGENT_ENABLED', default=False, cast=bool)
+# El agente deja de usar el modelo cuando se han gastado estas peticiones en 24 horas, las
+# suyas y las de «Cuéntame qué pasa»: las demás de LLM_DAILY_REQUEST_LIMIT quedan para
+# «Cuéntame qué pasa», y a los respaldos el agente no les pregunta. Un turno gasta dos o
+# tres. Con 0, el agente contesta siempre con las reglas.
+HIRING_AGENT_DAILY_REQUEST_LIMIT = config('HIRING_AGENT_DAILY_REQUEST_LIMIT', default=40, cast=int)
+# Mensajes de una misma cuenta que contesta el modelo en 24 horas; los siguientes, las reglas.
+HIRING_AGENT_DAILY_TURNS_PER_PERSON = config('HIRING_AGENT_DAILY_TURNS_PER_PERSON', default=8, cast=int)
 
 # ============================================================================
 # FUENTES CON BÚSQUEDA (IA-13): preguntas contestadas con pasajes literales.
