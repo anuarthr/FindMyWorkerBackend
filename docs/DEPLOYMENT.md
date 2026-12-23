@@ -189,6 +189,8 @@ python manage.py train_recommendation_model
   sin límite, el arranque (`entrypoint.sh`) borra los ya caducados con
   `python manage.py flushexpiredtokens`. En el plan gratuito de Render no hay Shell para
   lanzarlo a mano; en un plan con Shell también puedes hacerlo.
+- Las conversaciones con el agente que llevan 30 días sin mensajes se borran en el mismo
+  arranque, con `python manage.py purge_agent_conversations` (`docs/AGENT_MEMORY.md`).
 
 ## Variables de entorno
 

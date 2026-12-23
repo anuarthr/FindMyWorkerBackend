@@ -13,6 +13,7 @@ no lo usa.
 | `hiring_agent/tools.py` | Las tres herramientas y la comprobación de cada llamada |
 | `hiring_agent/prompts.py` | Las instrucciones y su versión (`a3`) |
 | `hiring_agent/deciders.py` | Quién decide el siguiente paso: un modelo real o las reglas |
+| `hiring_agent/memory.py`, `store.py` | Una conversación larga: qué se guarda y qué lee el modelo (`docs/AGENT_MEMORY.md`) |
 | `hiring_agent/eval/` | Los veinte escenarios, los trabajadores inventados y el corredor |
 | `evaluate_agent` | El comando que imprime el informe |
 
@@ -177,8 +178,8 @@ no dicen cómo le iría con clientes reales.
 
 1. Que decida con las reseñas (`d06`) y que avise cuando nadie cumple lo que se pidió. Hacen falta
    escenarios de test nuevos para medirlo.
-2. Conectar las herramientas al buscador y a las reseñas reales, guardar la conversación y exponer el
-   endpoint.
+2. Conectar las herramientas al buscador y a las reseñas reales y exponer el endpoint. Guardar la
+   conversación ya está (`docs/AGENT_MEMORY.md`).
 3. El paso de la persona: elegir, editar la descripción y confirmar. Ahí, y solo ahí, se crea la orden,
    con el serializer de siempre.
 4. La pantalla.
