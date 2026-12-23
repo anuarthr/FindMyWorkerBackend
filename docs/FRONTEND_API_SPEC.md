@@ -1763,9 +1763,20 @@ ws.send(JSON.stringify({
 
 **Errores de Conexión:**
 
-- Token inválido → Cierra conexión
-- Usuario no es parte de la orden → Cierra conexión
-- Orden no existe → Cierra conexión
+Si el chat rechaza la conexión, la acepta y la cierra enseguida con un código que dice el
+motivo. El navegador recibe `onopen` y después `onclose`, con el código en `event.code`:
+
+| Código | Motivo                                                          |
+| ------ | --------------------------------------------------------------- |
+| 4001   | Sin token, token inválido o vencido, o cuenta desactivada       |
+| 4003   | El usuario no es parte de la orden                              |
+| 4004   | La orden no existe                                              |
+| 4005   | La orden está completada o cancelada                            |
+
+- Repetir la misma conexión da el mismo resultado: con un 4001, hazlo solo con un token nuevo.
+- `onopen` no basta para saber que el chat está listo: lo confirma el mensaje
+  `connection_established`, el primero que recibe quien puede entrar.
+- Lo que se envíe por una conexión rechazada se descarta.
 
 ---
 

@@ -1,0 +1,160 @@
+"""
+Tests del WebSocket del chat de una orden (ws/chat/{id}/).
+
+Cubre:
+- Cada rechazo acepta la conexión y la cierra con su código (4001, 4003, 4004 o
+  4005): si se cierra sin aceptar, al navegador no le llega el código
+- Una conexión rechazada no escribe, no entra en el grupo de la orden ni recibe
+  datos de ella
+- Quien participa en la orden recibe la confirmación, envía y recibe
+"""
+from contextlib import asynccontextmanager
+from decimal import Decimal
+
+from channels.layers import get_channel_layer
+from channels.routing import URLRouter
+from channels.testing import WebsocketCommunicator
+from django.contrib.auth import get_user_model
+from django.test import TransactionTestCase, override_settings
+from rest_framework_simplejwt.tokens import AccessToken
+
+from orders.middleware import JWTAuthMiddleware
+from orders.models import Message, ServiceOrder
+from orders.routing import websocket_urlpatterns
+from users.models import WorkerProfile
+
+User = get_user_model()
+
+# La pila de core/asgi.py, sin importar ese módulo: al cargarse entrena el buscador.
+application = JWTAuthMiddleware(URLRouter(websocket_urlpatterns))
+
+# Segundos de espera por cada respuesta. Solo se agotan cuando la prueba falla.
+TIMEOUT = 5
+
+
+# TransactionTestCase y no TestCase: Channels llama a close_old_connections() con cada
+# mensaje, y dentro de la transacción de TestCase eso cierra la conexión a la base.
+@override_settings(CHANNEL_LAYERS={'default': {'BACKEND': 'channels.layers.InMemoryChannelLayer'}})
+class ChatConsumerTests(TransactionTestCase):
+
+    def setUp(self):
+        self.client_user = User.objects.create_user(
+            email='cliente@test.com', password='password123', role='CLIENT'
+        )
+        self.worker_user = User.objects.create_user(
+            email='worker@test.com', password='password123', role='WORKER'
+        )
+        self.outsider = User.objects.create_user(
+            email='otro@test.com', password='password123', role='CLIENT'
+        )
+        worker_profile = WorkerProfile.objects.get(user=self.worker_user)
+        worker_profile.hourly_rate = Decimal('40000.00')
+        worker_profile.save()
+        self.order, completed, cancelled = (
+            ServiceOrder.objects.create(
+                client=self.client_user,
+                worker=worker_profile,
+                description='Pintar la fachada',
+                status=status,
+            )
+            for status in ('ACCEPTED', 'COMPLETED', 'CANCELLED')
+        )
+        # (caso, ruta, código de cierre)
+        self.rejections = [
+            ('sin token', f'/ws/chat/{self.order.id}/', 4001),
+            ('token inválido', f'/ws/chat/{self.order.id}/?token=esto-no-es-un-token', 4001),
+            ('persona ajena a la orden', self._path(self.order.id, self.outsider), 4003),
+            ('orden que no existe', self._path(cancelled.id + 1, self.client_user), 4004),
+            ('orden completada', self._path(completed.id, self.client_user), 4005),
+            ('orden cancelada', self._path(cancelled.id, self.worker_user), 4005),
+        ]
+
+    def _path(self, order_id, user):
+        return f'/ws/chat/{order_id}/?token={AccessToken.for_user(user)}'
+
+    @asynccontextmanager
+    async def _connection(self, path):
+        """
+        Una conexión que siempre termina, también si la prueba falla: con un consumidor
+        a medias, la prueba se queda colgada en vez de fallar.
+        """
+        communicator = WebsocketCommunicator(application, path)
+        try:
+            yield communicator
+        finally:
+            await communicator.disconnect(timeout=TIMEOUT)
+
+    async def _join(self, communicator, role):
+        """Conecta a un participante y comprueba la confirmación que recibe."""
+        accepted, _ = await communicator.connect(TIMEOUT)
+        self.assertTrue(accepted)
+        self.assertEqual(await communicator.receive_json_from(TIMEOUT), {
+            'type': 'connection_established',
+            'message': f'Conectado al chat de la orden #{self.order.id}',
+            'order_id': self.order.id,
+            'user_role': role,
+        })
+
+    async def test_each_rejection_accepts_and_closes_with_its_code(self):
+        for case, path, code in self.rejections:
+            with self.subTest(case):
+                async with self._connection(path) as communicator:
+                    accepted, _ = await communicator.connect(TIMEOUT)
+
+                    self.assertTrue(accepted, 'se cerró sin aceptar: el navegador no ve el código')
+                    closing = await communicator.receive_output(TIMEOUT)
+                    self.assertEqual(closing, {'type': 'websocket.close', 'code': code})
+                    self.assertTrue(await communicator.receive_nothing())
+                    self.assertEqual(get_channel_layer().groups, {})
+
+    async def test_rejected_connection_cannot_write(self):
+        for case, path, _ in self.rejections:
+            with self.subTest(case):
+                async with self._connection(path) as communicator:
+                    # Un cliente que no espera: su mensaje ya está en la cola al rechazarlo.
+                    await communicator.send_input({'type': 'websocket.connect'})
+                    await communicator.send_json_to({'message': case})
+                    for expected in ('websocket.accept', 'websocket.close'):
+                        output = await communicator.receive_output(TIMEOUT)
+                        self.assertEqual(output['type'], expected)
+                    # Y otro tras el cierre: Daphne los entrega hasta que se corta la conexión.
+                    await communicator.send_json_to({'message': case})
+
+                self.assertFalse(await Message.objects.filter(content=case).aexists())
+
+    async def test_rejected_connection_does_not_hear_the_chat(self):
+        async with (
+            self._connection(self._path(self.order.id, self.outsider)) as outsider,
+            self._connection(self._path(self.order.id, self.client_user)) as customer,
+        ):
+            accepted, _ = await outsider.connect(TIMEOUT)
+            self.assertTrue(accepted)
+            await outsider.receive_output(TIMEOUT)  # el cierre
+
+            await self._join(customer, 'cliente')
+            await customer.send_json_to({'message': '¿A qué hora llegas?'})
+            await customer.receive_json_from(TIMEOUT)
+
+            self.assertTrue(await outsider.receive_nothing())
+
+    async def test_participants_connect_send_and_receive(self):
+        async with (
+            self._connection(self._path(self.order.id, self.client_user)) as customer,
+            self._connection(self._path(self.order.id, self.worker_user)) as worker,
+        ):
+            await self._join(customer, 'cliente')
+            await self._join(worker, 'trabajador')
+
+            await customer.send_json_to({'message': '¿A qué hora llegas?'})
+
+            for communicator in (customer, worker):
+                received = await communicator.receive_json_from(TIMEOUT)
+                self.assertEqual(received['type'], 'chat_message')
+                self.assertEqual(received['content'], '¿A qué hora llegas?')
+                self.assertEqual(received['sender'], self.client_user.id)
+
+        message = await Message.objects.aget()
+        self.assertEqual(received['id'], message.id)
+        self.assertEqual(message.content, '¿A qué hora llegas?')
+        self.assertEqual(message.service_order_id, self.order.id)
+        self.assertEqual(message.sender_id, self.client_user.id)
