@@ -43,6 +43,7 @@ INSTALLED_APPS = [
     'anymail',
     'users',
     'orders',
+    'ai_gateway',
     'intake',
     'hiring_agent',
     'corsheaders',
@@ -479,8 +480,9 @@ PASSWORD_RESET_TIMEOUT = config('PASSWORD_RESET_TIMEOUT', default=60 * 60, cast=
 # Ver docs/PROBLEM_INTAKE.md.
 # ============================================================================
 # LLM_PROVIDER:
-#   openai     una API compatible con OpenAI (por defecto, la de Groq). Sin
-#              LLM_API_KEY contestan las reglas, como con «off».
+#   openai     una API compatible con OpenAI (por defecto, la de Groq), a través
+#              de la pasarela de modelos. Sin LLM_API_KEY contestan las reglas,
+#              como con «off».
 #   simulated  las respuestas que dio un modelo real a la evaluación
 #              (intake/eval/recorded); cualquier otro texto, las reglas.
 #   off        solo las reglas de palabras clave.
@@ -488,19 +490,29 @@ LLM_PROVIDER = config('LLM_PROVIDER', default='simulated')
 LLM_BASE_URL = config('LLM_BASE_URL', default='https://api.groq.com/openai/v1')
 LLM_MODEL = config('LLM_MODEL', default='openai/gpt-oss-20b')
 LLM_API_KEY = config('LLM_API_KEY', default='')
+# Segundos que se espera al modelo. Si detrás hay otro a quien preguntar, como mucho 5.
 LLM_TIMEOUT_SECONDS = config('LLM_TIMEOUT_SECONDS', default=12, cast=float)
+# Pasarela de modelos (IA-12, docs/AI_GATEWAY.md). Si LLM_MODEL no puede contestar (sin
+# cuota, en pausa, caído o con una respuesta que no sirve), contesta el siguiente de esta
+# lista, por su nombre en ai_gateway/catalog.py. Solo entra un modelo que pasó la misma
+# evaluación que el titular; vacía, no hay respaldo y contestan las reglas.
+LLM_FALLBACKS = config('LLM_FALLBACKS', default='groq:gpt-oss-120b', cast=Csv())
+# Quién contesta primero: priority (el orden de la lista), round_robin, most_quota_left o
+# lowest_latency.
+LLM_ROUTING = config('LLM_ROUTING', default='priority')
+# Segundos para todos los intentos de una petición. La web espera 60.
+LLM_DEADLINE_SECONDS = config('LLM_DEADLINE_SECONDS', default=20, cast=float)
 # Esfuerzo de razonamiento, para los modelos que lo aceptan (gpt-oss); vacío no lo envía.
 LLM_REASONING_EFFORT = config('LLM_REASONING_EFFORT', default='low')
-# Tope propio de llamadas al modelo por día (hora de Colombia), por debajo de la
-# cuota gratuita del proveedor: al llegar, contestan las reglas hasta el día siguiente.
-# Cada llamada es una petición, y Groq da 100 al día para toda la cuenta (plan gratuito,
-# gpt-oss-20b, consultado el 2026-12-22). Vuelven de una en una, cada 864 segundos: si se
-# gastan las 100 de golpe, el modelo queda casi parado todo el día siguiente. Los tokens
-# dan para más: 90 llamadas son unos 129.000 de los 200.000 diarios
+# Llamadas a LLM_MODEL en 24 horas, por debajo de la cuota gratuita del proveedor: al
+# llegar, contestan los respaldos y, cuando nadie tiene cuota, las reglas. Los respaldos
+# llevan sus propios límites (ai_gateway/catalog.py). Cada llamada es una petición, y Groq
+# da 100 al día por modelo para toda la cuenta (plan gratuito, consultado el 2026-12-23).
+# Vuelven de una en una, cada 864 segundos: por eso son 24 horas seguidas y no un día de
+# calendario. Los tokens dan para más: 90 llamadas son unos 129.000 de los 200.000 diarios
 # (docs/PROBLEM_INTAKE.md, «Límites y costo cero»).
 LLM_DAILY_REQUEST_LIMIT = config('LLM_DAILY_REQUEST_LIMIT', default=90, cast=int)
-# Tokens por día de la cuota gratuita del proveedor (Groq, gpt-oss-20b). Nada la
-# impone aquí: el panel de calidad de la IA compara con ella lo gastado cada día.
+# Tokens de LLM_MODEL en 24 horas, los de la cuota gratuita del proveedor.
 LLM_DAILY_TOKEN_QUOTA = config('LLM_DAILY_TOKEN_QUOTA', default=200_000, cast=int)
 
 # Configuración de logging para producción y debugging
