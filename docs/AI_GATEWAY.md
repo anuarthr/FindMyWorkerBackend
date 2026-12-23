@@ -94,7 +94,8 @@ respaldos el agente no les pregunta. Si «Cuéntame qué pasa» gasta 40 primero
 contesta con las reglas.
 
 El minuto sí es de las dos: si el agente llena los 8.000 tokens del titular, «Cuéntame qué pasa»
-pregunta al respaldo.
+pregunta al respaldo. El agente no tiene respaldo, así que espera unos segundos a que vuelva a haber
+sitio (`docs/AGENT_API.md`, «El minuto»).
 
 ## Estrategias
 

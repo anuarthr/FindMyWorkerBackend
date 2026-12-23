@@ -239,7 +239,7 @@ Con esa clave contestan también los modelos de respaldo de la pasarela (IA-12),
 variables nuevas. `LLM_FALLBACKS=` (vacía) los quita (ver `docs/AI_GATEWAY.md`).
 
 El agente que propone a quién contratar (IA-04) nace apagado: sin su variable, sus direcciones
-contestan 404. Para encenderlo:
+contestan 404, menos `GET /api/agent/`, que dice que no está disponible. Para encenderlo:
 
 ```
 HIRING_AGENT_ENABLED=True

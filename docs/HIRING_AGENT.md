@@ -5,7 +5,7 @@ razón para cada uno y el borrador de la solicitud. No contrata: la persona elig
 
 Estado (2026-12-21): está el núcleo, con sus escenarios, una línea base sin modelo y la medición con un
 modelo real: 7 de 8 en test, frente a 5 de 8 de las reglas. Desde el 2026-12-23 tiene endpoints, conectados
-al buscador y a las reseñas reales (`docs/AGENT_API.md`). Nacen apagados y no hay pantalla.
+al buscador y a las reseñas reales (`docs/AGENT_API.md`). Nacen apagados; la pantalla va aparte, en la web.
 
 | Fichero | Qué hace |
 |---|---|
@@ -181,4 +181,4 @@ no dicen cómo le iría con clientes reales.
    escenarios de test nuevos para medirlo.
 2. El paso de la persona: elegir, editar la descripción y confirmar. Ahí, y solo ahí, se crea la orden,
    con el serializer de siempre.
-3. La pantalla, y lo demás que falta en la aplicación (`docs/AGENT_API.md`).
+3. Lo que falta en la aplicación (`docs/AGENT_API.md`).

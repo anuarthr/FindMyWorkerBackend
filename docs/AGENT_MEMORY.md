@@ -187,5 +187,5 @@ del día, la misma orden sigue después donde se quedó.
 2. Conversaciones nuevas, escritas por otra persona, para una cifra final. Estas ocho ya
    sirvieron para ajustar las notas.
 3. En una conversación larga, un mensaje de tres llamadas no siempre cabe en el minuto: la pasarela
-   aparta además 1.024 tokens para cada respuesta. Entonces lo terminan las reglas
-   (`docs/AGENT_API.md`, «La cuota»).
+   aparta además 1.024 tokens para cada respuesta. Entonces el agente espera unos segundos y, si no
+   basta, lo terminan las reglas (`docs/AGENT_API.md`, «El minuto»).

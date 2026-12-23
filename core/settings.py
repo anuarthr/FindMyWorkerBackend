@@ -523,7 +523,7 @@ LLM_DAILY_TOKEN_QUOTA = config('LLM_DAILY_TOKEN_QUOTA', default=200_000, cast=in
 # AGENTE DE CONTRATACIÓN (IA-04): conversa, busca y propone; nunca crea una orden.
 # Usa el modelo de LLM_MODEL y, sin él, unas reglas. Ver docs/AGENT_API.md.
 # ============================================================================
-# Apagado, sus direcciones contestan 404, como si no existieran.
+# Apagado, GET /api/agent/ lo dice y las demás direcciones contestan 404, como si no existieran.
 HIRING_AGENT_ENABLED = config('HIRING_AGENT_ENABLED', default=False, cast=bool)
 # El agente deja de usar el modelo cuando se han gastado estas peticiones en 24 horas, las
 # suyas y las de «Cuéntame qué pasa»: las demás de LLM_DAILY_REQUEST_LIMIT quedan para

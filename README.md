@@ -122,6 +122,7 @@ GET    /api/intake/   # Ejemplos para el formulario
 
 ### El agente (IA-04, apagado por defecto)
 ```
+GET    /api/agent/                               # Si está encendido
 POST   /api/agent/conversations/                 # Empezar una conversación
 POST   /api/agent/conversations/{id}/messages/   # Mensaje -> pregunta, respuesta o propuesta de hasta tres trabajadores
 GET    /api/agent/conversations/{id}/            # Leerla, con los trabajadores como están hoy
@@ -515,7 +516,7 @@ Para detalles de arquitectura, decisiones técnicas y fundamentos teóricos:
 
 📖 [HIRING_AGENT.md](docs/HIRING_AGENT.md) - Agente que busca, compara y propone a quién contratar, sin contratar por su cuenta: reglas, escenarios y cifras
 
-📖 [AGENT_API.md](docs/AGENT_API.md) - El agente en la API: endpoints, quién contesta, reparto de la cuota y tiempos (sin pantalla todavía)
+📖 [AGENT_API.md](docs/AGENT_API.md) - El agente en la API: endpoints, quién contesta, reparto de la cuota, tiempos y qué se guarda
 
 📖 [AGENT_MEMORY.md](docs/AGENT_MEMORY.md) - Memoria de la conversación con el agente: qué se guarda, qué lee el modelo en cada llamada y cuánto pesa
 
