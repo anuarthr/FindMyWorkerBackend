@@ -57,14 +57,12 @@ def worker_payload(
         "average_rating": rating,
         "latitude": lat,
         "longitude": lng,
-        "recommendation_score": None,
     }
 
 
 def recommendation(worker: dict[str, Any], score: float, distance_km: float | None) -> dict[str, Any]:
     """Shape of WorkerRecommendationSerializer (one item of a search)."""
     item = dict(worker)
-    item.pop("recommendation_score")
     item.update(
         {
             "recommendation_score": score,

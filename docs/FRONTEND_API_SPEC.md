@@ -474,6 +474,8 @@ GET /api/workers/
 GET /api/workers/?profession=PLUMBER&min_rating=4.0&page=1&page_size=20
 ```
 
+La lista no trae porcentaje de coincidencia, tampoco con `search`: el único es el `recommendation_score` de la búsqueda semántica (5.1).
+
 **Response (200 OK):**
 
 ```json
@@ -1120,7 +1122,7 @@ GET /api/users/workers/recommendation-health/
 **Estados Posibles:**
 
 - `"ready"` - Sistema listo para uso (200)
-- `"not_trained"` - Modelo sin entrenar (200)
+- `"not_trained"` - No hay modelo ni trabajadores con quienes entrenarlo (503). Si solo falta el modelo, esta llamada lo entrena y responde `"ready"`
 - `"degraded"` - Funcional con warnings (200)
 - `"unhealthy"` - Sistema con errores críticos (503)
 

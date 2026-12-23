@@ -197,9 +197,7 @@ class RecommendationAPITestCase(TestCase):
     
     def test_health_endpoint(self):
         """Con el modelo entrenado, el health check responde 200 y ready."""
-        # En producción el modelo se entrena al arrancar (core/asgi.py). Aquí hay que
-        # entrenarlo: setUp actualiza los perfiles y la señal de users/signals.py borra
-        # el modelo de la caché.
+        # En producción se entrena al arrancar (core/asgi.py).
         RecommendationEngine().train_model(force_retrain=True)
         self.client.force_authenticate(user=self.user)
         url = reverse('recommendation-health')
@@ -212,8 +210,26 @@ class RecommendationAPITestCase(TestCase):
         self.assertIn('cache_status', response.data)
         self.assertIn('checked_at', response.data)
     
-    def test_health_endpoint_without_trained_model(self):
-        """Sin modelo en la caché, el health check responde 503 y not_trained."""
+    def test_health_endpoint_trains_the_model_a_saved_profile_dropped(self):
+        """
+        Guardar un perfil borra el modelo y la web no deja buscar mientras esto responda
+        503: si solo lo entrenara la búsqueda siguiente, esa búsqueda no llegaría.
+        """
+        RecommendationEngine().train_model(force_retrain=True)
+        WorkerProfile.objects.first().save()
+        self.assertIsNone(RecommendationEngine().vectorizer)
+        self.client.force_authenticate(user=self.user)
+
+        response = self.client.get(reverse('recommendation-health'))
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data['status'], 'ready')
+        self.assertEqual(response.data['corpus_size'], 3)
+        self.assertIsNotNone(RecommendationEngine().vectorizer)
+
+    def test_health_endpoint_without_anyone_to_train_on(self):
+        """Sin trabajadores con biografía no hay modelo: 503 y not_trained."""
+        WorkerProfile.objects.update(bio='')
         RecommendationEngine().invalidate_cache()
         self.client.force_authenticate(user=self.user)
 
