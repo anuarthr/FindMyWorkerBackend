@@ -18,7 +18,7 @@ Sistema de recomendación inteligente basado en IA para conectar clientes con tr
 
 - Django 6.0 + Django REST Framework
 - Django Channels 4.0.0 (WebSocket)
-- PostgreSQL + PostGIS
+- PostgreSQL + PostGIS y pgvector
 - Redis 4.6.0 + django-redis 5.2.0
 - scikit-learn 1.4.0+ (Machine Learning)
 - NLTK 3.8.1+ (NLP español)
@@ -41,7 +41,7 @@ venv\Scripts\activate  # Windows
 # Instalar dependencias
 pip install -r requirements.txt
 
-# Configurar base de datos PostgreSQL con PostGIS
+# Configurar base de datos PostgreSQL con PostGIS y pgvector (docker compose trae las dos)
 
 # Ejecutar migraciones
 python manage.py migrate
@@ -119,6 +119,13 @@ GET    /api/users/workers/recommendation-health/      # Health check
 POST   /api/intake/   # Descripción en lenguaje natural -> oficio, urgencia y palabras para buscar
 GET    /api/intake/   # Ejemplos para el formulario
 ```
+
+### Preguntas con fuentes (IA-13)
+```
+POST   /api/knowledge/   # Pregunta -> pasajes literales con su enlace, o «No lo encuentro en las fuentes»
+```
+
+Busca en textos sobre cómo funciona FindMyWorker y en artículos de la Ley 1480 de 2011 (Estatuto del Consumidor), copiados en `knowledge/corpus/`. Es información general y no asesoría legal. Las normas se pueden reproducir según el artículo 41 de la [Ley 23 de 1982](https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=3431): «Es permitido a todos reproducir la Constitución, leyes, decretos, ordenanzas, acuerdos, reglamentos, demás actos administrativos y decisiones judiciales, bajo la obligación de conformarse puntualmente con la edición oficial, siempre y cuando no esté prohibido.»
 
 ### Portafolio Visual (HU4)
 ```
@@ -490,6 +497,8 @@ Para detalles de arquitectura, decisiones técnicas y fundamentos teóricos:
 📖 [PROBLEM_INTAKE.md](docs/PROBLEM_INTAKE.md) - «Cuéntame qué pasa»: un modelo de lenguaje convierte la descripción del cliente en una solicitud
 
 📖 [HIRING_AGENT.md](docs/HIRING_AGENT.md) - Agente que busca, compara y propone a quién contratar, sin contratar por su cuenta (en construcción)
+
+📖 [KNOWLEDGE_RAG.md](docs/KNOWLEDGE_RAG.md) - Preguntas contestadas con pasajes literales de fuentes reales: búsqueda por palabras y por vectores en PostgreSQL, y lo que miden
 
 ---
 

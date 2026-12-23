@@ -1,0 +1,60 @@
+{
+ "dev": {
+  "systems": {
+   "words": {
+    "recall@5": 0.671,
+    "mrr@10": 0.569,
+    "ndcg@5": 0.551
+   },
+   "vectors": {
+    "recall@5": 0.667,
+    "mrr@10": 0.607,
+    "ndcg@5": 0.545
+   },
+   "hybrid": {
+    "recall@5": 0.787,
+    "mrr@10": 0.65,
+    "ndcg@5": 0.643
+   }
+  },
+  "abstention": {
+   "words": {
+    "answered": 0.7,
+    "abstained": 0.7
+   },
+   "vectors": {
+    "answered": 0.85,
+    "abstained": 0.8
+   }
+  }
+ },
+ "test": {
+  "systems": {
+   "words": {
+    "recall@5": 0.65,
+    "mrr@10": 0.495,
+    "ndcg@5": 0.495
+   },
+   "vectors": {
+    "recall@5": 0.667,
+    "mrr@10": 0.571,
+    "ndcg@5": 0.58
+   },
+   "hybrid": {
+    "recall@5": 0.692,
+    "mrr@10": 0.611,
+    "ndcg@5": 0.625
+   }
+  },
+  "abstention": {
+   "words": {
+    "answered": 0.65,
+    "abstained": 0.7
+   },
+   "vectors": {
+    "answered": 0.6,
+    "abstained": 0.6
+   }
+  }
+ }
+}
