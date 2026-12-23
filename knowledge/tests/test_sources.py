@@ -1,8 +1,9 @@
 """Tests de las fuentes, del texto de búsqueda y de las preguntas de la evaluación, sin base."""
 from django.test import SimpleTestCase
 
+from intake.privacy import redact
 from knowledge.eval.dataset import SPLITS, load_questions
-from knowledge.eval.vectors import StoredEmbedder
+from knowledge.eval.stored import StoredEmbedder
 from knowledge.sources import load_passages, parse
 from knowledge.text import searchable
 
@@ -87,4 +88,6 @@ class QuestionsTests(SimpleTestCase):
         """Los vectores guardados son los de los textos de hoy (si no, StoredEmbedder da error)"""
         embedder = StoredEmbedder('e5-small')
 
-        self.assertEqual(len(embedder.embed_question(load_questions()[0].text)), 1024)
+        for question in load_questions():
+            with self.subTest(question.id):
+                self.assertEqual(len(embedder.embed_question(redact(question.text)[0])), 1024)

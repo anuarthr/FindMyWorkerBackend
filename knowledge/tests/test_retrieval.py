@@ -15,7 +15,7 @@ from rest_framework.test import APIClient
 from knowledge import retrieval
 from knowledge.embeddings import EmbeddingError
 from knowledge.eval.dataset import load_questions
-from knowledge.eval.vectors import StoredEmbedder
+from knowledge.eval.stored import StoredEmbedder
 from knowledge.loading import embed_missing, load_corpus
 from knowledge.models import Passage
 from knowledge.retrieval import rank, rank_by_words, retrieve

@@ -17,7 +17,8 @@ from django.db import transaction
 from knowledge.embeddings import EmbeddingError, get_embedder
 from knowledge.eval.compare import SIGNALS, choose_minimum, markdown, rank_questions, report
 from knowledge.eval.dataset import load_questions
-from knowledge.eval.vectors import PREFIXES, StoredEmbedder, save, texts_to_embed, vectors_file
+from knowledge.eval.stored import StoredEmbedder
+from knowledge.eval.vectors import PREFIXES, save, texts_to_embed, vectors_file
 from knowledge.loading import embed_missing, load_corpus
 
 
