@@ -15,7 +15,7 @@ from anymail.exceptions import AnymailAPIError
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core import mail
-from django.core.cache import cache
+from django.core.cache import cache, caches
 from django.core.mail import EmailMultiAlternatives
 from django.test import SimpleTestCase, override_settings
 from rest_framework import status
@@ -64,8 +64,9 @@ class RejectedByProvider(EmailMultiAlternatives):
 class PasswordResetThroughAnymailTests(APITestCase):
 
     def setUp(self):
-        # El throttling de este endpoint vive en la caché.
+        # Los límites de este endpoint viven en la caché.
         cache.clear()
+        caches['account_limits'].clear()
         self.user = User.objects.create_user(
             email='user@test.com',
             password='oldpass123',

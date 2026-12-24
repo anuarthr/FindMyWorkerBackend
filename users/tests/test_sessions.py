@@ -8,7 +8,7 @@ Cubre:
 - Editar otros datos del usuario no cierra sesiones
 """
 from django.contrib.auth import get_user_model
-from django.core.cache import cache
+from django.core.cache import cache, caches
 from rest_framework import status
 from rest_framework.test import APITestCase
 
@@ -24,6 +24,7 @@ class SessionRevocationTests(APITestCase):
 
     def setUp(self):
         cache.clear()
+        caches['account_limits'].clear()
         self.user = User.objects.create_user(email='ana@test.com', password=PASSWORD)
 
     def _login(self):

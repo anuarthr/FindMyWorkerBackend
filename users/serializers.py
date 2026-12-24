@@ -1,7 +1,9 @@
 from rest_framework import serializers
+from rest_framework.exceptions import AuthenticationFailed
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
+from .account_limits import login_failures
 from .models import WorkerProfile, RecommendationLog
 from django.contrib.gis.geos import Point
 from django.utils.translation import gettext_lazy as _
@@ -163,8 +165,17 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
     }
 
     def validate(self, attrs):
-        data = super().validate(attrs)
-        return data
+        """
+        Entrar, con un límite de contraseñas equivocadas por cuenta.
+
+        Las cuentas de demostración no lo tienen: su contraseña es pública, así que no hay
+        nada que adivinar, y las comparten muchos visitantes, que se bloquearían entre sí.
+        """
+        email = attrs[self.username_field]
+        if User.objects.filter(email__iexact=email, is_demo=True).exists():
+            return super().validate(attrs)
+        with login_failures.counting(email, failure=AuthenticationFailed):
+            return super().validate(attrs)
 
 
 # ============================================================================

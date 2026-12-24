@@ -17,6 +17,7 @@ from django.utils.http import urlsafe_base64_decode
 from django.utils.encoding import force_str
 from django.utils.translation import gettext_lazy as _
 
+from ..account_limits import login_failures, password_reset_requests
 from ..emails import send_password_reset_email
 from ..serializers import (
     UserRegistrationSerializer,
@@ -25,6 +26,7 @@ from ..serializers import (
     PasswordResetRequestSerializer,
     PasswordResetConfirmSerializer,
 )
+from ..throttles import RegisterThrottle
 
 User = get_user_model()
 logger = logging.getLogger(__name__)
@@ -44,7 +46,13 @@ class RegisterView(generics.CreateAPIView):
     """
     queryset = User.objects.all()
     permission_classes = [permissions.AllowAny]
+    throttle_classes = [RegisterThrottle]
     serializer_class = UserRegistrationSerializer
+
+    def perform_create(self, serializer):
+        user = serializer.save()
+        # The login comes next, also for whoever tried it before having an account.
+        login_failures.clear(user.email)
 
 
 class CustomTokenObtainPairView(TokenObtainPairView):
@@ -53,6 +61,7 @@ class CustomTokenObtainPairView(TokenObtainPairView):
     
     Public endpoint for obtaining JWT access/refresh tokens.
     Extends simple-jwt's default view with custom error messages.
+    The serializer limits the wrong passwords of each account.
     """
     serializer_class = CustomTokenObtainPairSerializer
 
@@ -93,6 +102,7 @@ class PasswordResetRequestView(generics.GenericAPIView):
 
     The response is identical whether or not the email exists, and never
     contains the token: only the owner of the inbox can reset the password.
+    So is the 429: the email is counted before looking for the account.
     """
     serializer_class = PasswordResetRequestSerializer
     permission_classes = [permissions.AllowAny]
@@ -103,6 +113,7 @@ class PasswordResetRequestView(generics.GenericAPIView):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         email = serializer.validated_data['email']
+        password_reset_requests.take(email)
 
         for user in User.objects.filter(email__iexact=email, is_active=True):
             if not user.has_usable_password():
@@ -151,6 +162,8 @@ class PasswordResetConfirmView(generics.GenericAPIView):
 
         user.set_password(new_password)
         user.save(update_fields=['password'])
+        # Whoever got here after too many wrong passwords can log in with the new one.
+        login_failures.clear(user.email)
 
         return Response({
             "detail": _("Contraseña restablecida exitosamente.")

@@ -1,5 +1,8 @@
 """
-Custom throttling classes para el sistema de recomendación.
+Custom throttling classes para el registro y el sistema de recomendación.
+
+Los límites que cuentan por cuenta (contraseñas equivocadas y enlaces para elegir otra)
+están en users/account_limits.py.
 
 Define rate limits específicos para endpoints de ML para prevenir:
     - Abuso del sistema de recomendación
@@ -7,11 +10,48 @@ Define rate limits específicos para endpoints de ML para prevenir:
     - Queries excesivas que pueden degradar performance
 
 Rates configurados:
+    - RegisterThrottle: 20 req/hora (registro)
     - RecommendationSearchThrottle: 60 req/min (búsquedas)
     - RecommendationAnalyticsThrottle: 30 req/min (analytics)
 """
+from ipaddress import ip_address, ip_network
 
-from rest_framework.throttling import UserRateThrottle, AnonRateThrottle
+from django.core.cache import caches
+from rest_framework.throttling import AnonRateThrottle, SimpleRateThrottle, UserRateThrottle
+
+
+class RegisterThrottle(SimpleRateThrottle):
+    """
+    Throttle para crear cuentas.
+
+    Rate: 20 requests/hora por dirección, con sesión o sin ella
+
+    Cuenta por dirección porque una cuenta nueva todavía no tiene otra cosa que la
+    identifique: el correo puede ser distinto en cada intento.
+    """
+    scope = 'register'
+
+    @property
+    def cache(self):
+        return caches['account_limits']
+
+    def get_cache_key(self, request, view):
+        return self.cache_format % {'scope': self.scope, 'ident': self._address(request)}
+
+    def _address(self, request):
+        """
+        La dirección que escribe Cloudflare, que en Render va delante del servidor.
+
+        Donde esa cabecera no llega (en local, en las pruebas) vale la del resto de límites.
+        """
+        try:
+            address = ip_address(request.META.get('HTTP_CF_CONNECTING_IP', ''))
+        except ValueError:
+            return self.get_ident(request)
+        if address.version == 6:
+            # Una conexión IPv6 recibe un bloque /64 entero, no una sola dirección.
+            return str(ip_network((address, 64), strict=False))
+        return str(address)
 
 
 class RecommendationSearchThrottle(UserRateThrottle):
