@@ -7,6 +7,7 @@ from datetime import timedelta
 from unittest.mock import patch
 
 from django.core.cache import cache
+from django.db.models import F
 from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -23,6 +24,8 @@ from users.models import User
 
 URL = '/api/knowledge/answer/'
 GUARANTEE = '¿Cuánto dura la garantía de una reparación?'
+# La búsqueda sola no llega a su mínimo (q31 de dev), y sus pasajes sí la contestan.
+BELOW_THE_MINIMUM = 'si me arrepiento de la compra, ¿en cuánto me tienen que devolver la plata?'
 ON = {
     'KNOWLEDGE_ANSWERS': True, 'KNOWLEDGE_DAILY_REQUEST_LIMIT': 40,
     'LLM_API_KEY': 'clave-de-prueba', 'LLM_BASE_URL': 'https://api.groq.com/openai/v1',
@@ -83,6 +86,21 @@ class AnswerTests(TestCase):
         self.assertEqual((body['status'], body['passages']), ('not_in_sources', []))
         self.model.assert_not_called()
 
+    def test_the_model_also_reads_what_the_search_would_not_show(self):
+        searched = self.client.post('/api/knowledge/', {'question': BELOW_THE_MINIMUM}, format='json').json()
+        self.assertEqual((searched['answered'], searched['passages']), (False, []))
+
+        body = self.ask(BELOW_THE_MINIMUM)
+        self.assertEqual((body['status'], len(body['passages'])), ('written', 5))
+
+    def test_what_nobody_read_is_shown_only_if_the_search_answers_for_it(self):
+        self.model.side_effect = ProviderError('timeout')
+        self.assertTrue(self.ask()['passages'])
+        body = self.ask(BELOW_THE_MINIMUM)
+        self.assertEqual((body['status'], body['passages']), ('unavailable', []))
+        with self.settings(KNOWLEDGE_ANSWERS=False):
+            self.assertEqual(answer(BELOW_THE_MINIMUM).passages, [])
+
     def test_an_answer_that_fails_a_check_is_not_shown(self):
         self.model.return_value = reply(text='Tiene garantía de 77 años.')
         body = self.ask()
@@ -121,6 +139,40 @@ class AnswerTests(TestCase):
         self.assertEqual((result.status, result.reason), ('unavailable', 'daily_limit'))
         self.model.assert_not_called()
 
+    def full_minute(self, seconds_ago):
+        """Una llamada que llenó el minuto. Devuelve lo que se espera; al esperar, la llamada envejece"""
+        ModelCall.objects.create(
+            request_id='00000000-0000-0000-0000-000000000000', route='knowledge', attempt=1, outcome='ok',
+            deployment=KNOWLEDGE_MODEL, input_tokens=5_000, started_at=timezone.now() - timedelta(seconds=seconds_ago),
+        )
+        waited = []
+
+        def sleep(seconds):
+            waited.append(seconds)
+            ModelCall.objects.update(started_at=F('started_at') - timedelta(seconds=seconds))
+
+        patcher = patch('ai_gateway.waiting.time.sleep', side_effect=sleep)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        return waited
+
+    def test_it_waits_for_the_minute_and_nobody_is_turned_away(self):
+        waited = self.full_minute(seconds_ago=45)
+        self.assertEqual(answer(GUARANTEE).status, 'written')
+        self.assertTrue(0 < sum(waited) <= 15, waited)
+        self.assertEqual(ModelCall.objects.filter(attempt=0).count(), 0)
+
+    def test_it_does_not_wait_longer_than_its_time(self):
+        waited = self.full_minute(seconds_ago=10)
+        result = answer(GUARANTEE)
+        self.assertEqual((result.status, result.reason, waited), ('unavailable', 'cooling_down', []))
+        self.model.assert_not_called()
+
+    def test_a_repeated_question_does_not_wait(self):
+        self.ask()
+        waited = self.full_minute(seconds_ago=45)
+        self.assertEqual((self.ask()['status'], waited), ('written', []))
+
     def test_a_repeated_question_spends_nothing(self):
         self.assertEqual(self.ask(), self.ask(f'  {GUARANTEE} '))
         self.assertEqual(self.model.call_count, 1)
@@ -131,7 +183,8 @@ class AnswerTests(TestCase):
         self.model.return_value = reply()
         self.assertEqual(self.ask()['status'], 'written')
 
-    def test_the_personal_data_does_not_leave(self):
+    def test_the_personal_data_it_recognises_does_not_leave(self):
+        """Solo lo que reconocen los patrones de intake/privacy.py: «421 1234» o un nombre sí salen"""
         self.ask(f'{GUARANTEE} Mi correo es ana@example.com')
         sent = json.dumps(self.model.call_args.args[2], ensure_ascii=False)
         self.assertIn('[correo]', sent)

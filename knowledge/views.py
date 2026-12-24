@@ -73,8 +73,9 @@ class KnowledgeAnswerView(APIView):
 
     sentences comes only with "written": each one cites, by key, passages of the list,
     and the code has checked that its figures are in them (writing.py). "not_in_sources":
-    the passages do not answer the question. "unavailable": switched off, without key or
-    quota, or with an answer that did not pass the checks; the passages are still good.
+    the model read the passages and they do not answer the question, or there are none.
+    "unavailable": switched off, without key or quota, or with an answer that did not pass
+    the checks; passages is then what /api/knowledge/ gives, which can be nothing.
     The question is not stored: only a hash of it, with the answer, for a week.
     """
 
