@@ -18,8 +18,11 @@ test has not been used for this.
 import hashlib
 import json
 from collections import Counter
+from statistics import median
 
 from ai_gateway.client import ProviderError
+from ai_gateway.routes import knowledge_deployment
+from ai_gateway.tokens import reserved_tokens
 from intake.privacy import redact
 
 from ..sources import load_passages
@@ -103,6 +106,8 @@ def report():
         'prompt_version': recorded['prompt_version'],
         'outcomes': dict(Counter(outcome for outcome, _, _ in outcomes.values())),
         'sentences': _support(outcomes, labels, (WRITTEN,)),
+        # Each written answer counts once, by the worst of its sentences.
+        'answers': _worst(outcomes, labels),
         'rejected': {key: why for key, (outcome, _, why) in outcomes.items() if outcome == REJECTED},
         'policies': {
             name: _policy(questions, outcomes, labels, asked)
@@ -112,6 +117,41 @@ def report():
                 ('model', lambda key: bool(retrieved[key]['passages'])),
             )
         } | {'search': _search_alone(questions, retrieved)},
+        'capacity': capacity(recorded['items'], retrieved),
+    }
+
+
+def capacity(items, retrieved=None):
+    """
+    How many answers fit in the free quota, for the whole app, with the tokens of the recorded calls.
+
+    The gateway lets a request in if what the last minute spent plus the most this one can
+    spend stays under the limit. The recorded calls are put one after another, starting at
+    each of them, and the ones that get in before the first that does not are counted.
+    """
+    limits = knowledge_deployment().limits
+    calls = [
+        (reserved_tokens(body_of(question, retrieved)),
+         items[question.id]['prompt_tokens'] + items[question.id]['completion_tokens'])
+        for question in dev_questions() if question.id in items
+    ]
+    bursts = []
+    for start in range(len(calls)):
+        spent = count = 0
+        for reserved, used in calls[start:] + calls[:start]:
+            if spent + reserved > limits.tokens_per_minute or count == limits.requests_per_minute:
+                break
+            spent, count = spent + used, count + 1
+        bursts.append(count)
+    used = [tokens for _, tokens in calls]
+    return {
+        'tokens': {'median': median(used), 'most': max(used), 'mean': round(sum(used) / len(used))},
+        'reserved': {'median': median(reserved for reserved, _ in calls), 'most': max(calls)[0]},
+        'in_a_minute': {str(count): times for count, times in sorted(Counter(bursts).items())},
+        'in_a_day': {
+            'by_requests': limits.requests_per_day,
+            'by_tokens': limits.tokens_per_day * len(used) // sum(used),
+        },
     }
 
 
@@ -120,6 +160,14 @@ def _support(outcomes, labels, shown):
         support
         for key, (outcome, _, _) in outcomes.items() if outcome in shown
         for support in labels[key]['support']
+    )
+    return {support: counts[support] for support in SUPPORT}
+
+
+def _worst(outcomes, labels):
+    counts = Counter(
+        max(labels[key]['support'], key=SUPPORT.index)
+        for key, (outcome, _, _) in outcomes.items() if outcome == WRITTEN
     )
     return {support: counts[support] for support in SUPPORT}
 
@@ -148,6 +196,10 @@ def _policy(questions, outcomes, labels, asked):
         'answered': sum(written(question) for question in answerable),
         # Written and, for whoever read it, what was asked.
         'right': sum(written(question) and labels[question.id]['answers'] for question in answerable),
+        # Written, and every sentence is all in what it cites.
+        'all_supported': sum(
+            written(question) and set(labels[question.id]['support']) == {'yes'} for question in answerable
+        ),
         'silent': sum(not written(question) for question in others),
         'answerable': len(answerable), 'unanswerable': len(others),
         'calls': sum(bool(asked(question.id)) for question in questions),

@@ -1,0 +1,64 @@
+{
+ "model": "openai/gpt-oss-120b",
+ "prompt_version": "r1",
+ "outcomes": {
+  "written": 15,
+  "silent": 15
+ },
+ "sentences": {
+  "yes": 17,
+  "partly": 4,
+  "no": 2
+ },
+ "answers": {
+  "yes": 10,
+  "partly": 3,
+  "no": 2
+ },
+ "rejected": {},
+ "policies": {
+  "search": {
+   "answered": 14,
+   "silent": 7,
+   "answerable": 20,
+   "unanswerable": 10
+  },
+  "search, then model": {
+   "answered": 12,
+   "right": 12,
+   "all_supported": 10,
+   "silent": 10,
+   "answerable": 20,
+   "unanswerable": 10,
+   "calls": 17
+  },
+  "model": {
+   "answered": 15,
+   "right": 14,
+   "all_supported": 10,
+   "silent": 10,
+   "answerable": 20,
+   "unanswerable": 10,
+   "calls": 29
+  }
+ },
+ "capacity": {
+  "tokens": {
+   "median": 1478,
+   "most": 2023,
+   "mean": 1491
+  },
+  "reserved": {
+   "median": 2454,
+   "most": 3197
+  },
+  "in_a_minute": {
+   "2": 17,
+   "3": 12
+  },
+  "in_a_day": {
+   "by_requests": 40,
+   "by_tokens": 134
+  }
+ }
+}
