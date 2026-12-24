@@ -37,6 +37,7 @@ class Attempt:
     deployment: str
     outcome: str
     latency_ms: float
+    rule: str = ''  # ProviderError.rule
 
 
 @dataclass(frozen=True)
@@ -60,7 +61,7 @@ class NoAnswer(ProviderError):
     """
 
     def __init__(self, reason, attempts=(), states=None):
-        super().__init__(reason)
+        super().__init__(reason, rule=attempts[-1].rule if attempts else '')
         self.attempts = tuple(attempts)
         self.states = states or {}
 
@@ -78,7 +79,7 @@ def ask(route, body, check, ledger=None, send=None, clock=timezone.now):
         try:
             answer = _ask(route, body, check, ledger or DatabaseLedger(), send or _send, clock, request_id)
         except NoAnswer as error:
-            fail(step, error.reason)
+            fail(step, error.code)
             step.set_attributes({names.STATES: [f'{name}={state.name}' for name, state in error.states.items()]})
             raise
         step.set_attributes({names.DEPLOYMENT: answer.deployment.id})
@@ -116,7 +117,7 @@ def _ask(route, body, check, ledger, send, clock, request_id):
                 value = check(reply.payload)
             except ProviderError as caught:
                 error = caught
-                fail(call, error.reason)
+                fail(call, error.code)
                 call.set_attributes({names.HTTP_STATUS: error.status})
             if reply:
                 call.set_attributes(tracing.answered(reply.payload, _model(reply, deployment)))
@@ -136,7 +137,7 @@ def _ask(route, body, check, ledger, send, clock, request_id):
             retry_at=_retry_at(error, ended),
             remaining_requests=reply.remaining_requests if reply else None,
         )
-        attempts.append(Attempt(deployment.id, error.reason if error else OK, latency_ms))
+        attempts.append(Attempt(deployment.id, error.reason if error else OK, latency_ms, error.rule if error else ''))
         if error is None:
             return Answer(value, deployment, model, input_tokens, output_tokens, tuple(attempts))
         logger.warning('Gateway, route %s: %s did not answer (%s)', route.name, deployment.id, error)

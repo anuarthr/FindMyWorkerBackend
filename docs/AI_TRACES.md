@@ -126,6 +126,17 @@ una herramienta es el nombre del paso: `check_message` si lo rechazado fue un me
 | `reviews_not_read`, `verdict_missing`, `quote_not_in_reviews` | opinó de la puntualidad, la limpieza, el trato o la honradez sin leer las reseñas, sin decir si cumplen o con palabras que no están en ellas |
 | `names_unproposed_workers` | nombró trabajadores en un mensaje en vez de proponerlos |
 
+El motivo de `model_failed` y de `not_written` es el de la pasarela (`docs/AI_GATEWAY.md`) o, si la
+ayuda descartó lo que escribió el modelo, la comprobación que no pasó (`knowledge/writing.py`). En
+el registro de la pasarela ese intento sigue siendo `invalid_output`.
+
+| Motivo | Qué escribió el modelo |
+|---|---|
+| `citation_missing`, `unknown_passage` | una frase que no cita ningún pasaje, o que cita uno que no recibió |
+| `figures_not_in_passages` | una cifra, un plazo o un artículo que no está en los pasajes que cita |
+| `has_link` | un enlace |
+| `invalid_output` | una respuesta con otra forma |
+
 ## La API
 
 Solo para administradores (`is_staff`), solo lectura, 60 peticiones por minuto.

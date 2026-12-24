@@ -189,7 +189,7 @@ La pregunta y los pasajes van entre etiquetas que su texto no puede cerrar, y la
 
 Se guarda en la caché durante una semana la respuesta con la huella (hash) de la petición, no la pregunta. Los fallos no se guardan.
 
-Cada respuesta deja una traza sin ningún texto: qué pasajes encontró la búsqueda, cuáles citó el modelo, cuánto tardó cada paso y, si no hubo respuesta, por qué (`docs/AI_TRACES.md`).
+Cada respuesta deja una traza sin ningún texto: qué pasajes encontró la búsqueda, cuáles citó el modelo, cuánto tardó cada paso y, si no hubo respuesta, por qué, incluida la comprobación que no pasó (`docs/AI_TRACES.md`).
 
 ### Resultados
 

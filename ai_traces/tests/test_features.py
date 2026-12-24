@@ -144,11 +144,18 @@ class FeatureTests(APITestCase):
         written = says(text=json.dumps({
             'answerable': True, 'sentences': [{'text': f'Sí, {MARK}, tiene garantía.', 'passages': ['P2']}],
         }))
+        made_up = says(text=json.dumps({
+            'answerable': True, 'sentences': [{'text': f'La garantía dura {NUMBER} días, {MARK}.', 'passages': ['P2']}],
+        }))
         for found, answers, expected, codes in (
             (passages, [written], ('model', 'written', '', 1), []),
             (passages, [], ('cache', 'written', '', 0), []),
             ([], [], ('search', 'not_in_sources', '', 0), ['nothing_found']),
+            # An answer that the code throws away: which rule it broke, and not the figure it made up.
+            (passages, [made_up], ('search', 'unavailable', 'figures_not_in_passages', 1), ['model_failed', 'not_written']),
         ):
+            if answers:
+                cache.clear()  # what was written stays there for a week
             with self.subTest(source=expected[0]), mock.patch(
                 'knowledge.answers.retrieve', return_value=Retrieval(answered=True, passages=found),
             ):
@@ -158,7 +165,7 @@ class FeatureTests(APITestCase):
                 self.assertEqual((trace.source, trace.outcome, trace.reason, trace.model_calls), expected)
                 self.assertEqual([finding['code'] for finding in findings(trace.spans)], codes)
                 whole, search, *_ = trace.spans
-                self.assertEqual(whole['attributes'].get(names.CITED), keys[1:] if found else [])
+                self.assertEqual(whole['attributes'].get(names.CITED), keys[1:] if expected[1] == 'written' else [])
                 self.assertEqual(search['name'], 'retrieval')
                 self.assertEqual(search['attributes'], {
                     names.OPERATION: 'retrieval', names.TOP_K: 5, names.PASSAGES: keys if found else [],
@@ -171,7 +178,7 @@ class FeatureTests(APITestCase):
         trace = Trace.objects.first()
         self.assertEqual((trace.source, trace.outcome, trace.reason), ('search', 'unavailable', 'disabled'))
         self.assertEqual(findings(trace.spans), [{'code': 'not_written', 'reason': 'disabled'}])
-        self.assertEqual(Trace.objects.count(), 4)
+        self.assertEqual(Trace.objects.count(), 5)
         self.nothing_was_written_down()
 
     def test_an_answer_that_breaks_leaves_its_trace(self):

@@ -53,7 +53,7 @@ class KnowledgeAnswer:
     status: str
     passages: list  # Passage: what the model read; if nobody read them, what the search alone shows
     sentences: tuple = field(default=())  # ({'text', 'passages': [keys]}, ...), only when written
-    reason: str = ''  # why it is unavailable, for the logs and the tests
+    reason: str = ''  # why it is unavailable, for the trace and the tests
     source: str = 'search'  # who answered: 'model', 'cache' or, if nobody wrote, the 'search' with its passages
 
 
@@ -95,7 +95,7 @@ def _answer(question):
     except ProviderError as error:
         if error.reason not in EXPECTED_REASONS:
             logger.warning('Knowledge: no written answer (%s)', error.reason)
-        return KnowledgeAnswer(UNAVAILABLE, unread, reason=error.reason)
+        return KnowledgeAnswer(UNAVAILABLE, unread, reason=error.code)
     if not written.answerable:
         return KnowledgeAnswer(NOT_IN_SOURCES, found.passages, source=source)
     return KnowledgeAnswer(WRITTEN, found.passages, written.sentences, source=source)

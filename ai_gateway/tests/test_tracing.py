@@ -22,10 +22,10 @@ class GatewayTraceTests(SimpleTestCase):
         self.clock = Clock()
         self.ledger = MemoryLedger()
 
-    def trace(self, route, **scripts):
+    def trace(self, route, check=read, **scripts):
         with keep() as traces, root('intake', 'invoke_workflow problem_intake'):
             try:
-                ask(route, BODY, read, ledger=self.ledger, send=FakeModels(self.clock, **scripts), clock=self.clock)
+                ask(route, BODY, check, ledger=self.ledger, send=FakeModels(self.clock, **scripts), clock=self.clock)
             except NoAnswer:
                 pass
         return traces[0]
@@ -66,6 +66,18 @@ class GatewayTraceTests(SimpleTestCase):
         # Y el motivo de la pasarela es el del último intento, no el nombre de su excepción.
         self.assertEqual(gateway['attributes'][names.ERROR], 'invalid_output')
         self.assertEqual([finding['code'] for finding in findings(trace['spans'])], ['model_failed'])
+
+    def test_the_rule_that_an_answer_breaks_has_a_name(self, _logger):
+        def check(_payload):
+            raise ProviderError('invalid_output', 'dice 1082945673', rule='figures_not_in_passages')
+
+        trace = self.trace(route(deployment('a')), check, a=[chat('plomero')])
+        _whole, gateway, call_span = trace['spans']
+        for step in (gateway, call_span):
+            self.assertEqual(step['attributes'][names.ERROR], 'figures_not_in_passages')
+        self.assertNotIn('1082945673', str(trace))
+        # The ledger has its own list of outcomes.
+        self.assertEqual(self.ledger.calls[0].outcome, 'invalid_output')
 
     def test_nobody_could_be_asked(self, _logger):
         self.ledger.calls = [call('a', ago=5, input_tokens=2_000), call('b', ago=3_600)]
