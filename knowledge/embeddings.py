@@ -8,7 +8,7 @@ plan has 512 (users/search_eval/README.md, «Búsqueda por vectores»).
 
 An embedder has a `model` name and embed_passages() and embed_question(), which
 return lists of EMBEDDING_DIMENSIONS numbers or raise EmbeddingError. Whoever calls it
-takes the personal data out first (retrieval.py). The HTTP client is the standard
+takes out first the personal data it recognises (retrieval.py). The HTTP client is the standard
 library's, as in intake/providers.py.
 """
 import http.client

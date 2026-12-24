@@ -83,6 +83,19 @@ class RouteTests(SimpleTestCase):
         self.assertEqual([api_key(fallback) for fallback in fallbacks], ['', ''])
         self.assertEqual(get_route('intake').deployments, (main,))
 
+    @override_settings(KNOWLEDGE_DAILY_REQUEST_LIMIT=40)
+    def test_the_written_answers_stop_before_the_intake_does(self):
+        """Solo el modelo medido, con topes más bajos que los que tiene para «Cuéntame qué pasa»"""
+        deployment, = get_route('knowledge').deployments
+        self.assertEqual(deployment.id, 'groq:gpt-oss-120b')
+        self.assertEqual((deployment.limits.requests_per_day, deployment.limits.tokens_per_minute), (40, 5_200))
+        for_the_intake = get_route('intake').deployments[1]
+        self.assertEqual((for_the_intake.id, for_the_intake.limits), ('groq:gpt-oss-120b', GROQ_FREE))
+        with self.settings(KNOWLEDGE_DAILY_REQUEST_LIMIT=500):
+            self.assertEqual(get_route('knowledge').deployments[0].limits.requests_per_day, 90)
+        with self.settings(LLM_API_KEY=''):
+            self.assertEqual(get_route('knowledge').deployments, ())
+
     def test_a_wrong_name_says_what_to_write(self):
         with self.settings(LLM_FALLBACKS=['groq:gpt-oss-12b']), self.assertRaisesMessage(ImproperlyConfigured, 'groq:gpt-oss-120b'):
             get_route('intake')

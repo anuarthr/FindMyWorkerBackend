@@ -59,7 +59,8 @@ class GatewayPanelViewTests(APITestCase):
         panel = response.data
         self.assertEqual((panel['range']['days'], len(panel['days'])), (7, 7))
         # En el orden en que las enseña la web.
-        route, agent = panel['routes']
+        route, agent, for_the_answers = panel['routes']
+        self.assertEqual(for_the_answers['name'], 'knowledge')
         self.assertEqual((route['name'], route['strategy']), ('intake', 'priority'))
         self.assertEqual(route['deployments'], ['groq:gpt-oss-20b', 'groq:gpt-oss-120b'])
         self.assertEqual(route['requests'], {

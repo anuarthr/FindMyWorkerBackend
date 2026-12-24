@@ -12,7 +12,7 @@ siguiente. Es la idea de LiteLLM y OmniRoute, hecha dentro de Django porque ning
 dos cabe en el alojamiento gratuito (ver «Por qué no LiteLLM ni OmniRoute en producción»).
 
 ```
-intake/service.py, hiring_agent/gateway.py
+intake/service.py, hiring_agent/gateway.py, knowledge/answers.py
       |
       v
 ask(ruta, petición, comprobación)          ai_gateway/gateway.py
@@ -86,15 +86,19 @@ Cada función que pregunta a un modelo es una ruta (`routes.py`):
 
 | Ruta | Quién | Modelos | Peticiones en 24 horas |
 |---|---|---|---|
-| `intake` | «Cuéntame qué pasa», una petición por descripción | el titular y los respaldos | las 90 del titular y las 90 de cada respaldo |
+| `intake` | «Cuéntame qué pasa», una petición por descripción | el titular y los respaldos | las 90 del titular y las 90 de cada respaldo, menos lo que gasten las otras dos |
 | `agent` | el agente (`docs/AGENT_API.md`), dos o tres por mensaje | solo el titular, el único medido con él | para cuando el titular lleva 40, de cualquiera de las dos |
+| `knowledge` | la respuesta redactada de la ayuda (`docs/KNOWLEDGE_RAG.md`), una por pregunta nueva | solo `gpt-oss-120b`, el único medido con ella | para cuando ese modelo lleva 40, de cualquiera |
 
 El libro cuenta las llamadas de cada modelo sin mirar de qué ruta son. Por eso el agente no puede
 gastar más que su parte: «Cuéntame qué pasa» conserva siempre 50 peticiones del titular, y a los
 respaldos el agente no les pregunta. Si «Cuéntame qué pasa» gasta 40 primero, ese día el agente
 contesta con las reglas.
 
-El minuto sí es de las dos: si el agente llena los 8.000 tokens del titular, «Cuéntame qué pasa»
+La redacción de la ayuda funciona igual con `gpt-oss-120b`, que es el respaldo de «Cuéntame qué pasa»:
+le deja siempre 50 peticiones del día y, en cada minuto, los tokens de una descripción.
+
+El minuto del titular sí es de las dos: si el agente llena los 8.000 tokens del titular, «Cuéntame qué pasa»
 pregunta al respaldo. El agente no tiene respaldo, así que espera unos segundos a que vuelva a haber
 sitio.
 
@@ -110,7 +114,8 @@ puede llamar antes a `wait_for_room()` (`waiting.py`), que vuelve cuando la peti
   conexión a la base ocupada, así que las demás siguen sin esperar. Una función no le quita la espera a
   otra.
 
-El agente la usa así: cuánto espera y qué gana con eso está en `docs/AGENT_API.md`, «El minuto».
+El agente la usa así: cuánto espera y qué gana con eso está en `docs/AGENT_API.md`, «El minuto». La
+redacción de la ayuda espera hasta 20 segundos (`docs/KNOWLEDGE_RAG.md`, «Cuántas respuestas caben»).
 
 ## Estrategias
 
@@ -161,6 +166,7 @@ petición aún le cabía.
 | `LLM_DEADLINE_SECONDS` | `20` | segundos para todos los intentos de una petición |
 | `LLM_DAILY_REQUEST_LIMIT`, `LLM_DAILY_TOKEN_QUOTA` | `90`, `200000` | los límites del titular en 24 horas; los de los respaldos están en `catalog.py` |
 | `HIRING_AGENT_DAILY_REQUEST_LIMIT` | `40` | la parte del titular que puede usar el agente; los tokens del día, en la misma proporción |
+| `KNOWLEDGE_DAILY_REQUEST_LIMIT` | `40` | las llamadas a `gpt-oss-120b` en 24 horas con las que se deja de redactar la ayuda |
 
 `LLM_API_KEY` solo se manda a la dirección de `LLM_BASE_URL`. Un respaldo de otro proveedor
 necesita su propia clave: nunca recibe esta, y sin clave no entra en la ruta.
@@ -273,7 +279,7 @@ Solo lee: no llama a ningún modelo.
 
 | Campo | Qué dice |
 |---|---|
-| `routes[]` | una por función: `intake` y `agent`. En la del agente, una petición es un paso, no un mensaje: los mensajes están en `AgentTurnLog` |
+| `routes[]` | una por función: `intake`, `agent` y `knowledge`. En la del agente, una petición es un paso, no un mensaje: los mensajes están en `AgentTurnLog` |
 | `routes[].requests` | peticiones del rango: cuántas tuvieron respuesta (`answered`), a la primera (`first_try`) o de un respaldo (`by_fallback`), cuántas fallaron en todos (`failed`) y a cuántas no se pudo preguntar (`turned_away`) |
 | `deployments[].state`, `available_at` | el estado de ahora y, si está parado, cuándo se le podrá volver a preguntar; `no_key` si falta la clave |
 | `deployments[].quota` | lo gastado y el límite, por minuto y en 24 horas, en peticiones y en tokens |

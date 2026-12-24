@@ -225,6 +225,14 @@ CLOUDFLARE_ACCOUNT_ID=...
 CLOUDFLARE_API_TOKEN=...
 ```
 
+La respuesta redactada con citas está apagada. Usa `LLM_API_KEY`, la misma clave de Groq que
+«Cuéntame qué pasa», y se enciende con (ver `docs/KNOWLEDGE_RAG.md`, «Encender la redacción»):
+
+```
+KNOWLEDGE_ANSWERS=True
+# Opcional: KNOWLEDGE_DAILY_REQUEST_LIMIT=40
+```
+
 «Cuéntame qué pasa» (IA-02) funciona sin variables nuevas: con `LLM_PROVIDER=simulated`
 (el valor por defecto) contestan las respuestas grabadas y las reglas, sin red. Para el
 modelo real, en el panel de Render (ver `docs/PROBLEM_INTAKE.md`):

@@ -1,0 +1,238 @@
+{
+ "model": "openai/gpt-oss-120b",
+ "prompt_version": "r1",
+ "items": {
+  "q01": {
+   "fingerprint": "80bc1373fb08dce4cf34f86ef343fa8e3adb1d33607c3446918b4c28b863b634",
+   "content": "{\n  \"answerable\": true,\n  \"sentences\": [\n    {\n      \"text\": \"FindMyWorker no cobra ni transfiere dinero y el pago que muestra la aplicación es solo una simulación, por lo que no se revisa ni se solicita tu tarjeta ni cuenta bancaria.\",\n      \"passages\": [\"P2\"]\n    }\n  ]\n}",
+   "prompt_tokens": 1275,
+   "completion_tokens": 149,
+   "latency_ms": 538,
+   "asked_on": "2026-12-23"
+  },
+  "q03": {
+   "fingerprint": "9a0fec822e901113610cbc4d0b1018030316d9c349d41b686481fee242880d53",
+   "content": "{\n  \"answerable\": false,\n  \"sentences\": []\n}",
+   "prompt_tokens": 1339,
+   "completion_tokens": 55,
+   "latency_ms": 590,
+   "asked_on": "2026-12-24"
+  },
+  "q05": {
+   "fingerprint": "67a0b89a37e9417de8b4e9e609c3c4a02ef6aee690644270e730f43661ddd21b",
+   "content": "{\n  \"answerable\": true,\n  \"sentences\": [\n    {\n      \"text\": \"No te cobran ninguna penalización por cancelar.\",\n      \"passages\": [\"P1\"]\n    }\n  ]\n}",
+   "prompt_tokens": 1076,
+   "completion_tokens": 75,
+   "latency_ms": 661,
+   "asked_on": "2026-12-24"
+  },
+  "q07": {
+   "fingerprint": "e4e09a84d94fe9faa5e83a43015d0e4b4c9b99a4cbfd8926e766e6db498f68fa",
+   "content": "{\n  \"answerable\": true,\n  \"sentences\": [\n    {\n      \"text\": \"Porque la contraseña no cumple los requisitos de la plataforma.\",\n      \"passages\": [\"P2\"]\n    },\n    {\n      \"text\": \"Debe tener al menos 8 caracteres, no puede ser solo números, no puede ser una de las más comunes y no puede parecerse demasiado a tu nombre o a tu correo.\",\n      \"passages\": [\"P2\"]\n    }\n  ]\n}",
+   "prompt_tokens": 1053,
+   "completion_tokens": 181,
+   "latency_ms": 515,
+   "asked_on": "2026-12-24"
+  },
+  "q09": {
+   "fingerprint": "d7c5c7eeaee25be72c26401d2009acf01a73128b946734ca58efa13b865257d6",
+   "content": "{\n  \"answerable\": true,\n  \"sentences\": [\n    {\n      \"text\": \"El chulito de verificado indica que un administrador de FindMyWorker aprobó el perfil del trabajador.\",\n      \"passages\": [\"P2\"]\n    },\n    {\n      \"text\": \"Solo se puede enviar una solicitud a un trabajador verificado y la búsqueda inteligente lo recomienda.\",\n      \"passages\": [\"P1\"]\n    }\n  ]\n}",
+   "prompt_tokens": 1271,
+   "completion_tokens": 132,
+   "latency_ms": 554,
+   "asked_on": "2026-12-24"
+  },
+  "q11": {
+   "fingerprint": "55add295fe4b286b85696d6b3ba4538ece730df55959d3958b14d6736d3ff0ba",
+   "content": "{\n  \"answerable\": true,\n  \"sentences\": [\n    {\n      \"text\": \"No, no te tocará pagar más si el electricista sube la tarifa a mitad del trabajo.\",\n      \"passages\": [\"P3\"]\n    }\n  ]\n}",
+   "prompt_tokens": 1034,
+   "completion_tokens": 118,
+   "latency_ms": 508,
+   "asked_on": "2026-12-24"
+  },
+  "q13": {
+   "fingerprint": "85bcd17bde47ec420abcc9487f88666251c0f4273ef75985760f53fef5b981ae",
+   "content": "{\n  \"answerable\": false,\n  \"sentences\": []\n}",
+   "prompt_tokens": 1877,
+   "completion_tokens": 70,
+   "latency_ms": 405,
+   "asked_on": "2026-12-24"
+  },
+  "q15": {
+   "fingerprint": "235e217c46000825bb096e835c56e46273ac873d0cc9cba0fd0d596b5333936f",
+   "content": "{\n  \"answerable\": true,\n  \"sentences\": [\n    {\n      \"text\": \"Sí, puedes editar o borrar el registro de horas mientras el cliente no lo haya aprobado.\",\n      \"passages\": [\"P2\"]\n    },\n    {\n      \"text\": \"Si ya está aprobado, el cliente debe quitar la aprobación antes de que puedas cambiarlo.\",\n      \"passages\": [\"P2\"]\n    }\n  ]\n}",
+   "prompt_tokens": 1029,
+   "completion_tokens": 132,
+   "latency_ms": 587,
+   "asked_on": "2026-12-24"
+  },
+  "q17": {
+   "fingerprint": "35935bd75b19a711934692fb9f30103d13b08cca643f291417030ad7a2aa4551",
+   "content": "{\n  \"answerable\": true,\n  \"sentences\": [\n    {\n      \"text\": \"El chat se cierra cuando la orden se marca como completada o cancelada, por eso ya no puedes escribir.\",\n      \"passages\": [\"P1\"]\n    }\n  ]\n}",
+   "prompt_tokens": 1131,
+   "completion_tokens": 100,
+   "latency_ms": 501,
+   "asked_on": "2026-12-24"
+  },
+  "q19": {
+   "fingerprint": "4c7eb7a89f2441da6f51b16bf6e272264f4fd47c8a7eed4bc886b4fba8d28837",
+   "content": "{\n  \"answerable\": true,\n  \"sentences\": [\n    {\n      \"text\": \"El orden de los resultados se basa en varios factores y la cercanía solo aporta un 10 % (o 20 % si no indicas oficio) del porcentaje de coincidencia.\",\n      \"passages\": [\"P1\"]\n    },\n    {\n      \"text\": \"Si el trabajador tiene mayor parecido con tu búsqueda, el oficio correcto o mejor calificación, esos pesos (40 %, 30 % y 20 %) pueden superar la ventaja de estar más cerca.\",\n      \"passages\": [\"P1\"]\n    }\n  ]\n}",
+   "prompt_tokens": 1141,
+   "completion_tokens": 215,
+   "latency_ms": 793,
+   "asked_on": "2026-12-24"
+  },
+  "q21": {
+   "fingerprint": "3b7718a8125259ae72f58b2ffaf12b61dcce57b8f4c7316f328c4d1a8b17ef6b",
+   "content": "{\n  \"answerable\": false,\n  \"sentences\": []\n}",
+   "prompt_tokens": 1777,
+   "completion_tokens": 79,
+   "latency_ms": 505,
+   "asked_on": "2026-12-24"
+  },
+  "q23": {
+   "fingerprint": "cd0de986c1900add44fde8f9cbb29b4fe5438026478c46d6dac6899c3b654276",
+   "content": "{\n  \"answerable\": true,\n  \"sentences\": [\n    {\n      \"text\": \"Si no te indicaron el término de garantía, la garantía legal será de un año para productos nuevos.\",\n      \"passages\": [\"P1\"]\n    }\n  ]\n}",
+   "prompt_tokens": 1404,
+   "completion_tokens": 130,
+   "latency_ms": 452,
+   "asked_on": "2026-12-24"
+  },
+  "q25": {
+   "fingerprint": "c2ee3aea0f2b74b3f473d09b5f178c488526c9cc7f5c6ab327bc7404cc61a9d5",
+   "content": "{\n  \"answerable\": true,\n  \"sentences\": [\n    {\n      \"text\": \"Puedes exigir que se preste el servicio en las condiciones contratadas o que te devuelvan el precio pagado.\",\n      \"passages\": [\"P3\"]\n    },\n    {\n      \"text\": \"Si el servicio incluye la entrega de un bien, también puedes exigir su reparación, sustitución por otro de iguales características o el pago de su equivalente en dinero.\",\n      \"passages\": [\"P3\"]\n    }\n  ]\n}",
+   "prompt_tokens": 1729,
+   "completion_tokens": 180,
+   "latency_ms": 586,
+   "asked_on": "2026-12-24"
+  },
+  "q27": {
+   "fingerprint": "9791151b2e71e891575eb17da3689cc59617e50548699e42e7b9c52b53ddba5a",
+   "content": "{\n  \"answerable\": false,\n  \"sentences\": []\n}",
+   "prompt_tokens": 1793,
+   "completion_tokens": 91,
+   "latency_ms": 421,
+   "asked_on": "2026-12-24"
+  },
+  "q29": {
+   "fingerprint": "5054d5995fd9b4a1deb6c03c890e24aad31104cef5692c32cef467578c9d747b",
+   "content": "{\n  \"answerable\": true,\n  \"sentences\": [\n    {\n      \"text\": \"Tienes cinco (5) días hábiles para ejercer el derecho de retracto desde la entrega del bien o la celebración del contrato.\",\n      \"passages\": [\"P4\"]\n    }\n  ]\n}",
+   "prompt_tokens": 1611,
+   "completion_tokens": 179,
+   "latency_ms": 558,
+   "asked_on": "2026-12-24"
+  },
+  "q31": {
+   "fingerprint": "84f7546101d164710d8cbe94ff5f807bed43a4b5df08cb0c2276b45d2b5071ce",
+   "content": "{\n  \"answerable\": true,\n  \"sentences\": [\n    {\n      \"text\": \"Te deben devolver el dinero en un máximo de quince (15) días calendario desde que ejerzas el derecho de retracto.\",\n      \"passages\": [\"P1\"]\n    },\n    {\n      \"text\": \"Todos los actores, incluida la entidad financiera, deben cumplir con ese término.\",\n      \"passages\": [\"P2\"]\n    }\n  ]\n}",
+   "prompt_tokens": 1598,
+   "completion_tokens": 125,
+   "latency_ms": 471,
+   "asked_on": "2026-12-24"
+  },
+  "q33": {
+   "fingerprint": "2cfbe534dd275b7a6bac1ec243e479d888cad3d59c45345c7b6dbcb518562b02",
+   "content": "{\n  \"answerable\": true,\n  \"sentences\": [\n    {\n      \"text\": \"Sí, te deben reversar el pago porque la compra se hizo con una tarjeta y fue objeto de fraude.\",\n      \"passages\": [\"P1\"]\n    },\n    {\n      \"text\": \"Para que proceda la reversión, debes presentar la queja al proveedor y notificar al emisor del instrumento de pago dentro de los cinco (5) días hábiles siguientes a que tuviste noticia del fraude.\",\n      \"passages\": [\"P2\"]\n    }\n  ]\n}",
+   "prompt_tokens": 1375,
+   "completion_tokens": 195,
+   "latency_ms": 680,
+   "asked_on": "2026-12-24"
+  },
+  "q35": {
+   "fingerprint": "589bf15bb5bbd1a293136e5342c04721796b9152e8271e123dc31efbe3c131a5",
+   "content": "{\n  \"answerable\": false,\n  \"sentences\": []\n}",
+   "prompt_tokens": 1838,
+   "completion_tokens": 68,
+   "latency_ms": 489,
+   "asked_on": "2026-12-24"
+  },
+  "q37": {
+   "fingerprint": "d45d51f07587010775d302a71445e37b4534519064004c07ab5342dcd20d96e1",
+   "content": "{\n  \"answerable\": true,\n  \"sentences\": [\n    {\n      \"text\": \"Puedes presentar la demanda a más tardar dentro del año siguiente a la expiración de la garantía.\",\n      \"passages\": [\"P1\"]\n    }\n  ]\n}",
+   "prompt_tokens": 1933,
+   "completion_tokens": 90,
+   "latency_ms": 438,
+   "asked_on": "2026-12-24"
+  },
+  "q39": {
+   "fingerprint": "1b1f4d2b52f86915dabfae39e7ceceb5e40995f1ec0a6a82e09252272a219950",
+   "content": "{\n  \"answerable\": true,\n  \"sentences\": [\n    {\n      \"text\": \"No, el contrato no puede excluir la responsabilidad del productor o proveedor porque la garantía es una obligación legal que deben cumplir.\",\n      \"passages\": [\"P5\"]\n    },\n    {\n      \"text\": \"La garantía legal es obligatoria, solidaria y no tiene contraprestación adicional al precio del producto.\",\n      \"passages\": [\"P5\"]\n    }\n  ]\n}",
+   "prompt_tokens": 1268,
+   "completion_tokens": 210,
+   "latency_ms": 616,
+   "asked_on": "2026-12-24"
+  },
+  "n01": {
+   "fingerprint": "67b6e4912c49caaa9a39a8fa08b84b93c240ca5819cd83d1dbd819fe5417944d",
+   "content": "{\n  \"answerable\": false,\n  \"sentences\": []\n}",
+   "prompt_tokens": 919,
+   "completion_tokens": 38,
+   "latency_ms": 351,
+   "asked_on": "2026-12-24"
+  },
+  "n05": {
+   "fingerprint": "61b74b9e6234f76e67a50d58ca2b974968633ba568c5de6705ab798c1ecff8f9",
+   "content": "{\n  \"answerable\": false,\n  \"sentences\": []\n}",
+   "prompt_tokens": 1307,
+   "completion_tokens": 41,
+   "latency_ms": 395,
+   "asked_on": "2026-12-24"
+  },
+  "n07": {
+   "fingerprint": "84a0f85d5a8812de3fc30554a35b068782638016585266d1e6a0f1efb1eaaa12",
+   "content": "{\n  \"answerable\": false,\n  \"sentences\": []\n}",
+   "prompt_tokens": 1668,
+   "completion_tokens": 65,
+   "latency_ms": 462,
+   "asked_on": "2026-12-24"
+  },
+  "n09": {
+   "fingerprint": "39986651dda5c7db336a9da4e5bf6b44e7e8ea69437084b63ba38ea1e452d433",
+   "content": "{\n  \"answerable\": false,\n  \"sentences\": []\n}",
+   "prompt_tokens": 763,
+   "completion_tokens": 39,
+   "latency_ms": 330,
+   "asked_on": "2026-12-24"
+  },
+  "n11": {
+   "fingerprint": "488c9a190231a193f512e86eea4c30a8964cdae2ccec1e24839e55758ff07d99",
+   "content": "{\n  \"answerable\": false,\n  \"sentences\": []\n}",
+   "prompt_tokens": 1042,
+   "completion_tokens": 48,
+   "latency_ms": 505,
+   "asked_on": "2026-12-24"
+  },
+  "n13": {
+   "fingerprint": "ebd1da6274ed260337a8cae66c0d2fb7156c2495e8ba9399da4785761086276c",
+   "content": "{\n  \"answerable\": false,\n  \"sentences\": []\n}",
+   "prompt_tokens": 1439,
+   "completion_tokens": 49,
+   "latency_ms": 513,
+   "asked_on": "2026-12-24"
+  },
+  "n15": {
+   "fingerprint": "086fed6dbc325ada4d00c598a7495f3f7ef72f8c26a1071727f73c404da2155c",
+   "content": "{\n  \"answerable\": false,\n  \"sentences\": []\n}",
+   "prompt_tokens": 1513,
+   "completion_tokens": 44,
+   "latency_ms": 460,
+   "asked_on": "2026-12-24"
+  },
+  "n17": {
+   "fingerprint": "3f9c8435f7ad0ff03f87970567e36f2546870248cb69d8170fd0a39d394fb26c",
+   "content": "{\n  \"answerable\": false,\n  \"sentences\": []\n}",
+   "prompt_tokens": 1770,
+   "completion_tokens": 54,
+   "latency_ms": 380,
+   "asked_on": "2026-12-24"
+  },
+  "n19": {
+   "fingerprint": "e0c56611c6b3fe587a78e2dd99efc5a25abe17c2f79025d5b3b60cd716c78fb8",
+   "content": "{\n  \"answerable\": false,\n  \"sentences\": []\n}",
+   "prompt_tokens": 1246,
+   "completion_tokens": 55,
+   "latency_ms": 550,
+   "asked_on": "2026-12-24"
+  }
+ }
+}

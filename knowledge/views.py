@@ -2,9 +2,10 @@ from rest_framework import permissions
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from .answers import NOT_IN_SOURCES, UNAVAILABLE, WRITTEN, answer, available
 from .retrieval import retrieve
 from .serializers import PassageSerializer, QuestionSerializer
-from .throttles import KnowledgeThrottle
+from .throttles import KnowledgeAnswerThrottle, KnowledgeThrottle
 
 NOT_FOUND = 'No lo encuentro en las fuentes.'
 NOTICE = (
@@ -12,12 +13,21 @@ NOTICE = (
     'Es información general y no asesoría legal.'
 )
 
+ANSWER_NOTICES = {
+    WRITTEN: (
+        'Lo redactó un modelo de inteligencia artificial con los pasajes que cita y puede equivocarse: '
+        'comprueba lo importante en ellos. Es información general y no asesoría legal.'
+    ),
+    NOT_IN_SOURCES: 'No lo encuentro en las fuentes.',
+    UNAVAILABLE: 'Ahora no puedo redactar una respuesta. ' + NOTICE,
+}
+
 
 class KnowledgeView(APIView):
     """
     POST /api/knowledge/
 
-    Body: {"question": "¿Cuánto dura la garantía de un arreglo?"} (5 to 500 characters).
+    Body: {"question": "¿Cuánto dura la garantía de una reparación?"} (5 to 500 characters).
 
     200: {"answered": true, "message": "", "mode": "words" | "hybrid",
           "passages": [{"key", "kind": "app" | "ley", "title", "section", "text",
@@ -42,4 +52,51 @@ class KnowledgeView(APIView):
             'mode': found.mode,
             'passages': PassageSerializer(found.passages, many=True).data,
             'notice': NOTICE,
+        })
+
+
+class KnowledgeAnswerView(APIView):
+    """
+    GET /api/knowledge/answer/
+
+    200: {"available": true} if the answers are switched on and have a key. The web asks
+    when it opens the page, to say beforehand that the question goes to a model. A spent
+    quota does not count: it passes, and the POST says it.
+
+    POST /api/knowledge/answer/
+
+    Body: the one of /api/knowledge/.
+
+    200: {"status": "written" | "not_in_sources" | "unavailable",
+          "sentences": [{"text": "...", "passages": ["ley-1480/articulo-08#3"]}],
+          "passages": [as in /api/knowledge/], "notice": "..."}
+
+    sentences comes only with "written": each one cites, by key, passages of the list,
+    and the code has checked that its figures are in them (writing.py). "not_in_sources":
+    the model read the passages and they do not answer the question, or there are none.
+    "unavailable": switched off, without key or quota, or with an answer that did not pass
+    the checks; passages is then what /api/knowledge/ gives, which can be nothing.
+    The question is not stored: only a hash of it, with the answer, for a week.
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_throttles(self):
+        # Opening the page spends no quota: only the POST has a limit of its own.
+        return [KnowledgeAnswerThrottle()] if self.request.method == 'POST' else super().get_throttles()
+
+    def get(self, request):
+        return Response({'available': available()})
+
+    def post(self, request):
+        serializer = QuestionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        result = answer(serializer.validated_data['question'])
+        body = {'status': result.status}
+        if result.status == WRITTEN:
+            body['sentences'] = list(result.sentences)
+        return Response({
+            **body,
+            'passages': PassageSerializer(result.passages, many=True).data,
+            'notice': ANSWER_NOTICES[result.status],
         })

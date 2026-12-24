@@ -98,18 +98,23 @@ class Ranking:
         return bool(self.words) and self.words[0][1] >= MIN_WORD_SCORE
 
 
-def retrieve(question, limit=DEFAULT_LIMIT, embedder=_FROM_SETTINGS):
-    """The best passages for a question, up to `limit`, or none if the sources do not answer it."""
+def retrieve(question, limit=DEFAULT_LIMIT, embedder=_FROM_SETTINGS, any_score=False):
+    """
+    The best passages for a question, up to `limit`, or none if the sources do not answer it.
+
+    any_score: the passages even below the minimum, with `answered` saying if they reach it,
+    for whoever reads them before showing them (answers.py).
+    """
     ranking = rank(question, get_embedder() if embedder is _FROM_SETTINGS else embedder)
-    if not ranking.answered:
+    if not ranking.answered and not any_score:
         return Retrieval(answered=False, mode=ranking.mode)
     keys = ranking.keys[:limit]
     found = Passage.objects.defer('search', 'embedding').in_bulk(keys, field_name='key')
-    return Retrieval(answered=True, passages=[found[key] for key in keys if key in found], mode=ranking.mode)
+    return Retrieval(answered=ranking.answered, passages=[found[key] for key in keys if key in found], mode=ranking.mode)
 
 
 def rank(question, embedder=None):
-    """The two lists. The personal data goes out before the question reaches the database or the provider."""
+    """The two lists. What redact() recognises as personal data is covered before the database and the provider see it."""
     question, _ = redact(' '.join(question.split()))
     words = rank_by_words(question)
     if embedder is None or cache.get(COOLDOWN_KEY):
