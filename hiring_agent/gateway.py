@@ -6,6 +6,7 @@ goes through the gateway (ai_gateway: the quota, the pauses, the ledger), and a 
 ends with an answer and on time: a model without a key, without quota or too slow leaves
 the turn to RulesModel, as in «Cuéntame qué pasa».
 """
+import json
 from dataclasses import replace
 from datetime import timedelta
 
@@ -19,15 +20,18 @@ from ai_gateway.tokens import reserved_tokens
 from ai_gateway.waiting import wait_for_room
 
 from .deciders import RulesModel, ToolCallingModel
-from .loop import MAX_STEPS
+from .loop import MAX_STEPS, Reply, ToolCall
 from .memory import CONTEXT_TOKENS
+from .tools import LOOK_AGAIN, is_shown
 
 # For all the calls of a turn, with what it waits for the quota. The web waits 60 seconds and
 # store.LEASE lasts 90: the rest is for the searches between calls and for the rules, if they
 # have to finish.
 MODEL_SECONDS = 40
-# The rules need two steps, search and propose. The longest scenario of the evaluation, four.
-MODEL_STEPS = MAX_STEPS - 2
+# The model has the ones it was measured with: the longest scenario of the evaluation took it five.
+MODEL_STEPS = MAX_STEPS
+# Search, reviews, when the person asked for something only they tell, and propose.
+RULES_STEPS = 3
 
 
 def agent_model():
@@ -107,10 +111,12 @@ class ModelThenRules:
     The model while it can and, from there to the end of the turn, the rules.
 
     They start again from what the person said, which is how they were measured: what the
-    model was doing stays in the log, and in what the proposal is checked against.
+    model was doing stays in the log, and in what the proposal is checked against. Except when
+    it already had a proposal and only a second look was missing: then that one stands.
     """
 
     context_tokens = CONTEXT_TOKENS
+    max_steps = MODEL_STEPS + RULES_STEPS
 
     def __init__(self, conversation, model, reason=''):
         self.conversation = conversation
@@ -133,15 +139,33 @@ class ModelThenRules:
                 if error.reason == 'http_error' and not self.asked_again:
                     self.asked_again = True
                     raise
+                doubted = self._doubted()
+                if doubted:
+                    return doubted
                 self.reason = error.reason
         return self._rules(tools)
+
+    def _doubted(self):
+        """
+        The proposal that went back for a second look (tools.SecondLook), once more, as if the
+        model had insisted. The look is one more call, and with the reviews already read the
+        minute's quota does not always have it: what the model said stands over what the rules would.
+        """
+        log = self.conversation.messages
+        if log[-1]['role'] != 'tool' or not json.loads(log[-1]['content']).get('error', '').startswith(LOOK_AGAIN):
+            return None
+        asked = next(message for message in reversed(log) if message.get('tool_calls'))
+        call = next(call for call in asked['tool_calls'] if call['id'] == log[-1]['tool_call_id'])['function']
+        return Reply(tool_calls=(ToolCall(f'again-{len(log)}', call['name'], call['arguments']),))
 
     def _rules(self, tools):
         log = self.conversation.messages
         if self.since is None:
             self.since = len(log)
-        # Only what the person said: the notes and the warnings of the application also go as their turn.
-        said = [log[position] for position in self.conversation.starts]
+        # Only what the person said, and when they saw options: the notes and the warnings of the
+        # application also go as their turn.
+        starts = set(self.conversation.starts)
+        said = [message for position, message in enumerate(log[:self.since]) if position in starts or is_shown(message)]
         reply = self.rules.reply([*said, *log[self.since:]], tools)
         # Their calls all have the same id, and a provider reads the whole conversation later.
         calls = tuple(replace(call, id=f'rules-{len(log)}-{number}') for number, call in enumerate(reply.tool_calls))

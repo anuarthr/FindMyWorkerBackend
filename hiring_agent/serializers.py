@@ -1,6 +1,9 @@
 from rest_framework import serializers
 
 MAX_CHARS = 1000
+# What only the reviews tell (asked.py) and what they say of it (tools.MEETS), as the API names them.
+QUALITIES = {'puntualidad': 'punctuality', 'limpieza': 'cleanliness', 'buen trato': 'manners', 'honradez': 'honesty'}
+MEETS = {'si': True, 'no': False}
 
 
 class MessageSerializer(serializers.Serializer):
@@ -27,11 +30,25 @@ class OptionSerializer(serializers.Serializer):
     reason_kept = serializers.BooleanField()
     # In a new proposal, always. In an old one, the worker may have lost the verification or the rate.
     available = serializers.BooleanField(source='worker.can_take_orders')
+    # Whether they have the `quality` of the proposal. None: their reviews do not say, or nobody asked for one.
+    meets = serializers.SerializerMethodField()
+    # The review that shows it, as the model read it (up to 300 characters): the person can judge it.
+    review = serializers.CharField()
+
+    def get_meets(self, option):
+        return MEETS.get(option.meets)
 
 
 class ProposalSerializer(serializers.Serializer):
     description = serializers.CharField()
     options = OptionSerializer(many=True)
+    # What the person asked for that only the reviews tell; empty if nothing. The options go in that order.
+    quality = serializers.SerializerMethodField()
+    # What they asked for and nobody meets, in a sentence for them. Empty if there is nothing to warn of.
+    notice = serializers.CharField()
+
+    def get_quality(self, proposal):
+        return QUALITIES.get(proposal.quality, '')
 
 
 class AnswerSerializer(serializers.Serializer):

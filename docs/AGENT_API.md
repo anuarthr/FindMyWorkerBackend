@@ -5,9 +5,9 @@ la API: con los trabajadores y las reseñas de la base, con la conversación gua
 (`docs/AGENT_MEMORY.md`) y con el modelo de la pasarela (`docs/AI_GATEWAY.md`). Cuando no hay modelo
 contestan unas reglas, así que siempre hay respuesta.
 
-Estado (2026-12-23): están los endpoints y sus pruebas. Nace apagado (`HIRING_AGENT_ENABLED`). La pantalla
-va aparte, en la web. **Ningún modelo real ha contestado todavía por este camino**: las pruebas usan un
-proveedor de mentira, y las cifras de calidad del agente se midieron fuera de la aplicación.
+Estado (2026-12-24): están los endpoints y sus pruebas, y la página en la web (`/assistant`). Nace apagado
+(`HIRING_AGENT_ENABLED`). Un modelo real ha contestado dos veces por este camino, desde la página y en un
+equipo local, y la segunda con la versión actual, `a6`: «Con un modelo real», más abajo.
 
 | Fichero | Qué hace |
 |---|---|
@@ -16,6 +16,7 @@ proveedor de mentira, y las cifras de calidad del agente se midieron fuera de la
 | `hiring_agent/gateway.py` | Quién contesta: el modelo y, si no puede, las reglas |
 | `hiring_agent/toolbox.py` | Las herramientas sobre la base: el buscador y las reseñas |
 | `hiring_agent/transcript.py` | Lo que vio la persona, sacado del registro de la conversación |
+| `hiring_agent/plain.py` | Quita de lo que escribe el modelo las marcas de Markdown y los números internos |
 | `ai_gateway/routes.py` | El reparto de la cuota del modelo |
 
 ## Los endpoints
@@ -54,6 +55,19 @@ La respuesta es un texto o una propuesta con el borrador de la solicitud y de un
 propuesta no crea nada** y ninguna herramienta escribe en la base. La persona elige, y la orden se crea
 con el endpoint de siempre (`POST /api/orders/`), que vuelve a comprobar al trabajador.
 
+### Lo que pidió la persona
+
+Hay cosas que solo cuentan las reseñas: la puntualidad, la limpieza, el buen trato y la honradez. Si la
+persona pidió una, la propuesta la nombra (`quality`) y salen primero quienes la cumplen. Cada opción dice si
+la cumple (`meets`) y trae la reseña que lo muestra (`review`), hasta 300 caracteres. Si nadie la cumple, o si
+nadie llega a las estrellas pedidas, la propuesta lleva un aviso para la persona (`notice`).
+
+- El modelo lee las reseñas y puede leerlas mal. El código comprueba que la cita exista, no que hable de lo
+  que se pidió (`docs/HIRING_AGENT.md`). Por eso va la reseña y no solo la cita.
+- Vale para toda la conversación, y cuenta lo último que se dijo. Quien quería un plomero puntual y después
+  pide un pintor lo sigue queriendo puntual. Y con un mínimo de estrellas, quien no llega no se puede
+  proponer mientras haya otro que sí.
+
 ### Lo que cambió desde el último mensaje
 
 Entre un mensaje y el siguiente pueden pasar días. Si cambió la tarifa, la calificación, la verificación
@@ -62,7 +76,8 @@ recibe un aviso con ellos. Sin el aviso contestaría «¿cuánto cobra?» con la
 
 Al volver a leer una conversación pasa lo mismo: las opciones salen con los datos de hoy, con
 `available: false` si esa persona ya no puede recibir solicitudes, porque perdió la verificación o la
-tarifa o porque su cuenta está desactivada. Si la cuenta se borró, deja de salir.
+tarifa o porque su cuenta está desactivada. Si la cuenta se borró, deja de salir. El orden, las reseñas y el
+aviso son los de aquel día.
 
 Cada opción lleva una razón. Con `reason_kept: true` la escribió el modelo y todas sus cifras son del
 trabajador. Con `false` es una frase con sus datos, que la web ya enseña aparte: así son siempre las de
@@ -82,12 +97,17 @@ mensaje solo traía órdenes para el asistente, o la conversación ya no admite 
 | `daily_limit` | Se acabó la parte del día del agente |
 | `cooling_down` | No cabía en lo que quedaba del minuto, o el modelo estaba en pausa, y esperar no servía |
 | `too_long` | La petición no cabe en el modelo aunque se espere. Con el presupuesto de la memoria no debería pasar |
-| `step_limit` | El modelo dio cuatro pasos sin terminar |
+| `step_limit` | El modelo dio seis pasos sin terminar |
 | `timeout`, `rate_limited`, `http_error`, `unreachable`, `bad_response`, `invalid_output` | El modelo falló |
 
 Si el modelo se para a mitad de un mensaje, las reglas lo terminan. Son más pobres: buscan con todo lo
-que ha dicho la persona y proponen a los tres primeros, así que no entienden «ese no». En los escenarios
-de test completan 5 de 8, y el modelo 7 (2026-12-21, `docs/HIRING_AGENT.md`).
+que ha dicho la persona y proponen a los tres primeros, así que no entienden «ese no». Las reseñas solo las
+leen si pidió algo que está en ellas, con listas de palabras. El borrador son los mensajes de la persona, sin
+lo que preguntó después de ver opciones: eso era para el asistente, no para el trabajador. En los escenarios
+de test completan 6 de 8 (2026-12-24), y el modelo completó 7 con `a3` (2026-12-21, `docs/HIRING_AGENT.md`).
+
+Hay una excepción. Cuando el código duda de un veredicto sobre las reseñas, le pide al modelo que lo mire
+otra vez, y esa es la llamada que más pesa. Si no hay cuota para ella, vale la propuesta que ya tenía.
 
 ## La cuota
 
@@ -105,8 +125,9 @@ El agente solo usa el modelo titular (`LLM_MODEL`), porque es el único que se m
   últimas 24 horas, las suyas y las de «Cuéntame qué pasa». Las otras 50 quedan para «Cuéntame qué
   pasa», y a los respaldos el agente no les pregunta. Los tokens del día se reparten en la misma
   proporción.
-- **Un mensaje gasta unas dos peticiones**: 43 en los 23 mensajes de la evaluación (2026-12-21, sobre
-  `92fa3c0`). Con 40 salen unos 21 mensajes al día entre todas las cuentas.
+- **Un mensaje gasta unas dos peticiones**: 37 en los 17 mensajes de los escenarios de dev, con `a6`
+  (2026-12-22). Con 40 salen unos 18 mensajes al día entre todas las cuentas. Los que piden algo que está en
+  las reseñas gastaron más, de tres a cinco.
 - **El límite por persona se cuenta en la base.** No vuelve a cero cuando el servidor se reinicia ni al
   borrar la conversación. La cuenta de cliente de la demo la comparten todos los visitantes, así que
   esos 8 mensajes también.
@@ -136,16 +157,18 @@ de `docs/AGENT_MEMORY.md`, según lo que tarda la persona en volver a escribir:
 
 | Pausa entre mensajes | Sin esperar | Como está | Lo que tarda la respuesta más lenta |
 |---:|---:|---:|---:|
-| 5 s | 18 | 20 | 25,5 s |
-| 10 s | 20 | 40 | 28,5 s |
-| 15 s | 27 | 50 | 28,5 s |
-| 20 s | 34 | 50 | 24,5 s |
-| 30 s | 47 | 51 | 28,5 s |
-| 60 s | 51 | 51 | 3 s |
+| 5 s | 17 | 19 | 27 s |
+| 10 s | 18 | 35 | 27 s |
+| 15 s | 26 | 47 | 28,5 s |
+| 20 s | 29 | 47 | 24,5 s |
+| 30 s | 44 | 47 | 28,5 s |
+| 60 s | 50 | 50 | 4,5 s |
 
-Es una estimación sin modelo (2026-12-23, sobre `7d2511a` con este cambio): una persona sola, y 1,5
-segundos y 120 tokens por respuesta. La cuenta está en `MinuteTests`, en
-`hiring_agent/tests/test_gateway.py`.
+El que falta con 60 segundos no cabe ni con el minuto entero: son tres llamadas, buscar, leer reseñas y
+proponer, que suman 8.608 tokens con lo que se aparta para la última respuesta.
+
+Es una estimación sin modelo (2026-12-23, con `a6`): una persona sola, y 1,5 segundos y 120 tokens por
+respuesta. La cuenta está en `MinuteTests`, en `hiring_agent/tests/test_gateway.py`.
 
 ## El tiempo
 
@@ -162,6 +185,24 @@ un equipo local, SQLite y un modelo de mentira:
   el modelo, en 10,1 segundos. Mientras tanto, el servidor sigue contestando a los demás.
 
 En Render, que tiene mucho menos procesador, no se ha medido.
+
+## Con un modelo real
+
+Dos conversaciones de prueba, las mismas las dos veces: un sanitario tapado, con tres mensajes, y pintar la
+sala, con dos. Desde la página, con `gpt-oss-20b`, en un equipo local y con trabajadores inventados.
+
+| | `a3` (2026-12-23, `0c98368`) | `a6` (2026-12-24, `e566578`) |
+|---|---|---|
+| Peticiones | 9 | 10 |
+| Tokens | 11.990 | 15.299 |
+| Mensajes que terminó el modelo | 5 de 5 | 4 de 5 |
+| «Mejor uno puntual» | Puso primero a quien llega tarde | Puso primero al puntual, con su reseña |
+
+El acierto de `a6` es del código, no del modelo. El modelo leyó solo las reseñas de la más barata, que dicen
+«Se demoró un poco en llegar, pero quedó perfecto», y la dio por puntual. El código rechazó la propuesta,
+porque faltaban por leer las de los otros dos. En ese minuto ya no cabía otra llamada, y terminaron las reglas.
+
+Es una pasada con cada versión: dice que el camino funciona, no cada cuánto falla.
 
 ## Lo que se guarda
 
@@ -182,15 +223,14 @@ En Render, que tiene mucho menos procesador, no se ha medido.
   sí mismo.
 - Si el modelo eligió un oficio que las palabras no dicen («se cayó un pedazo del techo», albañilería),
   se añade a la búsqueda. Con una zona, la cercanía cuenta en el orden y nadie queda fuera por lejos.
-- **Leer reseñas** devuelve las 10 más recientes, las primeras del perfil público. El total que lee el
-  modelo es el de esas, no el de todas.
+- **Leer reseñas** devuelve las 10 más recientes de cada trabajador, las primeras de su perfil público, y
+  admite hasta tres trabajadores en una llamada. El total que lee el modelo es el de esas, no el de todas.
 - Las bios y las reseñas llegan al modelo con los mismos datos tapados que los mensajes.
 - Estas búsquedas no se apuntan en `RecommendationLog`: las métricas del buscador son las de la web.
 
 ## Lo que falta
 
-1. Probarlo encendido con un modelo real. Gasta cuota, así que hay que decidir cuándo.
-2. Medir `gpt-oss-120b` con el agente, para que pueda tener respaldo. Son unas 43 peticiones, las que
-   gastó `gpt-oss-20b` en la evaluación.
-3. Tapar más formas de escribir una dirección o un teléfono. Es `intake/privacy.py`, que también usa
+1. Medir `gpt-oss-120b` con el agente, para que pueda tener respaldo. Los escenarios de dev son unas 37
+   peticiones, las que gastó `gpt-oss-20b`.
+2. Tapar más formas de escribir una dirección o un teléfono. Es `intake/privacy.py`, que también usa
    «Cuéntame qué pasa».

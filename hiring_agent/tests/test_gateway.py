@@ -18,7 +18,7 @@ from hiring_agent import memory, store, tools
 from hiring_agent.deciders import ToolCallingModel
 from hiring_agent.eval.memory import load, replay
 from hiring_agent.eval.world import World
-from hiring_agent.gateway import MODEL_SECONDS, MODEL_STEPS, GatewayModel, ModelThenRules, agent_model
+from hiring_agent.gateway import MODEL_SECONDS, MODEL_STEPS, RULES_STEPS, GatewayModel, ModelThenRules, agent_model
 from hiring_agent.loop import MAX_STEPS, Conversation, run_turn
 
 from .test_loop import SEARCH_PLUMBER, call, propose
@@ -84,7 +84,7 @@ class TurnTests(SimpleTestCase):
         self.assertEqual(turn.kind, 'proposal')
         # A reason of theirs is the worker's own data.
         self.assertTrue(turn.proposal.options[0].reason.startswith('Calificación'))
-        self.assertLessEqual(turn.model_calls, MAX_STEPS)
+        self.assertLessEqual(turn.model_calls, MODEL_STEPS + RULES_STEPS)
 
     def test_the_model_finishes_the_turn(self):
         turn = self.turn(says(SEARCH_PLUMBER), says(PROPOSE))
@@ -119,6 +119,16 @@ class TurnTests(SimpleTestCase):
         # They look for themselves: they were measured that way.
         self.assertEqual([step.tool for step in turn.steps], [tools.SEARCH, tools.SEARCH, tools.PROPOSE])
 
+    def test_the_draft_of_the_rules_is_for_the_worker(self):
+        """The conversation of 2026-12-24 with the real model, which ran out of quota in the last message."""
+        job, late = 'Se me tapó el sanitario y el agua se está devolviendo', 'el último me dejó esperando dos horas'
+        self.turn(says(SEARCH_PLUMBER), says(PROPOSE), text=job)
+        self.turn(says(text='Marta P.'), text='¿Cuál de ellos cobra menos por hora?')
+        turn = self.turn(ProviderError('timeout'), text=f'Mejor uno puntual, {late}')
+        self.assertByTheRules(turn, 'timeout', 1)
+        self.assertEqual(turn.proposal.description, f'{job}. Mejor uno puntual, {late}.')
+        self.assertEqual(turn.proposal.quality, 'puntualidad')
+
     def test_an_answer_that_says_nothing_is_not_an_answer(self):
         for payload, reason in (
             (says(text=' '), 'invalid_output'), ({'choices': []}, 'bad_response'), (['?'], 'bad_response'),
@@ -148,11 +158,38 @@ class TurnTests(SimpleTestCase):
         self.setUp()
         self.assertByTheRules(self.turn(broken), 'http_error', 2)
 
+    def test_the_model_has_the_steps_it_was_measured_with(self):
+        """The evaluation gives it MAX_STEPS. With fewer here, its longest turns would end by the rules."""
+        searches = [
+            says(call(tools.SEARCH, consulta=f'sanitario {number}', oficio='PLUMBER')) for number in range(MAX_STEPS - 1)
+        ]
+        turn = self.turn(*searches, says(PROPOSE))
+        self.assertEqual((turn.kind, self.decider.reason, self.model.requests), ('proposal', '', MAX_STEPS))
+
     def test_the_rules_always_have_steps_left_to_finish(self):
+        """Also when they need all of them: with something that only the reviews tell."""
         searches = [says(call(tools.SEARCH, consulta=f'sanitario {number}')) for number in range(MAX_STEPS)]
-        turn = self.turn(*searches)
+        turn = self.turn(*searches, text='Se me tapó el sanitario y quiero un plomero puntual')
         self.assertByTheRules(turn, 'step_limit', MODEL_STEPS)
-        self.assertEqual(turn.model_calls, MAX_STEPS)
+        self.assertEqual([step.tool for step in turn.steps[MODEL_STEPS:]], [tools.SEARCH, tools.REVIEWS, tools.PROPOSE])
+        self.assertEqual(turn.model_calls, MODEL_STEPS + RULES_STEPS)
+
+    def test_without_a_second_look_the_proposal_of_the_model_stands(self):
+        """With the reviews already read, that call is the heaviest one, and the minute may not have room for it."""
+        doubtful = says(call(tools.PROPOSE, descripcion='Arreglar una lámpara', opciones=[
+            {'trabajador_id': 201, 'razon': 'Explica bien', 'cumple': 'si', 'prueba': 'Encontró el corto en diez minutos'},
+        ]))
+        turn = self.turn(
+            says(call(tools.SEARCH, consulta='lámpara', oficio='ELECTRICIAN')), says(call(tools.REVIEWS, trabajador_ids=[201])),
+            doubtful, ProviderError('timeout'), text='Se dañó una lámpara y quiero un electricista puntual',
+        )
+        self.assertEqual([step.outcome for step in turn.steps], ['ok', 'ok', 'questioned', 'ok'])
+        self.assertEqual((turn.kind, self.decider.reason, self.model.requests), ('proposal', '', 4))
+        option = turn.proposal.options[0]
+        self.assertEqual((option.reason, option.meets), ('Explica bien', 'si'))
+        # Each call has its own id: a provider reads the whole conversation later.
+        ids = [item['id'] for message in self.conversation.messages for item in message.get('tool_calls') or ()]
+        self.assertNotIn(ids[-1], ids[:-1])
 
     def test_a_turn_ends_before_the_web_stops_waiting(self):
         """The slowest one: every answer takes almost all the time it has."""

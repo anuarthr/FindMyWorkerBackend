@@ -16,8 +16,9 @@ and personal data is masked (intake/privacy.py) before the model reads it.
 
 A model is any object with reply(messages, tools) -> Reply that raises
 ProviderError. If it has context_tokens, the old turns of a long conversation
-reach it shortened (memory.py); without it, it reads the whole log. A toolbox is
-any object with search(...) -> list of Worker and reviews(worker_id) -> list of
+reach it shortened (memory.py); without it, it reads the whole log. If it has
+max_steps, those are its calls in one turn, and not MAX_STEPS. A toolbox is any
+object with search(...) -> list of Worker and reviews(worker_id) -> list of
 Review.
 """
 import json
@@ -30,10 +31,12 @@ from intake.providers import ProviderError
 from mcp_server.untrusted import clean, fold
 
 from . import memory, tools
+from .asked import Asked
+from .plain import plain
 from .prompts import SYSTEM_PROMPT
 
-# Calls to the model in one turn. The longest scenario of the evaluation needs
-# four: search, two readings of reviews and the proposal.
+# Calls to the model in one turn. The longest path without a mistake is four:
+# search, reviews, the proposal and the same one after a second look.
 MAX_STEPS = 6
 # Calls that run from one single answer; the rest are refused.
 MAX_CALLS_PER_REPLY = 3
@@ -69,7 +72,7 @@ class Step:
 
     tool: str
     arguments: dict
-    outcome: str  # 'ok', 'rejected' (ToolInputError) or 'repeated'
+    outcome: str  # 'ok', 'repeated', 'rejected' (ToolInputError) or 'questioned' (SecondLook)
     detail: str = ''
 
 
@@ -82,6 +85,7 @@ class Conversation:
     noted: int = 0  # and up to here, as notes
     notes: str = ''
     evidence: tools.Evidence = field(default_factory=tools.Evidence)
+    asked: Asked = field(default_factory=Asked)
     answers: dict = field(default_factory=dict)  # reads already done: key -> result
     proposed: set = field(default_factory=set)  # ids the person has already seen
 
@@ -110,6 +114,7 @@ def run_turn(text, model, toolbox, conversation=None):
     if said:
         conversation.starts.append(len(conversation.messages))
         conversation.messages.append({'role': 'user', 'content': said})
+        conversation.asked.listen(said)
         _converse(turn, model, toolbox, conversation)
     else:
         # Only orders to the assistant: nobody is asked, as in intake's «guard».
@@ -121,8 +126,9 @@ def run_turn(text, model, toolbox, conversation=None):
 def _converse(turn, model, toolbox, conversation):
     messages = conversation.messages
     budget = getattr(model, 'context_tokens', None)
+    limit = getattr(model, 'max_steps', MAX_STEPS)
     memory.compact(conversation, budget)
-    while turn.model_calls < MAX_STEPS:
+    while turn.model_calls < limit:
         turn.model_calls += 1
         try:
             reply = model.reply(memory.context(conversation, budget), tools.TOOLS)
@@ -137,7 +143,8 @@ def _converse(turn, model, toolbox, conversation):
         turn.prompt_tokens += reply.prompt_tokens
         turn.completion_tokens += reply.completion_tokens
         if not reply.tool_calls:
-            text = clean(redact(reply.text or '')[0], MESSAGE_MAX_CHARS, single_line=False)
+            text = plain(redact(reply.text or '')[0], conversation.evidence.workers)
+            text = clean(text, MESSAGE_MAX_CHARS, single_line=False)
             if not text:
                 turn.stop_reason = 'empty_answer'
                 return
@@ -173,9 +180,9 @@ def _names_unproposed(text, conversation):
     A list of workers in a message skips every check of a proposal, and the
     person cannot choose from it. Once proposed, the model may talk about them.
     """
-    plain = fold(text)
+    written = fold(text)
     return any(
-        worker_id not in conversation.proposed and fold(worker.name).rstrip('.') in plain
+        worker_id not in conversation.proposed and fold(worker.name).rstrip('.') in written
         for worker_id, worker in conversation.evidence.workers.items()
     )
 
@@ -187,10 +194,17 @@ def _run(turn, call, toolbox, conversation):
     try:
         arguments = tools.parse(call.name, call.arguments)
         if call.name == tools.PROPOSE:
-            turn.proposal = tools.build_proposal(arguments, evidence)
-            conversation.proposed.update(option.worker.id for option in turn.proposal.options)
+            turn.proposal = tools.build_proposal(
+                arguments, evidence, conversation.asked, second_look=turn.model_calls < MAX_STEPS,
+            )
+            shown = [option.worker.id for option in turn.proposal.options]
+            conversation.proposed.update(shown)
             turn.steps.append(Step(call.name, arguments, 'ok'))
-            return {'ok': 'La persona ya ve las opciones. No se ha creado ninguna solicitud.'}
+            return {
+                'ok': 'La persona ya ve las opciones. No se ha creado ninguna solicitud.',
+                'orden': shown,  # the code may have moved or left out some
+                'aviso': turn.proposal.notice,
+            }
         key = json.dumps([call.name, arguments], sort_keys=True)
         if key in conversation.answers:
             turn.steps.append(Step(call.name, arguments, 'repeated'))
@@ -198,13 +212,17 @@ def _run(turn, call, toolbox, conversation):
         if call.name == tools.SEARCH:
             workers = toolbox.search(**arguments)
             evidence.workers.update({worker.id: worker for worker in workers})
-            result = tools.workers_for_model(workers)
+            evidence.last_found = [worker.id for worker in workers] or evidence.last_found
+            result = tools.workers_for_model(workers, conversation.asked.quality)
         else:
-            worker = tools.known_worker(arguments['trabajador_id'], evidence)
-            evidence.reviews[worker.id] = toolbox.reviews(worker.id)
-            result = tools.reviews_for_model(worker, evidence.reviews[worker.id])
+            workers = [tools.known_worker(worker_id, evidence) for worker_id in arguments['trabajador_ids']]
+            evidence.reviews.update({worker.id: toolbox.reviews(worker.id) for worker in workers})
+            result = {
+                'trabajadores': [tools.reviews_for_model(worker, evidence.reviews[worker.id]) for worker in workers],
+            }
     except tools.ToolInputError as error:
-        turn.steps.append(Step(clean(call.name, 40), arguments, 'rejected', str(error)))
+        outcome = 'questioned' if isinstance(error, tools.SecondLook) else 'rejected'
+        turn.steps.append(Step(clean(call.name, 40), arguments, outcome, str(error)))
         return {'error': str(error)}
     conversation.answers[key] = result
     turn.steps.append(Step(call.name, arguments, 'ok'))

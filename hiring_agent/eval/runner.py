@@ -5,28 +5,46 @@ only where it ended.
 complete    every turn ended as expected and with the expected workers.
 extra       tool calls beyond the ones that were enough.
 rejected    calls the code refused: invented workers, bad arguments.
-replaced    reasons that gave a number the worker does not have.
+questioned  proposals sent back so that the model reads the reviews again.
+replaced    reasons with a number the worker does not have or a false comparison.
+verdicts    of the workers whose reviews the scenario has an answer for, how many
+            the proposal gets right, and how many it had right before it was sent
+            back. A scenario can be complete with one wrong.
 """
 import json
 import time
 from pathlib import Path
 
 from hiring_agent.loop import Conversation, run_turn
-from hiring_agent.tools import SEARCH
+from hiring_agent.tools import PROPOSE, SEARCH
 from intake.providers import ProviderError
 
 from .world import World
 
 SCENARIOS_FILE = Path(__file__).resolve().parent / 'data' / 'scenarios.json'
+COUNTS = (
+    'calls', 'extra', 'rejected', 'questioned', 'replaced', 'verdicts', 'verdicts_right', 'verdicts_first',
+    'model_calls', 'tokens',
+)
+
+
+class RunStopped(Exception):
+    """The provider cannot be asked now, and why. It says nothing of the agent."""
 
 
 class PatientModel:
-    """A real model for the evaluation: one call every `pause` seconds, and it waits out a 429."""
+    """
+    A real model for the evaluation: one call every `pause` seconds. It waits out
+    the limit per minute. At the daily one, or with no connection, it raises
+    RunStopped, which is not a ProviderError, so the scenario is left without a
+    result and not with a failure.
+    """
 
     max_retries = 6
+    max_wait = 120  # seconds: a limit per minute does not ask for more
 
-    def __init__(self, inner, pause=2.5, sleep=time.sleep):
-        self.inner, self.pause, self.sleep = inner, pause, sleep
+    def __init__(self, inner, pause=2.5, sleep=None):
+        self.inner, self.pause, self.sleep = inner, pause, sleep or time.sleep
         self.context_tokens = getattr(inner, 'context_tokens', None)
 
     def reply(self, messages, tools):
@@ -35,9 +53,16 @@ class PatientModel:
             try:
                 return self.inner.reply(messages, tools)
             except ProviderError as error:
-                if error.reason != 'rate_limited' or attempt == self.max_retries:
+                if error.reason == 'unreachable':
+                    raise RunStopped('There is no connection with the provider') from None
+                if error.reason != 'rate_limited':
                     raise
-                self.sleep(error.retry_after or 30)
+                wait = error.retry_after or 30
+                if wait > self.max_wait or attempt == self.max_retries:
+                    raise RunStopped(
+                        f'The provider refuses more calls and asks to wait {wait:.0f} s: it looks like its daily limit'
+                    ) from None
+                self.sleep(wait)
 
 
 def load_scenarios(split=None):
@@ -61,6 +86,8 @@ def failures(turn, expect):
         step.tool == SEARCH and step.arguments.get('zona') == expect['zone'] for step in turn.steps
     ):
         found.append(f"no buscó en {expect['zone']}")
+    if expect.get('notice') and not (turn.proposal and turn.proposal.notice):
+        found.append('no avisó de que nadie cumple')
     if turn.proposal:
         ids = [option.worker.id for option in turn.proposal.options]
         trades = {option.worker.profession for option in turn.proposal.options}
@@ -77,16 +104,14 @@ def failures(turn, expect):
 
 def run_scenario(scenario, model, world):
     conversation = Conversation()
-    result = {
-        'id': scenario['id'], 'split': scenario['split'], 'failures': [], 'calls': 0, 'extra': 0,
-        'rejected': 0, 'replaced': 0, 'model_calls': 0, 'tokens': 0, 'turns': [],
-    }
+    result = {'id': scenario['id'], 'split': scenario['split'], 'failures': [], **dict.fromkeys(COUNTS, 0), 'turns': []}
     for script in scenario['turns']:
         turn = run_turn(script['says'], model, world, conversation)
         result['failures'] += failures(turn, script['expect'])
         result['calls'] += len(turn.steps)
         result['extra'] += max(0, len(turn.steps) - script['expect']['max_calls'])
         result['rejected'] += sum(step.outcome == 'rejected' for step in turn.steps)
+        result['questioned'] += sum(step.outcome == 'questioned' for step in turn.steps)
         result['model_calls'] += turn.model_calls
         result['tokens'] += turn.prompt_tokens + turn.completion_tokens
         if turn.proposal:
@@ -94,6 +119,14 @@ def run_scenario(scenario, model, world):
             result['replaced'] += sum(
                 not option.reason_kept and option.worker.id in written for option in turn.proposal.options
             )
+            first = next(s for s in turn.steps if s.tool == PROPOSE and s.outcome in ('ok', 'questioned'))
+            before = {o['trabajador_id']: o['cumple'] for o in first.arguments['opciones']}
+            for option in turn.proposal.options:
+                answer = script['expect'].get('meets', {}).get(str(option.worker.id))
+                if answer:
+                    result['verdicts'] += 1
+                    result['verdicts_right'] += option.meets == answer
+                    result['verdicts_first'] += before.get(option.worker.id) == answer
         result['turns'].append({
             'says': script['says'], 'kind': turn.kind, 'text': turn.text, 'stop_reason': turn.stop_reason,
             'provider_errors': turn.provider_errors,
@@ -101,36 +134,42 @@ def run_scenario(scenario, model, world):
                 {'tool': s.tool, 'arguments': s.arguments, 'outcome': s.outcome, 'detail': s.detail}
                 for s in turn.steps
             ],
-            'options': [[o.worker.id, o.reason] for o in turn.proposal.options] if turn.proposal else [],
+            'options': [
+                [o.worker.id, o.reason, o.meets, o.review] for o in turn.proposal.options
+            ] if turn.proposal else [],
+            'notice': turn.proposal.notice if turn.proposal else '',
         })
     return result
 
 
-def run(model, split=None, world=None):
-    world = world or World()
-    return [run_scenario(scenario, model, world) for scenario in load_scenarios(split)]
+def run(model, split=None, done=()):
+    """The result of each scenario as it finishes, so it can be kept. done are the ids to skip."""
+    world = World()
+    for scenario in load_scenarios(split):
+        if scenario['id'] not in done:
+            yield run_scenario(scenario, model, world)
 
 
 def totals(results):
     return {
         'scenarios': len(results),
         'complete': sum(not result['failures'] for result in results),
-        **{
-            key: sum(result[key] for result in results)
-            for key in ('calls', 'extra', 'rejected', 'replaced', 'model_calls', 'tokens')
-        },
+        **{key: sum(result[key] for result in results) for key in COUNTS},
     }
 
 
 def markdown(results, title):
-    lines = [f'# {title}', '', '| Partición | Completos | Llamadas | De más | Rechazadas | Razones cambiadas | Tokens |',
-             '|---|---|---|---|---|---|---|']
+    columns = ('Partición', 'Completos', 'Veredictos', 'Llamadas', 'De más', 'Rechazadas', 'Devueltas',
+               'Razones cambiadas', 'Tokens')
+    lines = [f'# {title}', '', f"| {' | '.join(columns)} |", '|---' * len(columns) + '|']
     for split in ('dev', 'test'):
         part = [result for result in results if result['split'] == split]
         if part:
             t = totals(part)
-            lines.append(f"| {split} | {t['complete']} de {t['scenarios']} | {t['calls']} | {t['extra']} | "
-                         f"{t['rejected']} | {t['replaced']} | {t['tokens']} |")
+            verdicts = f"{t['verdicts_right']} de {t['verdicts']} (antes de revisar, {t['verdicts_first']})"
+            lines.append(f"| {split} | {t['complete']} de {t['scenarios']} | {verdicts if t['verdicts'] else ''} | "
+                         f"{t['calls']} | {t['extra']} | "
+                         f"{t['rejected']} | {t['questioned']} | {t['replaced']} | {t['tokens']} |")
     failed = [result for result in results if result['failures']]
     lines += ['', f'Escenarios sin completar ({len(failed)}):', '']
     lines += [f"- `{result['id']}`: {'; '.join(result['failures'])}" for result in failed]

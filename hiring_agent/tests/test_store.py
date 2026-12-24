@@ -9,13 +9,13 @@ from django.core.management import call_command
 from django.test import TestCase
 from django.utils import timezone
 
-from hiring_agent import memory, store
+from hiring_agent import memory, store, tools
 from hiring_agent.eval.memory import load, replay
 from hiring_agent.eval.world import World
 from hiring_agent.loop import run_turn
 from hiring_agent.models import AgentConversation, AgentMessage
 
-from .test_loop import SEARCH_PLUMBER, ScriptedModel, propose
+from .test_loop import SEARCH_PLUMBER, ScriptedModel, call, propose
 
 
 class StoreTests(TestCase):
@@ -38,7 +38,8 @@ class StoreTests(TestCase):
 
     def test_it_comes_back_as_it_was_after_every_message(self):
         """Also when the old turns have become notes: the budget here makes it happen many times."""
-        turns = [turn for item in load() for turn in item['turns']][:25]
+        # All of one person, as here: what they ask for adds up (load marks where each conversation starts).
+        turns = [{**turn, 'first': False} for item in load() for turn in item['turns']][:25]
         for script in turns:
             with self.take() as conversation:
                 replay([script], World(), conversation, context_tokens=1_600)
@@ -49,6 +50,24 @@ class StoreTests(TestCase):
         self.assertGreater(again.noted, 0)
         self.assertEqual(self.row.messages.count(), len(again.messages) - 1)
         self.assertEqual(self.row.messages.last().turn, len(turns))
+
+    def test_what_was_asked_for_and_what_was_doubted_count_in_the_next_message(self):
+        """Without the first, the proposal would not be checked; without the second, the same doubt would go back again."""
+        doubtful = call(tools.PROPOSE, descripcion='Arreglar una lámpara', opciones=[
+            {'trabajador_id': 201, 'razon': '', 'cumple': 'si', 'prueba': 'Encontró el corto en diez minutos'},
+        ])
+        search = call(tools.SEARCH, consulta='lámpara', oficio='ELECTRICIAN')
+        reviews = call(tools.REVIEWS, trabajador_ids=[201])
+        with self.take() as conversation:
+            model = ScriptedModel(search, reviews, doubtful, '¿Es urgente?')
+            turn = run_turn('Quiero un electricista puntual de 4,5 estrellas', model, World(), conversation)
+            self.assertEqual(turn.steps[-1].outcome, 'questioned')
+            found = conversation.evidence.last_found
+        with self.take() as conversation:
+            self.assertEqual((conversation.asked.quality, conversation.asked.minimum), ('puntualidad', 4.5))
+            self.assertEqual((len(found), conversation.evidence.last_found), (3, found))
+            turn = run_turn('Sí, es urgente', ScriptedModel(doubtful), World(), conversation)
+        self.assertEqual((turn.kind, turn.proposal.options[0].meets), ('proposal', 'si'))
 
     def test_one_message_at_a_time(self):
         with self.take() as conversation:

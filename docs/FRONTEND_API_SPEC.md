@@ -1375,7 +1375,7 @@ POST /api/agent/conversations/{id}/messages/
 
 ```json
 {
-  "text": "Se me tapó el sanitario del baño"
+  "text": "Se me tapó el sanitario del baño y quiero un plomero puntual"
 }
 ```
 
@@ -1400,9 +1400,13 @@ POST /api/agent/conversations/{id}/messages/
         },
         "reason": "Es el mejor calificado, con 4,8",
         "reason_kept": true,
-        "available": true
+        "available": true,
+        "meets": true,
+        "review": "Llegó a la hora exacta y resolvió la fuga rápido."
       }
-    ]
+    ],
+    "quality": "punctuality",
+    "notice": ""
   },
   "source": "model",
   "fallback_reason": ""
@@ -1413,6 +1417,10 @@ POST /api/agent/conversations/{id}/messages/
 - `worker.id` es el del perfil de trabajador, el mismo de la búsqueda (5.1) y de las órdenes. `average_rating`, `hourly_rate`, `years_experience` y `distance_km` pueden venir en `null`: sin reseñas, sin tarifa, sin años declarados o sin una zona en la conversación.
 - `reason`: por qué encaja, en una frase. Sus cifras están comprobadas con los datos del trabajador.
 - `reason_kept`: `true` si esa frase la escribió el modelo. Con `false` solo repite los datos de `worker`: pasa siempre con las reglas, y cuando una cifra del modelo no era la del trabajador.
+- `quality`: lo que la persona pidió y solo cuentan las reseñas: `punctuality`, `cleanliness`, `manners` u `honesty`. Vacío si no pidió nada de eso. Vale para el resto de la conversación, hasta que pida otra cosa de la lista.
+- `meets`: si ese trabajador la cumple, según sus reseñas. `null` es que no lo dicen, o que no hay `quality`. Primero salen los `true`, después los `null` y al final los `false`.
+- `review`: la reseña en la que se basa ese `true` o ese `false`, hasta 300 caracteres; vacía con `null`. La lee un modelo (o unas listas de palabras, con las reglas) y se puede equivocar, así que conviene enseñarla. Puede traer datos tapados (`[teléfono]`).
+- `notice`: una frase para la persona, en español, cuando nadie cumple `quality` o nadie llega a las estrellas que pidió. Vacía si no hay nada que avisar.
 - `source`: `model`, `rules` (contestaron las reglas, sin modelo) o `guard` (no se le preguntó a nadie, y ni el mensaje ni la respuesta se guardan en la conversación). Hay dos casos de `guard`: el mensaje solo traía órdenes para el asistente, o la conversación ya tiene 50 mensajes de la persona y `text` pide empezar otra.
 - `fallback_reason`: por qué contestaron las reglas; vacío en los otros casos. A los valores de 5.5 se añaden `person_limit` (la cuenta gastó sus mensajes con el modelo de las últimas 24 horas), `step_limit` (el modelo no terminó) y `too_long` (la petición no cabe en el modelo).
 
@@ -1427,14 +1435,14 @@ La conversación como la vio la persona, en orden. El cuerpo es el del 201, con 
 ```json
 {
   "messages": [
-    {"role": "client", "kind": "message", "text": "Se me tapó el sanitario del baño", "proposal": null},
-    {"role": "agent", "kind": "proposal", "text": "", "proposal": {"description": "...", "options": ["..."]}}
+    {"role": "client", "kind": "message", "text": "Se me tapó el sanitario del baño y quiero un plomero puntual", "proposal": null},
+    {"role": "agent", "kind": "proposal", "text": "", "proposal": {"description": "...", "options": ["..."], "quality": "punctuality", "notice": ""}}
   ]
 }
 ```
 
 - Los mensajes de la persona vuelven como se guardaron: con los teléfonos, correos, enlaces, direcciones y documentos que se reconocen tapados (`[teléfono]`), y sin las frases que daban órdenes al asistente. Un nombre o una dirección escrita de otra forma se quedan (`docs/AGENT_API.md`, «Lo que se guarda»).
-- Las opciones de una propuesta vieja salen con los datos de hoy, y `reason_kept` pasa a `false` si la razón tenía una cifra que cambió. Con `available: false`, esa persona ya no puede recibir solicitudes. Si su cuenta se borró no sale, así que `options` puede quedar vacía.
+- Las opciones de una propuesta vieja salen con los datos de hoy, y `reason_kept` pasa a `false` si la razón tenía una cifra que cambió. Con `available: false`, esa persona ya no puede recibir solicitudes. Si su cuenta se borró no sale, así que `options` puede quedar vacía. El orden, `quality`, `meets`, `review` y `notice` son los de aquel día.
 - `busy: true`: se está contestando un mensaje, que aún no está en `messages`.
 
 ```http
@@ -1451,7 +1459,7 @@ DELETE /api/agent/conversations/{id}/
 - `409 Conflict`: `{"detail": "...", "code": "busy"}`. Se está contestando otro mensaje de esa conversación, por ejemplo en otra pestaña. `detail` se le puede enseñar a la persona.
 - `429 Too Many Requests`: más de 10 peticiones `POST` del agente por minuto.
 
-Sugerencias para la interfaz: mientras llega la respuesta, bloquear el envío y decir que puede tardar. A quien escribe deprisa le puede tardar unos 30 segundos, porque el agente espera a que vuelva a haber cuota del modelo. Si la petición se corta (tiempo agotado, sin red), no repetir el mensaje: leer la conversación hasta que `busy` sea `false`, porque la respuesta se guarda igual. Con `source: "rules"`, decir que es una búsqueda simple.
+Sugerencias para la interfaz: mientras llega la respuesta, bloquear el envío y decir que puede tardar. A quien escribe deprisa le puede tardar unos 30 segundos, porque el agente espera a que vuelva a haber cuota del modelo. Si la petición se corta (tiempo agotado, sin red), no repetir el mensaje: leer la conversación hasta que `busy` sea `false`, porque la respuesta se guarda igual. Con `source: "rules"`, decir que es una búsqueda simple. Con `notice`, enseñarlo antes que las opciones.
 
 ---
 

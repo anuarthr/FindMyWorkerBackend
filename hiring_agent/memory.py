@@ -124,6 +124,9 @@ def without_results(conversation, start, end):
         if name == tools.PROPOSE:
             # The figures of the data: the reason that the model gave may have been replaced (tools.build_proposal).
             result = {'ok': SEEN, 'opciones': [_worker_line(conversation, worker) for worker in _proposed(arguments)]}
+            notice = notice_of(messages[position])
+            if notice:
+                result['aviso'] = notice
         messages[position] = {**messages[position], 'content': json.dumps(result, ensure_ascii=False)}
     return messages[start:]
 
@@ -142,19 +145,30 @@ def past_calls(messages, start):
     """
     (position of its result, name, arguments) of each call that ran. The results come after it, in its order (loop.py).
 
-    A refused call is not here: its error stays in the log, or the call would seem good.
+    A refused call is not here: its error stays in the log, or the call would seem good. The options
+    of a proposal are the ones that the person saw and in that order: the code may have moved them or
+    left some out (tools.build_proposal).
     """
     calls = []
     for position in range(start, len(messages)):
         for offset, call in enumerate(messages[position].get('tool_calls') or (), start=1):
-            if 'error' in json.loads(messages[position + offset]['content']):
+            result, name = json.loads(messages[position + offset]['content']), call['function']['name']
+            if 'error' in result:
                 continue
             try:
-                arguments = tools.parse(call['function']['name'], call['function']['arguments'])
+                arguments = tools.parse(name, call['function']['arguments'])
             except tools.ToolInputError:  # it ran in another version of the code (store.py)
                 continue
-            calls.append((position + offset, call['function']['name'], arguments))
+            if name == tools.PROPOSE and 'orden' in result:
+                written = {option['trabajador_id']: option for option in arguments['opciones']}
+                arguments['opciones'] = [written[worker_id] for worker_id in result['orden'] if worker_id in written]
+            calls.append((position + offset, name, arguments))
     return calls
+
+
+def notice_of(result):
+    """What a proposal that ran warned the person of, out of the message with its result."""
+    return json.loads(result['content']).get('aviso', '')
 
 
 def _story(conversation, until):
@@ -185,8 +199,8 @@ def _call_line(name, arguments):
         order = ', '.join(map(str, ids))
         return f'- Propusiste a {order}, en ese orden, para: «{_quote(arguments["descripcion"])}»', ids
     if name == tools.REVIEWS:
-        worker_id = arguments['trabajador_id']
-        return f'- Leíste las reseñas de {worker_id}.', [worker_id]
+        ids = arguments['trabajador_ids']
+        return f'- Leíste las reseñas de {", ".join(map(str, ids))}.', ids
     # Of a search, only the conditions: the person gave them, and they are data here.
     conditions = [f'{key} {arguments[key]}' for key in ('zona', 'calificacion_minima') if arguments[key]]
     trade = arguments['oficio'] or 'trabajadores'

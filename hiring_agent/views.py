@@ -97,8 +97,8 @@ class MessagesView(AgentView):
     Body: {"text": "Se me tapó el sanitario"} (1 to 1000 characters).
 
     200: {"kind": "message" | "proposal", "text", "proposal": null | {"description", "options":
-          [{"worker": {...}, "reason", "reason_kept", "available"}]}, "source": "model" | "rules" | "guard",
-          "fallback_reason"}
+          [{"worker": {...}, "reason", "reason_kept", "available", "meets", "review"}], "quality", "notice"},
+          "source": "model" | "rules" | "guard", "fallback_reason"}
     409: {"detail", "code": "busy"}, when another message of the conversation is being answered.
 
     A proposal creates nothing. The person chooses, and the order is created as always, in

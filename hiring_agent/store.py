@@ -23,6 +23,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.utils import timezone
 
+from .asked import Asked
 from .loop import Conversation
 from .models import AgentConversation, AgentMessage
 from .tools import Evidence, Review, Worker
@@ -118,6 +119,8 @@ def _read(row):
             conversation.starts.append(position)
             last = number
         conversation.messages.append(body)
+    # Not kept apart: it is in what the person wrote.
+    conversation.asked = Asked.of(conversation.messages[position]['content'] for position in conversation.starts)
     conversation.evidence, conversation.proposed = _evidence_in(row.evidence)
     return conversation
 
@@ -134,6 +137,8 @@ def _evidence_out(conversation):
             str(worker_id): [[review.rating, review.comment] for review in reviews]
             for worker_id, reviews in evidence.reviews.items()
         },
+        'last_found': evidence.last_found,
+        'questioned': sorted(map(list, evidence.questioned)),
         'proposed': sorted(conversation.proposed),
     }
 
@@ -151,4 +156,8 @@ def _evidence_in(data):
         int(worker_id): [Review(rating, comment) for rating, comment in values]
         for worker_id, values in data.get('reviews', {}).items()
     }
-    return Evidence(workers=workers, reviews=reviews), set(data.get('proposed', ()))
+    evidence = Evidence(
+        workers=workers, reviews=reviews, last_found=data.get('last_found', []),
+        questioned=set(map(tuple, data.get('questioned', ()))),
+    )
+    return evidence, set(data.get('proposed', ()))

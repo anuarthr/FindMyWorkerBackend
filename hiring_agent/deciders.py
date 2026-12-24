@@ -14,7 +14,10 @@ from intake.providers import OpenAICompatibleProvider, ProviderError
 from intake.rules import interpret_with_rules
 from mcp_server.untrusted import fold
 from mcp_server.zones import ZONES
+from orders.review_aspects.aspects import BAD, GOOD
+from orders.review_aspects.rules import read
 
+from .asked import Asked
 from .loop import Reply, ToolCall
 from .memory import CONTEXT_TOKENS
 from .tools import (
@@ -23,8 +26,14 @@ from .tools import (
     MAX_OPTIONS,
     PROPOSE,
     QUERY_MAX_CHARS,
+    REVIEWS,
     SEARCH,
+    is_shown,
 )
+
+
+# A sentence with its ending. The point of «4.5» does not end one.
+_SENTENCE = re.compile(r'(?:[^.!?\n]|\.(?=\d))+[.!?\n]*')
 
 
 class ToolCallingModel(OpenAICompatibleProvider):
@@ -63,39 +72,76 @@ class ToolCallingModel(OpenAICompatibleProvider):
         )
 
 
-_STARS = re.compile(r'(\d(?:[.,]\d)?)\s*(?:estrellas?|de calificacion)')
-
-
 class RulesModel:
-    """Two fixed steps, search and propose. It never reads reviews and asks only when the text is too short."""
+    """
+    Fixed steps: search and propose, with the reviews in between when the person
+    asked for something only they tell; the word lists of orders/review_aspects
+    say who meets it. It asks only when the text is too short.
+    """
 
     def reply(self, messages, tools):
-        said = ' '.join(message['content'] for message in messages if message['role'] == 'user')
-        last = messages[-1]
+        texts = [message['content'] for message in messages if message['role'] == 'user']
+        # Message by message, as the loop does: the proposal is checked against what it heard.
+        said, asked, last = ' '.join(texts), Asked.of(texts), messages[-1]
         if len(said) < DESCRIPTION_MIN_CHARS:
             return Reply(text='Cuéntame un poco más: ¿qué hay que arreglar o hacer?')
         if last['role'] == 'user':
-            return self._call(SEARCH, self._search(said))
+            return self._call(SEARCH, self._search(said, asked.minimum))
         workers = json.loads(last['content']).get('trabajadores', [])[:MAX_OPTIONS]
         if not workers:
             return Reply(text='No encontré a nadie para eso. Prueba a contarlo con otras palabras.')
+        if asked.quality and 'resenas' not in workers[0]:
+            return self._call(REVIEWS, {'trabajador_ids': [worker['trabajador_id'] for worker in workers]})
         return self._call(PROPOSE, {
-            # An empty reason makes the code write the worker's facts (tools.build_proposal).
-            'descripcion': said[:DESCRIPTION_MAX_CHARS],
-            'opciones': [{'trabajador_id': worker['trabajador_id'], 'razon': ''} for worker in workers],
+            'descripcion': self._draft(messages) or said[:DESCRIPTION_MAX_CHARS],
+            'opciones': [
+                # An empty reason makes the code write the worker's facts (tools.build_proposal).
+                {'trabajador_id': worker['trabajador_id'], 'razon': '', **self.verdict(worker, asked.quality)}
+                for worker in workers
+            ],
         })
 
     @staticmethod
-    def _search(said):
+    def verdict(worker, quality):
+        """What the lists read in the reviews. One bad review weighs more than the good ones."""
+        if not quality:
+            return {}
+        comments = [review['comentario'] for review in worker['resenas']]
+        for label, meets in ((BAD, 'no'), (GOOD, 'si')):
+            for comment in comments:
+                if read(comment)[quality].label == label:
+                    return {'cumple': meets, 'prueba': comment}
+        return {'cumple': 'sin_datos'}
+
+    @staticmethod
+    def _draft(messages):
+        """
+        The job, in the person's words. Once they have seen options, what they ask is for the
+        assistant, and not for the worker who will read it. Empty if nothing useful is left.
+        """
+        parts, seen = [], False
+        for message in messages:
+            if message['role'] == 'user':
+                text = message['content']
+                if seen:
+                    text = ''.join(sentence for sentence in _SENTENCE.findall(text) if '?' not in sentence).strip()
+                if text:
+                    parts.append(text if text[-1] in '.!?…' else f'{text}.')
+            elif is_shown(message):
+                seen = True
+        draft = ' '.join(parts)[:DESCRIPTION_MAX_CHARS]
+        return draft if len(draft) >= DESCRIPTION_MIN_CHARS else ''
+
+    @staticmethod
+    def _search(said, minimum):
         plain = fold(said)
         profession = interpret_with_rules(said)['profession']
         zone = next((key for key, zone in ZONES.items() if fold(zone[2]).removeprefix('el ') in plain), None)
-        stars = _STARS.search(plain)
         return {
             'consulta': said[:QUERY_MAX_CHARS],
             'oficio': None if profession == 'OTHER' else profession,
             'zona': zone,
-            'calificacion_minima': min(float(stars.group(1).replace(',', '.')), 5.0) if stars else None,
+            'calificacion_minima': minimum,
         }
 
     @staticmethod
