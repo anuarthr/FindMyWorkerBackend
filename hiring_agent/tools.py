@@ -90,6 +90,8 @@ class Worker:
     years: int | None = None
     distance_km: float | None = None
     bio: str = ''
+    # An invented account of the demo. It is for the person: the model does not read it.
+    is_demo: bool = False
 
     @property
     def name(self):

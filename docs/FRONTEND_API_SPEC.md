@@ -1400,7 +1400,8 @@ POST /api/agent/conversations/{id}/messages/
           "average_rating": 4.8,
           "hourly_rate": 45000.0,
           "years_experience": 12,
-          "distance_km": null
+          "distance_km": null,
+          "is_demo": false
         },
         "reason": "Es el mejor calificado, con 4,8",
         "reason_kept": true,
@@ -1419,6 +1420,7 @@ POST /api/agent/conversations/{id}/messages/
 
 - `kind`: `message` (el agente pregunta o contesta: está en `text`, con saltos de línea, y `proposal` es `null`) o `proposal` (de una a tres opciones, de la mejor a la peor, y `text` vacío).
 - `worker.id` es el del perfil de trabajador, el mismo de la búsqueda (5.1) y de las órdenes. `average_rating`, `hourly_rate`, `years_experience` y `distance_km` pueden venir en `null`: sin reseñas, sin tarifa, sin años declarados o sin una zona en la conversación.
+- `worker.is_demo`: ese perfil es inventado y sirve de ejemplo, como en `user`. El modelo no lo sabe ni elige por eso, así que hay que decirlo al lado de la opción: desde ahí se contrata sin pasar por la ficha.
 - `reason`: por qué encaja, en una frase. Sus cifras están comprobadas con los datos del trabajador.
 - `reason_kept`: `true` si esa frase la escribió el modelo. Con `false` solo repite los datos de `worker`: pasa siempre con las reglas, y cuando una cifra del modelo no era la del trabajador.
 - `quality`: lo que la persona pidió y solo cuentan las reseñas: `punctuality`, `cleanliness`, `manners` u `honesty`. Vacío si no pidió nada de eso. Vale para el resto de la conversación, hasta que pida otra cosa de la lista.
