@@ -128,6 +128,22 @@ class LoopTests(SimpleTestCase):
         turn = self.turn('Marta P. cobra menos.', 'Puedo proponerte otra opción.', says='¿Y otra?', conversation=self.conversation)
         self.assertEqual((turn.steps[0].outcome, turn.text), ('rejected', 'Puedo proponerte otra opción.'))
 
+    def test_what_the_person_reads_has_no_marks_nor_numbers_of_the_model(self):
+        turn = self.turn(SEARCH_PLUMBER, propose(
+            (102, '**Tarifa más baja** que el trabajador_id 101'), (101, ''), description='**Destapar** el sanitario',
+        ))
+        option = turn.proposal.options[0]
+        self.assertEqual((option.reason, option.reason_kept), ('Tarifa más baja que Carlos R.', True))
+        self.assertEqual(turn.proposal.description, 'Destapar el sanitario')
+        said = '**Marta P.** (trabajador_id 102) cobra menos.'
+        turn = self.turn(said, says='¿Quién cobra menos?', conversation=self.conversation)
+        self.assertEqual(turn.text, 'Marta P. cobra menos.')
+        # The log has what the person read: it is what they are shown when they come back.
+        self.assertEqual(self.conversation.messages[-1]['content'], turn.text)
+        # A number is a name, and it does not skip the check of the names.
+        turn = self.turn('Te sirve el trabajador_id 103.', '¿Busco más?', says='¿Y otro?', conversation=self.conversation)
+        self.assertEqual((turn.steps[0].outcome, turn.text), ('rejected', '¿Busco más?'))
+
     def test_a_quality_needs_the_reviews_and_puts_first_who_meets_it(self):
         """The failure of d06: a punctual plumber was asked for and the late one came first."""
         verdicts = [

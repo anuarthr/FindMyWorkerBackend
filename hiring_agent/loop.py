@@ -32,6 +32,7 @@ from mcp_server.untrusted import clean, fold
 
 from . import memory, tools
 from .asked import Asked
+from .plain import plain
 from .prompts import SYSTEM_PROMPT
 
 # Calls to the model in one turn. The longest path without a mistake is four:
@@ -142,7 +143,8 @@ def _converse(turn, model, toolbox, conversation):
         turn.prompt_tokens += reply.prompt_tokens
         turn.completion_tokens += reply.completion_tokens
         if not reply.tool_calls:
-            text = clean(redact(reply.text or '')[0], MESSAGE_MAX_CHARS, single_line=False)
+            text = plain(redact(reply.text or '')[0], conversation.evidence.workers)
+            text = clean(text, MESSAGE_MAX_CHARS, single_line=False)
             if not text:
                 turn.stop_reason = 'empty_answer'
                 return
@@ -178,9 +180,9 @@ def _names_unproposed(text, conversation):
     A list of workers in a message skips every check of a proposal, and the
     person cannot choose from it. Once proposed, the model may talk about them.
     """
-    plain = fold(text)
+    written = fold(text)
     return any(
-        worker_id not in conversation.proposed and fold(worker.name).rstrip('.') in plain
+        worker_id not in conversation.proposed and fold(worker.name).rstrip('.') in written
         for worker_id, worker in conversation.evidence.workers.items()
     )
 

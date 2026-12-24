@@ -36,6 +36,7 @@ from orders.review_aspects.aspects import BAD, NONE
 from orders.review_aspects.rules import read
 
 from .asked import MEANING, Asked
+from .plain import plain
 
 SEARCH = 'buscar_trabajadores'
 REVIEWS = 'ver_resenas_trabajadores'
@@ -262,7 +263,8 @@ _OPTION_KEYS = {'trabajador_id', 'razon', 'cumple', 'prueba'}
 
 
 def _parse_proposal(arguments):
-    description = clean(redact(_string(arguments['descripcion'], 'descripcion'))[0], DESCRIPTION_MAX_CHARS)
+    description = plain(redact(_string(arguments['descripcion'], 'descripcion'))[0])
+    description = clean(description, DESCRIPTION_MAX_CHARS)
     if len(description) < DESCRIPTION_MIN_CHARS:
         raise ToolInputError(f'descripcion debe tener al menos {DESCRIPTION_MIN_CHARS} caracteres.')
     options = arguments['opciones']
@@ -350,7 +352,7 @@ def options_shown(chosen, evidence, verdicts):
     """
     workers, options = [worker for worker, _ in chosen], []
     for worker, written in chosen:
-        reason = written['razon']
+        reason = plain(written['razon'], evidence.workers)
         kept = (
             bool(reason) and is_grounded(reason, worker, evidence.reviews.get(worker.id))
             and compares_well(reason, worker, workers)
@@ -504,9 +506,9 @@ _COMPARISONS = [
 
 def compares_well(reason, worker, shown):
     """«La más barata» only of who is, among the options the person sees. A tie counts."""
-    plain = fold(reason)
+    said = fold(reason)
     for pattern, attribute, best in _COMPARISONS:
-        if pattern.search(plain):
+        if pattern.search(said):
             values = [value for value in (getattr(other, attribute) for other in shown) if value is not None]
             if not values or getattr(worker, attribute) != best(values):
                 return False
