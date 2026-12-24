@@ -238,8 +238,8 @@ python manage.py test mcp_server
   en las dos versiones del protocolo y solicitudes repetidas).
 - `test_untrusted_text.py`: limpieza y detector, con la batería de ataques en seis disfraces
   (tal cual, anchos cero, ancho completo, mayúsculas, sin tildes y controles bidireccionales) y
-  70 textos legítimos (los de `benign_texts.json`, las 46 bios de `users/search_eval` y las 3 de
-  `seed_demo`) que no deben marcarse.
+  111 textos legítimos (los 21 de `benign_texts.json`, las 46 bios de `users/search_eval`, y las 14
+  bios y 30 reseñas de la demo) que no deben marcarse.
 - `test_integration.py`: el servidor contra la API real en la base de pruebas.
 - `test_scripted_tasks.py`: las quince tareas.
 
