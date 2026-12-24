@@ -476,6 +476,8 @@ GET /api/workers/?profession=PLUMBER&min_rating=4.0&page=1&page_size=20
 
 La lista no trae porcentaje de coincidencia, tampoco con `search`: el único es el `recommendation_score` de la búsqueda semántica (5.1).
 
+De cada trabajador, `user` trae `id`, `first_name`, `last_name`, `role`, `avatar`, `city`, `state`, `country` e `is_demo`, aquí, en la ficha (3.2) y en la búsqueda (5.1). El correo, el teléfono, la dirección y el código postal solo los reciben su dueño (`/api/workers/me/` y `/api/users/me/`) y los administradores (`/api/admin/workers/`).
+
 **Response (200 OK):**
 
 ```json
@@ -511,7 +513,7 @@ La lista no trae porcentaje de coincidencia, tampoco con `search`: el único es 
 GET /api/workers/{id}/
 ```
 
-**Público**
+**Requiere autenticación:** ✅ (Cualquier rol)
 
 **Response (200 OK):** Mismo formato que item en lista
 
@@ -1018,7 +1020,6 @@ POST /api/users/workers/recommend/
       "id": 1,
       "user": {
         "id": 45,
-        "email": "juan@example.com",
         "first_name": "Juan",
         "last_name": "Pérez",
         "role": "WORKER",

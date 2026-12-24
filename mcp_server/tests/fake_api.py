@@ -32,7 +32,10 @@ def worker_payload(
     lat: float | None = 11.2435,
     lng: float | None = -74.2005,
 ) -> dict[str, Any]:
-    """Shape of WorkerProfileSerializer (GET /api/workers/{id}/)."""
+    """
+    Shape of WorkerProfileSerializer (GET /api/workers/{id}/), plus contact data. The API does
+    not send it to a client account; here it does, to see that the server would not repeat it.
+    """
     return {
         "id": worker_id,
         "user": {

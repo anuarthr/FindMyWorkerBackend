@@ -158,7 +158,7 @@ def worker_reviews(request, worker_id):
     # Prepare worker data for response
     worker_data = {
         'id': str(worker.id),
-        'name': f"{worker.user.first_name} {worker.user.last_name}".strip() or worker.user.email,
+        'name': f"{worker.user.first_name} {worker.user.last_name}".strip(),
         'profession': worker.get_profession_display(),
         'average_rating': str(worker.average_rating),
         'total_reviews': queryset.count()

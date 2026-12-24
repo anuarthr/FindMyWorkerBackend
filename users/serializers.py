@@ -37,6 +37,18 @@ class CurrentUserSerializer(UserSerializer):
         fields = UserSerializer.Meta.fields + ['is_staff']
         read_only_fields = UserSerializer.Meta.read_only_fields + ['is_staff']
 
+
+class PublicUserSerializer(serializers.ModelSerializer):
+    """
+    Lo que ve de otra persona quien solo tiene una cuenta: ni correo, ni teléfono, ni
+    dirección, ni código postal. Es una lista de lo que se puede enseñar: un campo nuevo de
+    User no sale hasta que se escriba aquí.
+    """
+    class Meta:
+        model = User
+        fields = ['id', 'first_name', 'last_name', 'role', 'avatar', 'city', 'state', 'country', 'is_demo']
+        read_only_fields = fields
+
 class UserRegistrationSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, style={'input_type': 'password'})
     role = serializers.ChoiceField(choices=SELF_REGISTRATION_ROLES, default=User.Role.CLIENT)
@@ -111,7 +123,7 @@ class WorkerProfileUpdateSerializer(serializers.ModelSerializer):
         return instance
 
 class WorkerProfileSerializer(serializers.ModelSerializer):
-    user = UserSerializer(read_only=True)
+    user = PublicUserSerializer(read_only=True)
     latitude = serializers.SerializerMethodField()
     longitude = serializers.SerializerMethodField()
 
@@ -136,6 +148,12 @@ class WorkerProfileSerializer(serializers.ModelSerializer):
 
     def get_longitude(self, obj):
         return obj.location.x if obj.location else None
+
+
+class WorkerProfileWithContactSerializer(WorkerProfileSerializer):
+    """El perfil con los datos de contacto: para su dueño y para quien lo aprueba."""
+    user = UserSerializer(read_only=True)
+
 
 class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
     default_error_messages = {
@@ -274,7 +292,7 @@ class WorkerRecommendationSerializer(serializers.ModelSerializer):
     para análisis avanzado.
     """
     
-    user = UserSerializer(read_only=True)
+    user = PublicUserSerializer(read_only=True)
     latitude = serializers.SerializerMethodField()
     longitude = serializers.SerializerMethodField()
     
