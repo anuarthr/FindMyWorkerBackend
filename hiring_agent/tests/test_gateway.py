@@ -14,7 +14,7 @@ from ai_gateway.routes import Route
 from ai_gateway.tests.helpers import Clock, deployment
 from ai_gateway.tests.helpers import call as past_call
 from ai_gateway.tokens import CHARS_PER_TOKEN
-from hiring_agent import gateway, memory, store, tools
+from hiring_agent import memory, store, tools
 from hiring_agent.deciders import ToolCallingModel
 from hiring_agent.eval.memory import load, replay
 from hiring_agent.eval.world import World
@@ -201,32 +201,6 @@ class TurnTests(SimpleTestCase):
         self.assertByTheRules(self.turn(long, says(PROPOSE), tokens_per_minute=8_000), 'cooling_down', 1)
         self.assertEqual(self.lasted, 21)
 
-    def test_it_does_not_wait_for_the_day_or_for_a_model_that_fails(self):
-        for reason, calls in {
-            'daily_limit': [past_call('a', ago=86_390) for _ in range(5)],
-            'cooling_down': [past_call('a', ago=50, outcome='timeout') for _ in range(3)],
-        }.items():
-            with self.subTest(reason):
-                self.setUp()
-                self.ledger.calls = calls
-                self.assertByTheRules(self.turn(says(SEARCH_PLUMBER), requests_per_day=5), reason, 0)
-                self.assertEqual(self.lasted, 0)
-
-    def test_only_one_turn_waits_at_a_time(self):
-        """The others would wait for the same room, so the rules answer them at once."""
-        for busy, reason, lasted in ((True, 'cooling_down', 0), (False, '', 22), (False, '', 22)):
-            with self.subTest(busy=busy):
-                self.setUp()
-                self.ledger.calls = [past_call('a', ago=40, input_tokens=7_900)]
-                if busy:
-                    self.assertTrue(gateway._waiting.acquire(blocking=False))
-                try:
-                    self.turn(says(SEARCH_PLUMBER), says(PROPOSE), tokens_per_minute=8_000)
-                finally:
-                    if busy:
-                        gateway._waiting.release()
-                self.assertEqual((self.decider.reason, self.lasted), (reason, lasted))
-
     def test_the_rules_only_read_what_the_person_said(self):
         """The warnings of the application and its notes also go as the person's turn."""
         self.turn(says(SEARCH_PLUMBER), says(PROPOSE))
@@ -309,7 +283,7 @@ class MinuteTests(SimpleTestCase):
         fit = sum(fits for fits, _ in turns)
         self.assertGreaterEqual(fit / len(turns), 0.9, f'{fit} of {len(turns)}')
         self.assertLessEqual(max(lasted for _, lasted in turns), MODEL_SECONDS)
-        # Without waiting they would be one of each three.
+        # Without waiting, one of each three loses it.
         self.assertLess(sum(fits for fits, _ in self.turns(seconds=20, waits=False)), fit)
 
 

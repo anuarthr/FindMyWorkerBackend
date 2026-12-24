@@ -374,7 +374,7 @@ class WithTheModelTests(AgentTestCase):
         def wait(seconds):
             ModelCall.objects.update(started_at=F('started_at') - timedelta(seconds=seconds))
 
-        with mock.patch('hiring_agent.gateway.time.sleep', side_effect=wait) as sleep:
+        with mock.patch('ai_gateway.waiting.time.sleep', side_effect=wait) as sleep:
             response = self.say(self.start())
         self.assertEqual(self.who(response), ('model', ''))
         self.assertAlmostEqual(sum(waited.args[0] for waited in sleep.call_args_list), 20, delta=5)

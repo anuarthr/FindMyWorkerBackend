@@ -6,8 +6,6 @@ goes through the gateway (ai_gateway: the quota, the pauses, the ledger), and a 
 ends with an answer and on time: a model without a key, without quota or too slow leaves
 the turn to RulesModel, as in «Cuéntame qué pasa».
 """
-import threading
-import time
 from dataclasses import replace
 from datetime import timedelta
 
@@ -16,10 +14,9 @@ from django.utils import timezone
 
 from ai_gateway.client import ProviderError, usage
 from ai_gateway.gateway import MIN_ATTEMPT_SECONDS, NoAnswer, ask
-from ai_gateway.ledger import DatabaseLedger
 from ai_gateway.routes import get_route
-from ai_gateway.state import COOLING_DOWN, DAY, MINUTE_LIMIT, state_of
 from ai_gateway.tokens import reserved_tokens
+from ai_gateway.waiting import wait_for_room
 
 from .deciders import RulesModel, ToolCallingModel
 from .loop import MAX_STEPS
@@ -31,8 +28,6 @@ from .memory import CONTEXT_TOKENS
 MODEL_SECONDS = 40
 # The rules need two steps, search and propose. The longest scenario of the evaluation, four.
 MODEL_STEPS = MAX_STEPS - 2
-# One turn waits at a time: two would wait for the same room, each with its connection to the database.
-_waiting = threading.Lock()
 
 
 def agent_model():
@@ -55,17 +50,19 @@ class GatewayModel(ToolCallingModel):
 
     def __init__(self, route, seconds=MODEL_SECONDS, ledger=None, send=None, clock=timezone.now, sleep=None):
         self.route = route
-        self.ledger = ledger or DatabaseLedger()
+        self.ledger = ledger
         self.send = send
         self.clock = clock
-        self.sleep = sleep or time.sleep
+        self.sleep = sleep
         self.ends = clock() + timedelta(seconds=seconds)
         self.requests = 0  # the ones that reached a model, with or without an answer
 
     def post(self, body):
         body = {key: value for key, value in body.items() if key != 'model'}
-        self._wait(reserved_tokens(body))
-        left = self._left()
+        # Who writes quickly spends the minute's quota in a few messages, and the rules, which would
+        # answer instead, do not understand «ese no»: some seconds more are worth it.
+        wait_for_room(self.route, reserved_tokens(body), self.ends, self.ledger, self.clock, self.sleep)
+        left = (self.ends - self.clock()).total_seconds()
         if left < MIN_ATTEMPT_SECONDS:
             raise ProviderError('timeout', 'the turn has no time left for the model')
         route = replace(self.route, deadline=min(self.route.deadline, left))
@@ -76,36 +73,6 @@ class GatewayModel(ToolCallingModel):
             raise
         self.requests += len(answer.attempts)
         return answer.value
-
-    def _wait(self, needed):
-        """
-        Until the minute's quota has room for the call, if after that the turn has time for a whole answer.
-
-        Who writes quickly spends it in a few messages, and the rules, which would answer instead,
-        do not understand «ese no»: some seconds more are worth it.
-        """
-        pause = self._pause(needed)
-        if not pause or not _waiting.acquire(blocking=False):
-            return
-        try:
-            while pause and self._left() - pause >= self.route.attempt_timeout:
-                self.sleep(pause)
-                pause = self._pause(needed)
-        finally:
-            _waiting.release()
-
-    def _pause(self, needed):
-        """Seconds until there is room. 0: there is, or what is missing does not come back by waiting a little."""
-        now = self.clock()
-        calls = self.ledger.recent(self.route.deployments, now - DAY)
-        states = [state_of(deployment, calls[deployment.id], now, needed) for deployment in self.route.deployments]
-        if any(state.usable for state in states):
-            return 0
-        ends = [state.until for state in states if state.name in (MINUTE_LIMIT, COOLING_DOWN)]
-        return (min(ends) - now).total_seconds() if ends else 0
-
-    def _left(self):
-        return (self.ends - self.clock()).total_seconds()
 
 
 def readable(payload):
