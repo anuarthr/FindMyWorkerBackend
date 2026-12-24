@@ -74,29 +74,29 @@ class RulesModel:
     """
 
     def reply(self, messages, tools):
-        said = ' '.join(message['content'] for message in messages if message['role'] == 'user')
-        last = messages[-1]
+        texts = [message['content'] for message in messages if message['role'] == 'user']
+        # Message by message, as the loop does: the proposal is checked against what it heard.
+        said, asked, last = ' '.join(texts), Asked.of(texts), messages[-1]
         if len(said) < DESCRIPTION_MIN_CHARS:
             return Reply(text='Cuéntame un poco más: ¿qué hay que arreglar o hacer?')
         if last['role'] == 'user':
-            return self._call(SEARCH, self._search(said))
+            return self._call(SEARCH, self._search(said, asked.minimum))
         workers = json.loads(last['content']).get('trabajadores', [])[:MAX_OPTIONS]
         if not workers:
             return Reply(text='No encontré a nadie para eso. Prueba a contarlo con otras palabras.')
-        quality = Asked().listen(said).quality
-        if quality and 'resenas' not in workers[0]:
+        if asked.quality and 'resenas' not in workers[0]:
             return self._call(REVIEWS, {'trabajador_ids': [worker['trabajador_id'] for worker in workers]})
         return self._call(PROPOSE, {
             'descripcion': said[:DESCRIPTION_MAX_CHARS],
             'opciones': [
                 # An empty reason makes the code write the worker's facts (tools.build_proposal).
-                {'trabajador_id': worker['trabajador_id'], 'razon': '', **self._verdict(worker, quality)}
+                {'trabajador_id': worker['trabajador_id'], 'razon': '', **self.verdict(worker, asked.quality)}
                 for worker in workers
             ],
         })
 
     @staticmethod
-    def _verdict(worker, quality):
+    def verdict(worker, quality):
         """What the lists read in the reviews. One bad review weighs more than the good ones."""
         if not quality:
             return {}
@@ -108,7 +108,7 @@ class RulesModel:
         return {'cumple': 'sin_datos'}
 
     @staticmethod
-    def _search(said):
+    def _search(said, minimum):
         plain = fold(said)
         profession = interpret_with_rules(said)['profession']
         zone = next((key for key, zone in ZONES.items() if fold(zone[2]).removeprefix('el ') in plain), None)
@@ -116,7 +116,7 @@ class RulesModel:
             'consulta': said[:QUERY_MAX_CHARS],
             'oficio': None if profession == 'OTHER' else profession,
             'zona': zone,
-            'calificacion_minima': Asked().listen(said).minimum,
+            'calificacion_minima': minimum,
         }
 
     @staticmethod

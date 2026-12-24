@@ -23,7 +23,7 @@ from django.core.management.base import BaseCommand, CommandError
 
 from hiring_agent.deciders import ToolCallingModel
 from hiring_agent.eval import memory
-from hiring_agent.eval.runner import PatientModel
+from hiring_agent.eval.runner import PatientModel, RunStopped
 from hiring_agent.eval.world import World
 from intake.providers import ProviderError
 
@@ -115,14 +115,17 @@ class Command(BaseCommand):
         file = Path(options['json'])
         done = json.loads(file.read_text(encoding='utf-8')) if file.exists() else []
         live, world = self._live(), World()
-        model = PatientModel(live, options['pause'], self._sleep)
+        model = PatientModel(live, options['pause'])
         summaries = memory.load_summaries().get('summaries', {})
         for item in memory.load():
             for strategy in strategies:
                 if any((row['id'], row['strategy']) == (item['id'], strategy) for row in done):
                     continue
                 live.usages = []
-                row = memory.run_last(item, strategy, model, world, summaries.get(item['id'], ''))
+                try:
+                    row = memory.run_last(item, strategy, model, world, summaries.get(item['id'], ''))
+                except RunStopped as reason:
+                    raise CommandError(f'{reason}. The rest is saved: run the same command later.') from None
                 row['usage'] = live.usages
                 if row['stop_reason']:
                     self.stderr.write(f"{item['id']} {strategy}: {row['stop_reason']} {row['provider_errors']}")

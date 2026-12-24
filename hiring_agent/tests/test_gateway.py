@@ -18,7 +18,7 @@ from hiring_agent import memory, store, tools
 from hiring_agent.deciders import ToolCallingModel
 from hiring_agent.eval.memory import load, replay
 from hiring_agent.eval.world import World
-from hiring_agent.gateway import MODEL_SECONDS, MODEL_STEPS, GatewayModel, ModelThenRules, agent_model
+from hiring_agent.gateway import MODEL_SECONDS, MODEL_STEPS, RULES_STEPS, GatewayModel, ModelThenRules, agent_model
 from hiring_agent.loop import MAX_STEPS, Conversation, run_turn
 
 from .test_loop import SEARCH_PLUMBER, call, propose
@@ -84,7 +84,7 @@ class TurnTests(SimpleTestCase):
         self.assertEqual(turn.kind, 'proposal')
         # A reason of theirs is the worker's own data.
         self.assertTrue(turn.proposal.options[0].reason.startswith('Calificación'))
-        self.assertLessEqual(turn.model_calls, MAX_STEPS)
+        self.assertLessEqual(turn.model_calls, MODEL_STEPS + RULES_STEPS)
 
     def test_the_model_finishes_the_turn(self):
         turn = self.turn(says(SEARCH_PLUMBER), says(PROPOSE))
@@ -149,10 +149,12 @@ class TurnTests(SimpleTestCase):
         self.assertByTheRules(self.turn(broken), 'http_error', 2)
 
     def test_the_rules_always_have_steps_left_to_finish(self):
+        """Also when they need all of them: with something that only the reviews tell."""
         searches = [says(call(tools.SEARCH, consulta=f'sanitario {number}')) for number in range(MAX_STEPS)]
-        turn = self.turn(*searches)
+        turn = self.turn(*searches, text='Se me tapó el sanitario y quiero un plomero puntual')
         self.assertByTheRules(turn, 'step_limit', MODEL_STEPS)
-        self.assertEqual(turn.model_calls, MAX_STEPS)
+        self.assertEqual([step.tool for step in turn.steps[MODEL_STEPS:]], [tools.SEARCH, tools.REVIEWS, tools.PROPOSE])
+        self.assertEqual(turn.model_calls, MODEL_STEPS + RULES_STEPS)
 
     def test_a_turn_ends_before_the_web_stops_waiting(self):
         """The slowest one: every answer takes almost all the time it has."""

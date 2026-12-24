@@ -7,7 +7,8 @@ that nobody saw. For the person there are only their messages and how each turn 
 from dataclasses import dataclass
 
 from . import tools
-from .memory import past_calls
+from .asked import Asked
+from .memory import notice_of, past_calls
 
 
 @dataclass(frozen=True)
@@ -24,34 +25,38 @@ class Entry:
 def transcript(conversation):
     """The entries, in order. The workers of a proposal are the ones of the evidence: bring it up to date before."""
     messages, starts = conversation.messages, conversation.starts
-    entries = []
+    entries, asked = [], Asked()
     for start, end in zip(starts, [*starts[1:], len(messages)]):
         entries.append(Entry('client', messages[start]['content']))
-        entries += _ending(conversation, start + 1, end)
+        entries += _ending(conversation, start + 1, end, asked.listen(messages[start]['content']).quality)
     return entries
 
 
-def _ending(conversation, start, end):
+def _ending(conversation, start, end, quality):
     """How the turn ended: the proposal that passed its checks or, without one, the last text."""
     messages = conversation.messages[:end]
-    for _, name, arguments in past_calls(messages, start):
+    for position, name, arguments in past_calls(messages, start):
         if name == tools.PROPOSE:
-            return [Entry('agent', proposal=_proposal(conversation, arguments))]
+            return [Entry('agent', proposal=_proposal(conversation, arguments, notice_of(messages[position]), quality))]
     # Next to a call, a text is not for the person. And the ones that were sent back have another after them.
     texts = [message['content'] for message in messages[start:] if message['role'] == 'assistant' and 'tool_calls' not in message]
     return [Entry('agent', texts[-1])] if texts else []
 
 
-def _proposal(conversation, arguments):
+def _proposal(conversation, arguments, notice, quality):
     """
     With the data of today: a reason that gives the rate of that day becomes the facts, as in
     tools.build_proposal. Who closed their account is no longer an option.
     """
-    evidence, options = conversation.evidence, []
+    evidence, chosen, verdicts = conversation.evidence, [], {}
     for option in arguments['opciones']:
-        worker, reason = evidence.workers.get(option['trabajador_id']), option['razon']
+        worker = evidence.workers.get(option['trabajador_id'])
         if worker is None:
             continue
-        kept = bool(reason) and tools.is_grounded(reason, worker, evidence.reviews.get(worker.id))
-        options.append(tools.Option(worker, reason if kept else tools.facts_line(worker), kept))
-    return tools.Proposal(arguments['descripcion'], tuple(options))
+        chosen.append((worker, option))
+        if quality and option['cumple']:
+            shows = option['cumple'] != 'sin_datos'
+            review = tools.quoted_review(option['prueba'], evidence.reviews.get(worker.id, ())) if shows else ''
+            verdicts[worker.id] = (option['cumple'], review)
+    options = tools.options_shown(chosen, evidence, verdicts)
+    return tools.Proposal(arguments['descripcion'], options, notice, quality)

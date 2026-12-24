@@ -73,6 +73,17 @@ class RulesModelTests(SimpleTestCase):
             [('no', 'Llegó tarde.'), ('si', 'Muy puntual.'), ('sin_datos', None)],
         )
 
+    def test_it_hears_the_messages_one_by_one(self):
+        """As the loop does. In one text, the quality could be another, and the proposal would be refused."""
+        reviews = [{'calificacion': 5, 'comentario': 'Dejó todo limpio, pero llegó tarde.'}]
+        workers = [{'trabajador_id': 1, 'total': 1, 'resenas': reviews}]
+        reply = RulesModel().reply([
+            {'role': 'user', 'content': 'Un plomero puntual para una fuga'},
+            {'role': 'user', 'content': 'Mejor uno que deje limpio'},
+            {'role': 'tool', 'content': json.dumps({'trabajadores': workers})},
+        ], TOOLS)
+        self.assertEqual(reply.tool_calls[0].arguments['opciones'][0]['cumple'], 'si')
+
     def test_the_search_uses_the_zone_and_the_minimum_said(self):
         text = 'Se dañó un enchufe en el Rodadero, alguien de 4,5 estrellas'
         call = RulesModel().reply([{'role': 'user', 'content': text}], TOOLS).tool_calls[0]

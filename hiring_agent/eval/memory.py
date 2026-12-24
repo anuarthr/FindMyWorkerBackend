@@ -24,6 +24,8 @@ from pathlib import Path
 
 from ai_gateway.tokens import estimate_prompt_tokens
 from hiring_agent import memory, tools
+from hiring_agent.asked import Asked
+from hiring_agent.deciders import RulesModel
 from hiring_agent.loop import Conversation, Reply, ToolCall, run_turn
 from mcp_server.untrusted import fold
 
@@ -37,7 +39,10 @@ SUMMARY_LABEL = f'{memory.LABEL} Resumen de lo anterior:'
 
 
 def load():
-    return json.loads(LONG_FILE.read_text(encoding='utf-8'))['conversations']
+    conversations = json.loads(LONG_FILE.read_text(encoding='utf-8'))['conversations']
+    for item in conversations:
+        item['turns'][0]['first'] = True
+    return conversations
 
 
 def plain(text):
@@ -68,15 +73,24 @@ class ScriptedAgent:
     def _steps(self, script):
         if 'search' in script:
             yield self._calls((tools.SEARCH, script['search']))
-        if 'reviews' in script:
-            yield self._calls(*((tools.REVIEWS, {'trabajador_id': worker_id}) for worker_id in script['reviews']))
+        evidence, quality = self.conversation.evidence, self.conversation.asked.quality
+        # Without the reviews of everybody it proposes, a quality that the person asked for has no answer.
+        unread = [worker_id for worker_id in script.get('propose', ()) if worker_id not in evidence.reviews]
+        reviews = [*script.get('reviews', ()), *(unread if quality else ())]
+        if reviews:
+            yield self._calls((tools.REVIEWS, {'trabajador_ids': reviews}))
         if 'propose' in script:
-            workers = self.conversation.evidence.workers
             yield self._calls((tools.PROPOSE, {
                 'descripcion': script['description'],
-                # The worker's own figures: as long as the reasons a model writes, and accepted by the checks.
                 'opciones': [
-                    {'trabajador_id': worker_id, 'razon': tools.facts_line(workers[worker_id])}
+                    {
+                        'trabajador_id': worker_id,
+                        # Their own figures: as long as the reasons a model writes, and accepted by the checks.
+                        'razon': tools.facts_line(evidence.workers[worker_id]),
+                        **RulesModel.verdict(tools.reviews_for_model(
+                            evidence.workers[worker_id], evidence.reviews.get(worker_id, ()),
+                        ), quality),
+                    }
                     for worker_id in script['propose']
                 ],
             }))
@@ -95,6 +109,9 @@ def replay(turns, world, conversation=None, context_tokens=None):
     conversation = conversation or Conversation()
     sizes = []
     for script in turns:
+        if script.get('first'):
+            # Several of them in a row (growth) are of different people: what one asked for is not for the next.
+            conversation.asked = Asked()
         agent = ScriptedAgent(script, conversation, context_tokens)
         turn = run_turn(script['says'], agent, world, conversation)
         expected = 'proposal' if 'propose' in script and 'answers' not in script else 'message'

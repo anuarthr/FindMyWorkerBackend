@@ -66,6 +66,26 @@ class TranscriptTests(Kept):
         self.assertEqual(first.reason, 'Calificación 4,8, 50.000 pesos por hora, 12 años de experiencia.')
         self.assertEqual((second.worker.id, second.worker.can_take_orders), (102, False))
 
+    def test_the_proposal_is_the_one_they_saw(self):
+        """Moved by the code, with who meets what was asked for, the review that shows it and the warning."""
+        search, reviews = SEARCH_PLUMBER, call(tools.REVIEWS, trabajador_ids=[103, 102])
+        verdicts = call(tools.PROPOSE, descripcion='Arreglar una fuga', opciones=[
+            {'trabajador_id': 103, 'razon': 'La tarifa más baja', 'cumple': 'no', 'prueba': 'nunca llega a la hora'},
+            {'trabajador_id': 102, 'razon': 'La tarifa más baja', 'cumple': 'sin_datos'},
+        ])
+        punctual = self.say('Una fuga, y quiero un plomero puntual', search, reviews, verdicts, verdicts).proposal
+        self.assertEqual([option.worker.id for option in punctual.options], [102, 103])
+        self.assertTrue(punctual.options[1].review and punctual.notice)
+        # Only one of the two is the cheapest.
+        self.assertEqual([option.reason_kept for option in punctual.options], [True, False])
+        # What they ask for later does not change what they saw.
+        self.say('Mejor uno de 4,5 estrellas y limpio', '¿Algo más?')
+        self.assertEqual(transcript(self.conversation)[1].proposal, punctual)
+
+    def test_who_was_left_out_is_not_in_it(self):
+        turn = self.say('Un plomero de 4,5 estrellas', SEARCH_PLUMBER, propose((102, ''), (101, '')))
+        self.assertEqual([option.worker.id for option in turn.proposal.options], [101])
+        self.assertEqual(transcript(self.conversation)[-1].proposal, turn.proposal)
 
     def test_a_proposal_kept_by_another_version_of_the_code(self):
         """If its arguments no longer pass the checks, nothing goes in its place."""

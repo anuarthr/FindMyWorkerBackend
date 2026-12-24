@@ -26,8 +26,10 @@ from .memory import CONTEXT_TOKENS
 # store.LEASE lasts 90: the rest is for the searches between calls and for the rules, if they
 # have to finish.
 MODEL_SECONDS = 40
-# The rules need two steps, search and propose. The longest scenario of the evaluation, four.
-MODEL_STEPS = MAX_STEPS - 2
+# The model has the ones it was measured with: the longest scenario of the evaluation took it five.
+MODEL_STEPS = MAX_STEPS
+# Search, reviews, when the person asked for something only they tell, and propose.
+RULES_STEPS = 3
 
 
 def agent_model():
@@ -111,6 +113,7 @@ class ModelThenRules:
     """
 
     context_tokens = CONTEXT_TOKENS
+    max_steps = MODEL_STEPS + RULES_STEPS
 
     def __init__(self, conversation, model, reason=''):
         self.conversation = conversation

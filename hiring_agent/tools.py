@@ -119,6 +119,7 @@ class Proposal:
     description: str
     options: tuple[Option, ...]
     notice: str = ''  # what the person asked for and nobody meets
+    quality: str = ''  # what they asked for that only the reviews tell (asked.py): meets speaks of it
 
 
 @dataclass
@@ -127,7 +128,7 @@ class Evidence:
 
     workers: dict = field(default_factory=dict)  # id -> Worker
     reviews: dict = field(default_factory=dict)  # id -> list of Review
-    last_found: list = field(default_factory=list)  # the workers of the last search with results
+    last_found: list = field(default_factory=list)  # ids of the last search with results
     questioned: set = field(default_factory=set)  # (worker id, quality) already sent back for a second look
 
 
@@ -333,17 +334,28 @@ def build_proposal(arguments, evidence, asked=None, second_look=True):
         chosen.sort(key=lambda item: MEETS.index(verdicts[item[0].id][0]))  # stable: the model's order inside
         if not any(meets == 'si' for meets, _ in verdicts.values()):
             notices.append(f'No encontré reseñas que confirmen {asked.quality} en estas opciones.')
-    shown = [worker for worker, _ in chosen]
-    options = []
-    for worker, option in chosen:
-        reason = option['razon']
+    return Proposal(
+        arguments['descripcion'], options_shown(chosen, evidence, verdicts), ' '.join(filter(None, notices)),
+        asked.quality,
+    )
+
+
+def options_shown(chosen, evidence, verdicts):
+    """
+    The options as the person sees them: the reason the model gave, only if the data back it.
+
+    chosen: (worker, what the model wrote of them), in order. verdicts: id -> (meets, review).
+    """
+    workers, options = [worker for worker, _ in chosen], []
+    for worker, written in chosen:
+        reason = written['razon']
         kept = (
             bool(reason) and is_grounded(reason, worker, evidence.reviews.get(worker.id))
-            and compares_well(reason, worker, shown)
+            and compares_well(reason, worker, workers)
         )
         meets, review = verdicts.get(worker.id, ('', ''))
         options.append(Option(worker, reason if kept else facts_line(worker), kept, meets, review))
-    return Proposal(arguments['descripcion'], tuple(options), ' '.join(filter(None, notices)))
+    return tuple(options)
 
 
 def _apply_minimum(chosen, evidence, minimum):
@@ -352,9 +364,10 @@ def _apply_minimum(chosen, evidence, minimum):
     if reach:
         return reach, ''
     stars = f'{minimum:g}'.replace('.', ',')
+    # Somebody of that search may have closed their account since (memory.catch_up).
+    found = [evidence.workers[worker_id] for worker_id in evidence.last_found if worker_id in evidence.workers]
     better = [
-        str(worker.id) for worker in evidence.last_found
-        if worker.can_take_orders and (worker.rating or 0) >= minimum
+        str(worker.id) for worker in found if worker.can_take_orders and (worker.rating or 0) >= minimum
     ]
     if better:
         raise ToolInputError(
@@ -382,7 +395,7 @@ def _read_verdicts(chosen, evidence, quality):
                 f'La persona pidió {quality}: manda cumple (si, no o sin_datos) en cada opción, según sus reseñas.'
             )
         if meets != 'sin_datos':
-            review = _quoted_review(option.get('prueba', ''), evidence.reviews[worker.id])
+            review = quoted_review(option.get('prueba', ''), evidence.reviews[worker.id])
             if not review:
                 raise ToolInputError(
                     f'prueba del trabajador {worker.id} no está en sus reseñas: copia las palabras tal cual, '
@@ -429,7 +442,8 @@ def _comment(review):
     return untrusted(review.comment, COMMENT_MAX_CHARS).text
 
 
-def _quoted_review(quote, reviews):
+def quoted_review(quote, reviews):
+    """The review that has those words, as the model read it. Empty if none has them."""
     words = _only_words(quote)
     if len(words) < QUOTE_MIN_CHARS:
         return ''

@@ -16,8 +16,9 @@ and personal data is masked (intake/privacy.py) before the model reads it.
 
 A model is any object with reply(messages, tools) -> Reply that raises
 ProviderError. If it has context_tokens, the old turns of a long conversation
-reach it shortened (memory.py); without it, it reads the whole log. A toolbox is
-any object with search(...) -> list of Worker and reviews(worker_id) -> list of
+reach it shortened (memory.py); without it, it reads the whole log. If it has
+max_steps, those are its calls in one turn, and not MAX_STEPS. A toolbox is any
+object with search(...) -> list of Worker and reviews(worker_id) -> list of
 Review.
 """
 import json
@@ -124,8 +125,9 @@ def run_turn(text, model, toolbox, conversation=None):
 def _converse(turn, model, toolbox, conversation):
     messages = conversation.messages
     budget = getattr(model, 'context_tokens', None)
+    limit = getattr(model, 'max_steps', MAX_STEPS)
     memory.compact(conversation, budget)
-    while turn.model_calls < MAX_STEPS:
+    while turn.model_calls < limit:
         turn.model_calls += 1
         try:
             reply = model.reply(memory.context(conversation, budget), tools.TOOLS)
@@ -208,7 +210,7 @@ def _run(turn, call, toolbox, conversation):
         if call.name == tools.SEARCH:
             workers = toolbox.search(**arguments)
             evidence.workers.update({worker.id: worker for worker in workers})
-            evidence.last_found = workers or evidence.last_found
+            evidence.last_found = [worker.id for worker in workers] or evidence.last_found
             result = tools.workers_for_model(workers, conversation.asked.quality)
         else:
             workers = [tools.known_worker(worker_id, evidence) for worker_id in arguments['trabajador_ids']]

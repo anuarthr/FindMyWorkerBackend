@@ -47,3 +47,11 @@ class Asked:
             (quality for quality, pattern in _QUALITIES.items() if pattern.search(plain)), self.quality,
         )
         return self
+
+    @classmethod
+    def of(cls, messages):
+        """What a conversation asks for, out of the person's messages in order."""
+        asked = cls()
+        for text in messages:
+            asked.listen(text)
+        return asked

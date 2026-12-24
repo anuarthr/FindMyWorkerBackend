@@ -14,12 +14,15 @@ from ai_gateway.client import ProviderError
 from ai_gateway.client import Reply as Posted
 from ai_gateway.models import ModelCall
 from hiring_agent import service, store, tools
+from hiring_agent.asked import MEANING
 from hiring_agent.loop import ONLY_ORDERS, run_turn
 from hiring_agent.models import AgentConversation, AgentMessage, AgentTurnLog
+from hiring_agent.prompts import AGENT_PROMPT_VERSION
+from hiring_agent.serializers import QUALITIES
 from orders.models import ServiceOrder
 from users.models import WorkerProfile
 
-from .helpers import make_person, make_worker
+from .helpers import make_person, make_review, make_worker
 from .test_gateway import says
 from .test_loop import call
 
@@ -75,9 +78,10 @@ class ConversationTests(AgentTestCase):
                 'hourly_rate': 45_000.0, 'years_experience': 12, 'distance_km': None,
             },
             'reason': 'Calificación 4,8, 45.000 pesos por hora, 12 años de experiencia.', 'reason_kept': False,
-            'available': True,
+            'available': True, 'meets': None, 'review': '',
         })
         self.assertEqual((response.data['text'], response.data['source']), ('', 'rules'))
+        self.assertEqual([response.data['proposal'][key] for key in ('quality', 'notice')], ['', ''])
 
         kept = self.client.get(conversation).data
         self.assertEqual((kept['busy'], [entry['role'] for entry in kept['messages']]), (False, ['client', 'agent']))
@@ -88,6 +92,28 @@ class ConversationTests(AgentTestCase):
         for request in (self.client.get, self.client.delete):
             self.assertEqual(request(conversation).status_code, 404)
         self.assertFalse(AgentConversation.objects.exists() or AgentMessage.objects.exists())
+
+    def test_what_only_the_reviews_tell(self):
+        """Who has it goes first, with the review that shows it. If nobody does, there is a warning."""
+        make_review(self.carlos, self.pedro, 'Quedó bien, pero llegó tarde')
+        make_review(self.marta, self.pedro, 'Muy puntual. Mi teléfono es 300 555 0199')
+        conversation = self.start()
+        response = self.say(conversation, 'Se me tapó el sanitario y quiero un plomero puntual')
+        self.assertEqual(
+            [(option['worker']['name'], option['meets'], option['review']) for option in self.proposed(response).values()],
+            [('Marta R.', True, 'Muy puntual. Mi teléfono es [teléfono]'), ('Carlos R.', False, 'Quedó bien, pero llegó tarde')],
+        )
+        self.assertEqual([response.data['proposal'][key] for key in ('quality', 'notice')], ['punctuality', ''])
+        self.assertEqual(self.client.get(conversation).data['messages'][1]['proposal'], response.data['proposal'])
+
+        response = self.say(conversation, 'Mejor uno que sea amable')
+        self.assertEqual({option['meets'] for option in self.proposed(response).values()}, {None})
+        self.assertEqual(response.data['proposal']['quality'], 'manners')
+        self.assertIn('No encontré reseñas que confirmen buen trato', response.data['proposal']['notice'])
+        self.assertEqual(self.client.get(conversation).data['messages'][3]['proposal'], response.data['proposal'])
+
+    def test_every_quality_has_its_name_in_the_api(self):
+        self.assertEqual(set(QUALITIES), set(MEANING))
 
     def test_a_new_one_has_no_messages(self):
         response = self.client.post(URL)
@@ -341,7 +367,9 @@ class WithTheModelTests(AgentTestCase):
         self.assertEqual(self.client.get(conversation).data['messages'][1]['proposal'], response.data['proposal'])
         self.assertEqual(list(ModelCall.objects.values_list('route', 'outcome')), [('agent', 'ok')] * 2)
         log = AgentTurnLog.objects.get()
-        self.assertEqual((log.user, log.source, log.kind, log.prompt_version), (self.ana, 'model', 'proposal', 'a3'))
+        self.assertEqual(
+            (log.user, log.source, log.kind, log.prompt_version), (self.ana, 'model', 'proposal', AGENT_PROMPT_VERSION),
+        )
         self.assertEqual((log.model_requests, log.prompt_tokens, log.completion_tokens), (2, 1_800, 120))
 
     def test_a_reason_that_is_not_true_any_more(self):

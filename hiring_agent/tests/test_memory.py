@@ -14,6 +14,9 @@ from hiring_agent.loop import Conversation, run_turn
 from .test_loop import ScriptedModel, call, propose
 
 EVERYTHING = [turn for item in load() for turn in item['turns']]
+# What a call weighs before the first message: the instructions and the tools. The budgets of these
+# tests are that and some room for the conversation, so a new version of them moves nothing here.
+ALWAYS = memory.size(Conversation(), None)
 
 
 class Limited(ScriptedModel):
@@ -34,25 +37,24 @@ def one(item_id):
 
 class ContextTests(SimpleTestCase):
 
-    def ask(self, conversation, says='Gracias', budget=2_000):
-        """What the model reads when the person writes one more message."""
-        model = Limited('De nada.', context_tokens=budget)
-        run_turn(says, model, World(), conversation)
-        self.weighs = model.weighs
+    def ask(self, conversation, room):
+        """What the model reads when the person writes one more message, with that room for the conversation."""
+        model = Limited('De nada.', context_tokens=ALWAYS + room)
+        run_turn('Gracias', model, World(), conversation)
+        self.assertLessEqual(model.weighs, ALWAYS + max(room, 500))
         return model.seen[0]
 
     def test_a_conversation_that_fits_goes_whole(self):
         conversation, _ = replay(one('m01')['turns'], World())
         log = list(conversation.messages)
-        sent = self.ask(conversation, budget=4_000)
+        sent = self.ask(conversation, room=3_000)
         self.assertEqual(sent, [*log, {'role': 'user', 'content': 'Gracias'}])
         self.assertEqual((conversation.cleared, conversation.noted, conversation.notes), (0, 0, ''))
 
     def test_when_it_does_not_fit_the_old_results_go_first(self):
         conversation, _ = replay(one('m05')['turns'], World())
         log, last_turn = copy.deepcopy(conversation.messages), conversation.starts[-1]
-        sent = self.ask(conversation)
-        self.assertLessEqual(self.weighs, 2_000)
+        sent = self.ask(conversation, room=1_000)
         self.assertEqual((conversation.cleared, conversation.noted), (last_turn, 0))
         self.assertEqual(len(sent), len(log) + 1)
         for before, after in zip(log, sent):
@@ -71,8 +73,7 @@ class ContextTests(SimpleTestCase):
     def test_then_the_oldest_turns_become_notes_until_it_fits(self):
         conversation, _ = replay(one('m08')['turns'], World())
         log, starts = list(conversation.messages), list(conversation.starts)
-        sent = self.ask(conversation, budget=1_700)
-        self.assertLessEqual(self.weighs, 1_700)
+        sent = self.ask(conversation, room=700)
         self.assertGreater(conversation.noted, starts[1])
         self.assertLess(conversation.noted, starts[-1])
         self.assertEqual((sent[0], sent[1]['content']), (log[0], conversation.notes))
@@ -82,7 +83,21 @@ class ContextTests(SimpleTestCase):
         # One turn less in the notes would not have fit.
         conversation.noted = starts[starts.index(conversation.noted) - 1]
         conversation.notes = memory.write_notes(conversation, conversation.noted)
-        self.assertGreater(memory.size(conversation, 1_700), 1_700)
+        self.assertGreater(memory.size(conversation, ALWAYS + 700), ALWAYS + 700)
+
+    def test_of_a_proposal_what_the_person_saw_stays(self):
+        """Not what the model sent: here the code leaves one out, or warns that nobody has what they asked for."""
+        for stars, ids, notice in (('4,5', ['103', '101'], ''), ('5', ['102', '103', '101'], 'Nadie de los que encontré')):
+            with self.subTest(stars=stars):
+                conversation = Conversation()
+                script = ScriptedModel(
+                    call(tools.SEARCH, consulta='plomero', oficio='PLUMBER'), propose((102, ''), (103, ''), (101, '')),
+                )
+                run_turn(f'Un plomero de {stars} estrellas', script, World(), conversation)
+                seen = json.loads(memory.without_results(conversation, 1, 99)[-1]['content'])
+                self.assertEqual([line.split(' ')[0] for line in seen['opciones']], ids)
+                self.assertTrue(seen.get('aviso', '').startswith(notice))
+                self.assertEqual('aviso' in seen, bool(notice))
 
     def test_a_refused_call_keeps_its_error(self):
         """Without it, the call would seem good."""
@@ -95,7 +110,7 @@ class ContextTests(SimpleTestCase):
 
     def test_if_the_turn_before_does_not_fit_either_it_becomes_notes_too(self):
         conversation, _ = replay(one('m08')['turns'], World())
-        sent = self.ask(conversation, budget=1_100)
+        sent = self.ask(conversation, room=100)
         self.assertEqual(len(sent), 3)
         self.assertIn('¿Tú mismo los contratas?', sent[1]['content'])
 
@@ -119,7 +134,7 @@ class ContextTests(SimpleTestCase):
 
     def test_what_is_sent_is_always_a_history_that_a_provider_accepts(self):
         """Each result right after its call, and nothing before the first message of the person."""
-        for budget in (1_100, 1_600, 2_000, 2_500):
+        for budget in (ALWAYS + room for room in (100, 600, 1_000, 1_300)):
             conversation = Conversation()
             for script in EVERYTHING:
                 replay([script], World(), conversation, context_tokens=budget)
@@ -148,7 +163,7 @@ class NotesTests(SimpleTestCase):
             ('Se me tapó el sanitario', '¿En qué zona estás?'),
             ('En Gaira', call(tools.SEARCH, consulta='sanitario', oficio='PLUMBER', zona='gaira'),
              propose((103, 'Cobra 60.000'), (101, 'Cobra 45.000'))),
-            ('¿Y es cumplido?', call(tools.REVIEWS, trabajador_id=103), 'Llega tarde.'),
+            ('¿Y es cumplido?', call(tools.REVIEWS, trabajador_ids=[103]), 'Llega tarde.'),
         )
         self.assertEqual(notes.splitlines()[1:6], [
             '- Dijo: «Se me tapó el sanitario»',
@@ -162,10 +177,22 @@ class NotesTests(SimpleTestCase):
         # The distance was to Gaira: the next search may be for another place.
         self.assertNotIn('km', notes)
 
+    def test_a_proposal_has_the_order_that_the_person_saw(self):
+        """The code puts last who does not have what they asked for: «el segundo» would be another worker."""
+        verdicts = call(tools.PROPOSE, descripcion='Arreglar una fuga', opciones=[
+            {'trabajador_id': 103, 'razon': '', 'cumple': 'no', 'prueba': 'nunca llega a la hora'},
+            {'trabajador_id': 101, 'razon': '', 'cumple': 'si', 'prueba': 'Muy puntual'},
+        ])
+        notes = self.notes((
+            'Una fuga, y quiero un plomero puntual', call(tools.SEARCH, consulta='fuga', oficio='PLUMBER'),
+            call(tools.REVIEWS, trabajador_ids=[103, 101]), verdicts,
+        ))
+        self.assertIn('- Leíste las reseñas de 103, 101.\n- Propusiste a 101, 103, en ese orden', notes)
+
     def test_a_refused_call_did_not_happen(self):
         notes = self.notes((
             'Un plomero', call(tools.SEARCH, consulta='plomero', oficio='PLUMBER'),
-            propose((999, 'El mejor')), call(tools.REVIEWS, trabajador_id=201), propose((102, 'Cobra 35.000')),
+            propose((999, 'El mejor')), call(tools.REVIEWS, trabajador_ids=[201]), propose((102, 'Cobra 35.000')),
         ))
         self.assertNotIn('999', notes)
         self.assertNotIn('201', notes)
@@ -184,7 +211,7 @@ class NotesTests(SimpleTestCase):
     def test_only_the_workers_that_were_talked_about(self):
         """Naming the others that a search found invited the model to propose them."""
         notes = self.notes(('Un plomero', call(tools.SEARCH, consulta='plomero', oficio='PLUMBER'),
-                            call(tools.REVIEWS, trabajador_id=103), propose((102, 'Cobra 35.000'))))
+                            call(tools.REVIEWS, trabajador_ids=[103]), propose((102, 'Cobra 35.000'))))
         self.assertIn(101, self.conversation.evidence.workers)
         self.assertEqual([line.split(' ')[0] for line in notes.splitlines()[-2:]], ['102', '103'])
         self.assertNotIn('101', notes)
@@ -243,7 +270,7 @@ class NotesTests(SimpleTestCase):
         conversation = Conversation()
         rounds = set()
         for script in EVERYTHING[:30]:
-            replay([script], World(), conversation, context_tokens=1_600)
+            replay([script], World(), conversation, context_tokens=ALWAYS + 600)
             rounds.add(conversation.noted)
         self.assertGreater(len(rounds), 10)
         self.assertIn(EVERYTHING[0]['says'], conversation.notes)

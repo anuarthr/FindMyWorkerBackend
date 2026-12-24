@@ -95,9 +95,9 @@ class VerdictTests(SimpleTestCase):
         class Hasty(RulesModel):
             looks = 0
 
-            def _verdict(self, worker, quality):
+            def verdict(self, worker, quality):
                 self.looks += 1  # three workers in each proposal: the first one says that it has no data
-                return {'cumple': 'sin_datos'} if self.looks <= 3 else super()._verdict(worker, quality)
+                return {'cumple': 'sin_datos'} if self.looks <= 3 else super().verdict(worker, quality)
 
             def reply(self, messages, tools):
                 if 'Lee otra vez' in messages[-1]['content']:

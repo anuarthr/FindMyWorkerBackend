@@ -152,7 +152,7 @@ class RequestTests(SimpleTestCase):
     def setUp(self):
         workers = [plumber(1, 4.9, 60000, 20), plumber(2, 4.8, 45000, 12), plumber(3, 4.2, 35000, 6)]
         self.evidence = Evidence(
-            workers={worker.id: worker for worker in workers}, last_found=workers,
+            workers={worker.id: worker for worker in workers}, last_found=[1, 2, 3],
             reviews={1: [Review(5, 'El mejor, aunque llegó tarde.')], 2: [Review(5, '¡Muy puntual!')], 3: []},
         )
 
@@ -180,14 +180,18 @@ class RequestTests(SimpleTestCase):
         )
 
     def test_a_better_one_was_found_and_not_proposed(self):
-        with self.assertRaisesMessage(ToolInputError, '1, 2 sí llegan'):
+        with self.assertRaisesMessage(ToolInputError, 'o más y 1, 2 sí llegan'):
+            self.build(Asked(minimum=4.5), (3, None, ''))
+        # Between two messages, one of them closed the account (memory.catch_up).
+        del self.evidence.workers[1]
+        with self.assertRaisesMessage(ToolInputError, 'o más y 2 sí llegan'):
             self.build(Asked(minimum=4.5), (3, None, ''))
 
     def test_the_verdict_orders_the_options(self):
         proposal = self.build(
             Asked(quality='puntualidad'), (1, 'no', 'llego tarde'), (3, 'sin_datos', ''), (2, 'si', 'muy puntual'),
         )
-        self.assertEqual((self.ids(proposal), proposal.notice), ([2, 3, 1], ''))
+        self.assertEqual((self.ids(proposal), proposal.notice, proposal.quality), ([2, 3, 1], '', 'puntualidad'))
         self.assertEqual(proposal.options[2].review, 'El mejor, aunque llegó tarde.')
 
     def test_nobody_meets_the_quality(self):
