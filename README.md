@@ -188,7 +188,6 @@ curl -X POST http://localhost:8000/api/users/workers/recommend/ \
     {
       "id": 12,
       "user": {
-        "email": "juan@example.com",
         "first_name": "Juan",
         "last_name": "Pérez"
       },

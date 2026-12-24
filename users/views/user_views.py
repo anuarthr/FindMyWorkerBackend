@@ -11,8 +11,8 @@ from rest_framework.response import Response
 from ..models import WorkerProfile
 from ..serializers import (
     CurrentUserSerializer,
-    WorkerProfileSerializer,
     WorkerProfileUpdateSerializer,
+    WorkerProfileWithContactSerializer,
 )
 
 
@@ -58,7 +58,7 @@ class ManageWorkerProfileView(generics.RetrieveUpdateAPIView):
     
     def get_serializer_class(self):
         if self.request.method == 'GET':
-            return WorkerProfileSerializer
+            return WorkerProfileWithContactSerializer
         return WorkerProfileUpdateSerializer
 
 
@@ -75,7 +75,7 @@ class WorkerAdminViewSet(viewsets.ReadOnlyModelViewSet):
     # Only WORKER accounts: profiles created by mistake for other roles must
     # not show up as workers waiting for approval.
     queryset = WorkerProfile.objects.filter(user__role='WORKER').select_related('user')
-    serializer_class = WorkerProfileSerializer
+    serializer_class = WorkerProfileWithContactSerializer
     permission_classes = [permissions.IsAdminUser]
 
     @action(detail=False, methods=['get'])
