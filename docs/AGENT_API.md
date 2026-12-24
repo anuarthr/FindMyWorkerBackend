@@ -5,11 +5,9 @@ la API: con los trabajadores y las reseñas de la base, con la conversación gua
 (`docs/AGENT_MEMORY.md`) y con el modelo de la pasarela (`docs/AI_GATEWAY.md`). Cuando no hay modelo
 contestan unas reglas, así que siempre hay respuesta.
 
-Estado (2026-12-23): están los endpoints y sus pruebas, y la página en la web (`/assistant`). Nace apagado
-(`HIRING_AGENT_ENABLED`). Un modelo real ha contestado una sola vez por este camino, con las instrucciones
-anteriores (`a3`): `gpt-oss-20b`, ese día, desde la página y en un equipo local. Fueron dos conversaciones de
-prueba con cinco mensajes, 9 peticiones y 11.990 tokens. **La versión actual, `a6`, solo se ha medido fuera de
-la aplicación** (`docs/HIRING_AGENT.md`): aquí sus pruebas usan un proveedor de mentira.
+Estado (2026-12-24): están los endpoints y sus pruebas, y la página en la web (`/assistant`). Nace apagado
+(`HIRING_AGENT_ENABLED`). Un modelo real ha contestado dos veces por este camino, desde la página y en un
+equipo local, y la segunda con la versión actual, `a6`: «Con un modelo real», más abajo.
 
 | Fichero | Qué hace |
 |---|---|
@@ -104,8 +102,9 @@ mensaje solo traía órdenes para el asistente, o la conversación ya no admite 
 
 Si el modelo se para a mitad de un mensaje, las reglas lo terminan. Son más pobres: buscan con todo lo
 que ha dicho la persona y proponen a los tres primeros, así que no entienden «ese no». Las reseñas solo las
-leen si pidió algo que está en ellas, con listas de palabras. En los escenarios de test completan 6 de 8
-(2026-12-23), y el modelo completó 7 con `a3` (2026-12-21, `docs/HIRING_AGENT.md`).
+leen si pidió algo que está en ellas, con listas de palabras. El borrador son los mensajes de la persona, sin
+lo que preguntó después de ver opciones: eso era para el asistente, no para el trabajador. En los escenarios
+de test completan 6 de 8 (2026-12-24), y el modelo completó 7 con `a3` (2026-12-21, `docs/HIRING_AGENT.md`).
 
 Hay una excepción. Cuando el código duda de un veredicto sobre las reseñas, le pide al modelo que lo mire
 otra vez, y esa es la llamada que más pesa. Si no hay cuota para ella, vale la propuesta que ya tenía.
@@ -187,6 +186,24 @@ un equipo local, SQLite y un modelo de mentira:
 
 En Render, que tiene mucho menos procesador, no se ha medido.
 
+## Con un modelo real
+
+Dos conversaciones de prueba, las mismas las dos veces: un sanitario tapado, con tres mensajes, y pintar la
+sala, con dos. Desde la página, con `gpt-oss-20b`, en un equipo local y con trabajadores inventados.
+
+| | `a3` (2026-12-23, `0c98368`) | `a6` (2026-12-24, `e566578`) |
+|---|---|---|
+| Peticiones | 9 | 10 |
+| Tokens | 11.990 | 15.299 |
+| Mensajes que terminó el modelo | 5 de 5 | 4 de 5 |
+| «Mejor uno puntual» | Puso primero a quien llega tarde | Puso primero al puntual, con su reseña |
+
+El acierto de `a6` es del código, no del modelo. El modelo leyó solo las reseñas de la más barata, que dicen
+«Se demoró un poco en llegar, pero quedó perfecto», y la dio por puntual. El código rechazó la propuesta,
+porque faltaban por leer las de los otros dos. En ese minuto ya no cabía otra llamada, y terminaron las reglas.
+
+Es una pasada con cada versión: dice que el camino funciona, no cada cuánto falla.
+
 ## Lo que se guarda
 
 - **El mensaje, como lo lee el modelo**: con los teléfonos, correos, enlaces, documentos y direcciones
@@ -213,8 +230,7 @@ En Render, que tiene mucho menos procesador, no se ha medido.
 
 ## Lo que falta
 
-1. Probar `a6` por este camino con un modelo real. Gasta cuota, así que hay que decidir cuándo.
-2. Medir `gpt-oss-120b` con el agente, para que pueda tener respaldo. Los escenarios de dev son unas 37
+1. Medir `gpt-oss-120b` con el agente, para que pueda tener respaldo. Los escenarios de dev son unas 37
    peticiones, las que gastó `gpt-oss-20b`.
-3. Tapar más formas de escribir una dirección o un teléfono. Es `intake/privacy.py`, que también usa
+2. Tapar más formas de escribir una dirección o un teléfono. Es `intake/privacy.py`, que también usa
    «Cuéntame qué pasa».

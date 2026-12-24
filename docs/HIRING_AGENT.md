@@ -403,10 +403,12 @@ Lo que se ve en las conversaciones y no en la tabla:
   hacerle a la persona. Es una de las dos llamadas de más. La otra es la segunda propuesta de `d15`.
 - En `d15` el proveedor contestó con un HTTP 400 y el reintento salió bien, como en `d12` con `a4`.
 
-El 2026-12-23 la versión `a6` pasó a la aplicación, con la conversación guardada y el tope de memoria. No se ha
-vuelto a medir con el modelo. Al repetir sin red las llamadas grabadas de esa pasada, con el código de hoy, los 17
-turnos terminan igual: los mismos pasos, las mismas opciones con sus razones y reseñas, y los mismos avisos. Eso
-dice que el código no cambió lo que hacía con ellas, no cómo contestaría el modelo.
+El 2026-12-23 la versión `a6` pasó a la aplicación, con la conversación guardada y el tope de memoria. Un modelo
+real contestó allí con ella el 2026-12-24, en dos conversaciones (`docs/AGENT_API.md`). Con los escenarios no se
+ha vuelto a medir. Al repetir sin red las llamadas grabadas de esa pasada, con el código de hoy, los 17
+turnos terminan igual: los mismos pasos, las mismas opciones con sus razones y reseñas, y los mismos avisos.
+Solo cambian los precios, que ahora salen como en la página («45.000», y no «45 000»). Eso dice que el código
+no cambió lo que hacía con ellas, no cómo contestaría el modelo.
 
 Los escenarios y las palabras con las que el buscador de mentira encuentra a cada trabajador los escribió
 Claude (un modelo de lenguaje de Anthropic) el 2026-12-21, después de escribir las reglas. Tras la
