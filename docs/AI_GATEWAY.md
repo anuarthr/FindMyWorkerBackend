@@ -37,6 +37,7 @@ respuesta, o NoAnswer: contestan las reglas
 | `tokens.py` | el contador de tokens antes de preguntar |
 | `ledger.py`, `models.py` | el libro: una fila por llamada, en PostgreSQL |
 | `client.py` | la llamada HTTP y las formas en que puede fallar |
+| `tracing.py` | lo que cada llamada deja en la traza de la respuesta (`docs/AI_TRACES.md`) |
 | `monitoring.py`, `views.py` | el panel |
 | `simulation.py` | un día simulado para comparar estrategias |
 

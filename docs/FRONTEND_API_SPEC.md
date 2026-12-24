@@ -1453,7 +1453,7 @@ La conversación como la vio la persona, en orden. El cuerpo es el del 201, con 
 DELETE /api/agent/conversations/{id}/
 ```
 
-`204 No Content`. No queda nada, tampoco si se estaba contestando un mensaje.
+`204 No Content`. No queda ningún mensaje, tampoco si se estaba contestando uno. Lo que no tiene texto (quién contestó, cuánto tardó, los pasos) se queda un tiempo: `docs/AGENT_API.md`, «Lo que se guarda».
 
 **Errores:**
 
@@ -1950,6 +1950,7 @@ motivo. El navegador recibe `onopen` y después `onclose`, con el código en `ev
 | `POST /intake/`                      | 10 requests  | 1 minuto |
 | `POST /agent/...`                    | 10 requests  | 1 minuto |
 | `/admin/ai-quality/`                 | 30 requests  | 1 minuto |
+| `/admin/ai-traces/`                  | 60 requests  | 1 minuto |
 | Otros endpoints                        | 100 requests | 1 minuto |
 
 **Error 429:**
