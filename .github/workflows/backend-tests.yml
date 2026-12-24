@@ -102,3 +102,27 @@ jobs:
         run: |
           python manage.py migrate --noinput --skip-checks
           python manage.py evaluate_knowledge --test | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # Render construye esta misma imagen. No lleva todo lo que hay en el repositorio (.dockerignore)
+  # ni lo que aquí se instala de más (requirements-mcp.txt), y su Python es otro: lo que pasa las
+  # pruebas de arriba puede fallar en ella. «check» carga las URL y, con ellas, todas las vistas.
+  # No abre la base, así que la dirección no lleva a ningún sitio.
+  image:
+    name: Production image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the image that Render builds
+        run: docker build --tag fmw-app .
+
+      - name: Load the whole app inside it
+        run: |
+          docker run --rm --entrypoint python \
+            --env SECRET_KEY=ci-only-not-a-real-secret \
+            --env DATABASE_URL=postgres://nobody@127.0.0.1:1/nothing \
+            fmw-app manage.py check
