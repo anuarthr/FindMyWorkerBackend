@@ -8,7 +8,7 @@ modelo real. En dev, la versión actual, `a6`, completó los 16 escenarios y ace
 reseñas. Las reglas sin modelo, que también las leen, completan 13 y aciertan 7. Es una sola pasada, sobre los
 escenarios con los que se ajusta el agente: no demuestra que el modelo gane. En test, la última cifra es de
 `a3`, 7 de 8, y otra necesita escenarios nuevos. Desde el 2026-12-23 tiene endpoints, conectados al buscador y
-a las reseñas reales (`docs/AGENT_API.md`). Nacen apagados; la pantalla va aparte, en la web.
+a las reseñas de la base (`docs/AGENT_API.md`), y una página en la web. Nace apagado.
 
 | Fichero | Qué hace |
 |---|---|
@@ -17,6 +17,7 @@ a las reseñas reales (`docs/AGENT_API.md`). Nacen apagados; la pantalla va apar
 | `hiring_agent/asked.py` | Lo que la persona pidió y el código puede comprobar (estrellas, puntualidad, limpieza...) y qué cuenta como cada cosa |
 | `hiring_agent/prompts.py` | Las instrucciones y su versión (`a6`) |
 | `hiring_agent/deciders.py` | Quién decide el siguiente paso: un modelo real o las reglas |
+| `hiring_agent/plain.py` | Quita de los textos del modelo las marcas de Markdown y los números internos |
 | `hiring_agent/memory.py`, `store.py` | Una conversación larga: qué se guarda y qué lee el modelo (`docs/AGENT_MEMORY.md`) |
 | `hiring_agent/views.py`, `service.py`, `gateway.py`, `toolbox.py` | El agente en la aplicación (`docs/AGENT_API.md`) |
 | `hiring_agent/eval/` | Los escenarios, los trabajadores inventados y el corredor |
@@ -44,9 +45,10 @@ por eso las reglas importantes están en el código y no en las instrucciones.
 | **Un veredicto dudoso se mira dos veces.** Si las listas de palabras leen otra cosa en las reseñas, la propuesta vuelve al modelo, una vez por trabajador. Puede corregirse o insistir, y entonces vale | `_ask_again` |
 | **Si nadie llega a las estrellas pedidas, se dice.** Con un mínimo solo salen quienes llegan. Si no llega nadie, la propuesta lleva un aviso escrito por el código | `_apply_minimum` |
 | **Las opciones solo llegan por la propuesta.** Un mensaje que nombra a un trabajador encontrado y sin proponer vuelve al modelo, que tiene que usar la herramienta | `_names_unproposed` |
-| **Tiene un límite.** Seis llamadas al modelo por turno y tres herramientas por respuesta; una búsqueda repetida no se ejecuta otra vez | `loop.py` |
+| **Tiene un límite.** Seis llamadas al modelo por turno y tres herramientas por respuesta; una búsqueda repetida no se ejecuta otra vez. En la aplicación, si no terminó, las reglas tienen tres pasos más | `loop.py`, `gateway.py` |
 | **El texto ajeno es un dato.** Las bios y reseñas que le hablan al asistente se retienen | `mcp_server/untrusted.py` |
 | **Los datos personales se tapan** antes de llegar al modelo y también en lo que el modelo escribe | `intake/privacy.py` |
+| **La persona lee un texto limpio.** Sin asteriscos de Markdown y con el nombre del trabajador en vez del número con el que lo conoce el modelo | `plain.py` |
 
 Cuando una llamada se rechaza, el error le dice al modelo qué cambiar, y puede corregirse en el
 mismo turno.
@@ -62,6 +64,11 @@ entera, para que la persona la lea.
 
 Los mensajes de texto no pasan por estas comprobaciones: uno podría dar mal un dato de alguien ya
 propuesto, o nombrar a alguien que nunca salió en la búsqueda.
+
+Lo que se pidió vale para toda la conversación, y cuenta lo último que se dijo de cada cosa. Quien quería un
+plomero de 4,5 estrellas y después pide un pintor no puede recibir uno de 4,4 mientras la búsqueda tenga otro
+que sí llegue. Se vio el 2026-12-23, al encadenar las conversaciones de la evaluación de la memoria, que son de
+personas distintas. Ninguno de los escenarios lo prueba.
 
 ### Por qué no usa el servidor MCP
 
@@ -396,6 +403,11 @@ Lo que se ve en las conversaciones y no en la tabla:
   hacerle a la persona. Es una de las dos llamadas de más. La otra es la segunda propuesta de `d15`.
 - En `d15` el proveedor contestó con un HTTP 400 y el reintento salió bien, como en `d12` con `a4`.
 
+El 2026-12-23 la versión `a6` pasó a la aplicación, con la conversación guardada y el tope de memoria. No se ha
+vuelto a medir con el modelo. Al repetir sin red las llamadas grabadas de esa pasada, con el código de hoy, los 17
+turnos terminan igual: los mismos pasos, las mismas opciones con sus razones y reseñas, y los mismos avisos. Eso
+dice que el código no cambió lo que hacía con ellas, no cómo contestaría el modelo.
+
 Los escenarios y las palabras con las que el buscador de mentira encuentra a cada trabajador los escribió
 Claude (un modelo de lenguaje de Anthropic) el 2026-12-21, después de escribir las reglas. Tras la
 primera pasada se endurecieron dos, `d04` y `t04`: ahora el primer mensaje tiene que ser una pregunta.
@@ -406,6 +418,4 @@ no dicen cómo le iría con clientes reales.
 
 1. Escenarios de test nuevos para la cifra final, mejor escritos por una persona que no haya visto los de dev.
 2. Medir aparte la segunda mirada, con más reseñas, para saber si la alarma ayuda o estorba.
-3. El paso de la persona: elegir, editar la descripción y confirmar. Ahí, y solo ahí, se crea la orden,
-   con el serializer de siempre.
-4. Lo que falta en la aplicación (`docs/AGENT_API.md`).
+3. Lo que falta en la aplicación (`docs/AGENT_API.md`).

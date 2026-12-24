@@ -30,8 +30,8 @@ Mientras caben en 2.500 tokens, el registro va entero. Tres llamadas de ese tama
 contestan, llenan el minuto. Cuando la persona escribe y ya no cabe, el código lo acorta:
 
 1. **Quita lo que devolvieron las herramientas en los turnos viejos.** Pesa mucho y se puede
-   volver a pedir. De cada propuesta deja lo que vio la persona: a quién, en qué orden y con
-   qué datos.
+   volver a pedir. De cada propuesta deja lo que vio la persona: a quién, en qué orden, con
+   qué datos y el aviso, si lo hubo.
 2. **Si no basta, convierte en notas los turnos más viejos**, de uno en uno, hasta que quepa.
 
 El turno anterior no se toca mientras haya sitio, porque «ese» o «el segundo» hablan de él. Y
@@ -47,6 +47,7 @@ Unas notas, de la conversación `m02` de la evaluación:
 - Dijo: «¿Y es cumplido?»
 - Leíste las reseñas de 103.
 - Dijo: «Uy no, entonces ese tampoco, no puedo esperar todo el día»
+- Leíste las reseñas de 102.
 - Propusiste a 102, en ese orden, para: «Arreglar una fuga debajo del lavaplatos»
 Trabajadores de los que ya se habló:
 102 Marta P., PLUMBER. Calificación 4,2, 35.000 pesos por hora, 6 años de experiencia.
@@ -86,6 +87,10 @@ En PostgreSQL, la base que la aplicación ya tiene.
 | **Los datos personales, tapados** | Se guarda lo que leyó el modelo, con correos, enlaces, teléfonos, direcciones y documentos tapados (`intake/privacy.py`). Los nombres no se tapan |
 | **No es para siempre** | Se borra tras 30 días sin mensajes, o con la cuenta |
 
+Lo que la persona pidió y el código comprueba (las estrellas, la puntualidad...) no se guarda aparte: se
+vuelve a sacar de sus mensajes. Con la conversación sí van los datos de los trabajadores, sus reseñas, a
+quién devolvió la última búsqueda y qué veredictos ya se mandaron a revisar, para no repetirlo.
+
 ### Cuando los datos cambiaron
 
 Entre un mensaje y el siguiente pueden pasar días. Antes de contestar se vuelven a leer de la base los
@@ -113,13 +118,13 @@ tabla sale igual siempre (2026-12-23; `python manage.py evaluate_agent_memory`):
 
 | Estrategia | Qué lee el modelo de los turnos viejos | Datos que siguen | Tokens de la llamada, media |
 |---|---|---|---:|
-| `todo` | todo | 37 de 37 | 2.140 |
-| `ventana` | nada: solo quedan los dos últimos turnos | 4 de 37 | 1.105 |
-| `sin_resultados` | todo menos lo que devolvieron las herramientas | 37 de 37 | 1.874 |
-| `resumen` | un resumen escrito por `gpt-oss-120b` | 37 de 37 | 1.403 |
-| `notas` | las notas del código | 37 de 37 | 1.410 |
+| `todo` | todo | 37 de 37 | 2.383 |
+| `ventana` | nada: solo quedan los dos últimos turnos | 4 de 37 | 1.316 |
+| `sin_resultados` | todo menos lo que devolvieron las herramientas | 37 de 37 | 2.126 |
+| `resumen` | un resumen escrito por `gpt-oss-120b` | 37 de 37 | 1.615 |
+| `notas` | las notas del código | 37 de 37 | 1.625 |
 
-De esos tokens, 1.030 son las instrucciones y las herramientas, que van siempre.
+De esos tokens, 1.247 son las instrucciones y las herramientas de `a6`, que van siempre. Con `a3` eran 1.030.
 
 El resumen del modelo no pierde ningún dato, pero en tres de las ocho conversaciones añadió algo
 que nadie había dicho. En `m07` escribió que la persona eligió a Iván, cuando solo había
@@ -132,21 +137,21 @@ en ella:
 
 | Turnos | Registro entero | Sin resultados | Lo que manda la aplicación |
 |---:|---:|---:|---:|
-| 6 | 2.126 | 1.818 | 2.126 (5 de 5) |
-| 13 | 3.361 | 2.685 | 2.444 (9 de 9) |
-| 25 | 5.250 | 4.091 | 2.489 (19 de 19) |
-| 37 | 7.251 | 5.662 | 2.412 (26 de 27) |
-| 51 | 9.833 | 7.586 | 2.227 (34 de 37) |
+| 6 | 2.283 | 2.036 | 2.283 (5 de 5) |
+| 13 | 3.770 | 3.040 | 2.343 (9 de 9) |
+| 25 | 5.752 | 4.538 | 2.326 (19 de 19) |
+| 37 | 7.598 | 6.078 | 2.494 (26 de 27) |
+| 51 | 10.152 | 8.067 | 2.451 (34 de 37) |
 
-Con 36 turnos, el registro entero ya no cabe en el minuto. Lo que manda la aplicación nunca pasa
+Con 32 turnos, el registro entero ya no cabe en el minuto. Lo que manda la aplicación nunca pasa
 de su tope y no pierde nada hasta los 25; a los 51 faltan 3 datos de 37.
 
 ### ¿Contesta bien el modelo?
 
 Que un dato esté en lo que lee el modelo no quiere decir que lo use. Por eso `gpt-oss-20b`
 contestó el último mensaje de cada conversación con cuatro de las estrategias, una vez cada una
-(2026-12-23). Cuenta como buena la respuesta que propone a quien toca, busca donde toca y
-describe el trabajo con lo que se contó:
+(2026-12-23). Fue con las instrucciones de `a3`; con `a6` no se ha medido. Cuenta como buena la
+respuesta que propone a quien toca, busca donde toca y describe el trabajo con lo que se contó:
 
 | Estrategia | Bien | Llamadas | Tokens de entrada por llamada |
 |---|---:|---:|---:|
@@ -182,10 +187,9 @@ del día, la misma orden sigue después donde se quedó.
 
 ## Lo que falta
 
-1. En la pantalla: enseñar «se está contestando otro mensaje» cuando la conversación está tomada
-   (el endpoint contesta 409) y un botón para borrarla.
-2. Conversaciones nuevas, escritas por otra persona, para una cifra final. Estas ocho ya
+1. Conversaciones nuevas, escritas por otra persona, para una cifra final. Estas ocho ya
    sirvieron para ajustar las notas.
+2. Medir con `a6` si el modelo contesta bien con cada estrategia. Son unas 12 peticiones por estrategia.
 3. En una conversación larga, un mensaje de tres llamadas no siempre cabe en el minuto: la pasarela
    aparta además 1.024 tokens para cada respuesta. Entonces el agente espera unos segundos y, si no
    basta, lo terminan las reglas (`docs/AGENT_API.md`, «El minuto»).

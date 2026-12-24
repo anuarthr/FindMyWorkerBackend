@@ -2,7 +2,7 @@
 
 Lee una reseña en español de Colombia y dice, para cada aspecto (puntualidad, limpieza, buen trato y honradez), si habla bien, si habla mal o si no lo menciona, y en qué frase. De «Trabaja muy bien, pero llegó dos horas tarde» saca: puntualidad, mal, por «pero llegó dos horas tarde»; los otros tres, no los menciona.
 
-Aquí se miden dos formas de hacerlo, sin llamar a ningún proveedor: un modelo pequeño entrenado en el proyecto y unas listas de palabras con negación. **La app todavía no usa ninguna.** El agente que propone a quién contratar (IA-04), que tampoco está conectado a la app, usa las listas como segunda opinión: su modelo ha puesto primero a un trabajador impuntual cuando la persona pidió a alguien puntual.
+Aquí se miden dos formas de hacerlo, sin llamar a ningún proveedor: un modelo pequeño entrenado en el proyecto y unas listas de palabras con negación. **El modelo entrenado todavía no lo usa nadie.** Las listas las usa el agente que propone a quién contratar (IA-04, en la API y apagado por defecto): como segunda opinión, porque su modelo ha puesto primero a un trabajador impuntual cuando la persona pidió a alguien puntual, y para leer las reseñas cuando contestan las reglas, sin modelo.
 
 Lo que salió, en test (204 reseñas):
 
