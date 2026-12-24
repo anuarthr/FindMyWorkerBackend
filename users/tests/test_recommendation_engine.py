@@ -656,6 +656,8 @@ class HybridTradeCandidatesTests(TestCase):
         self.assertCountEqual([r['worker'] for r in results], [self.shares, self.near])
         near = next(r for r in results if r['worker'] == self.near)
         self.assertEqual(near['explanation']['score_breakdown']['proximity_boost'], 0.1)
+        # Justo en el punto buscado, está a 0 km: no es lo mismo que no saber dónde está.
+        self.assertEqual(near['explanation']['distance_km'], 0)
 
     def test_a_profession_filter_wins_over_the_trade_of_the_query(self):
         self.assertEqual(self.found(profession='PLUMBER'), [])
