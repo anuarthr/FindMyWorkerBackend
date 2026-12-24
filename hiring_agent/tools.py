@@ -114,7 +114,7 @@ class Option:
     # False when the model's reason had a wrong number or comparison and was replaced.
     reason_kept: bool = True
     meets: str = ''  # one of MEETS when the person asked for a quality
-    review: str = ''  # the whole review that shows it, not only the words the model copied
+    review: str = ''  # the review that shows it, as the model read it, and not only the words it copied
 
 
 @dataclass(frozen=True)

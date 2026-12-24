@@ -32,7 +32,7 @@ class OptionSerializer(serializers.Serializer):
     available = serializers.BooleanField(source='worker.can_take_orders')
     # Whether they have the `quality` of the proposal. None: their reviews do not say, or nobody asked for one.
     meets = serializers.SerializerMethodField()
-    # The review that shows it, whole: the person can see if the model read it right.
+    # The review that shows it, as the model read it (up to 300 characters): the person can judge it.
     review = serializers.CharField()
 
     def get_meets(self, option):
