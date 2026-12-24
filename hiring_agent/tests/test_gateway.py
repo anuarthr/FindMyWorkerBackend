@@ -148,6 +148,14 @@ class TurnTests(SimpleTestCase):
         self.setUp()
         self.assertByTheRules(self.turn(broken), 'http_error', 2)
 
+    def test_the_model_has_the_steps_it_was_measured_with(self):
+        """The evaluation gives it MAX_STEPS. With fewer here, its longest turns would end by the rules."""
+        searches = [
+            says(call(tools.SEARCH, consulta=f'sanitario {number}', oficio='PLUMBER')) for number in range(MAX_STEPS - 1)
+        ]
+        turn = self.turn(*searches, says(PROPOSE))
+        self.assertEqual((turn.kind, self.decider.reason, self.model.requests), ('proposal', '', MAX_STEPS))
+
     def test_the_rules_always_have_steps_left_to_finish(self):
         """Also when they need all of them: with something that only the reviews tell."""
         searches = [says(call(tools.SEARCH, consulta=f'sanitario {number}')) for number in range(MAX_STEPS)]
