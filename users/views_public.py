@@ -67,7 +67,7 @@ class WorkerDiscoveryViewSet(viewsets.ReadOnlyModelViewSet):
 
                 # Anotamos la distancia y filtramos el radio
                 qs = qs.annotate(
-                    distance=Distance('location', user_location)
+                    distance=Distance('public_location', user_location)
                 ).filter(distance__lte=D(km=float(radius)))
 
                 # Solo ordenamos manualmente si el usuario NO pidió otro orden,
