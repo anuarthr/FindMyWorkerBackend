@@ -31,6 +31,7 @@ respuesta, o NoAnswer: contestan las reglas
 | `catalog.py` | los modelos conocidos, con sus límites, su contexto y su precio de lista |
 | `routes.py` | qué modelos usa cada función, en qué orden y con qué clave |
 | `gateway.py` | `ask()`: los intentos de una petición |
+| `waiting.py` | `wait_for_room()`: la espera por la cuota del minuto, para quien tiene un solo modelo |
 | `state.py` | el estado de un modelo, calculado con sus últimas llamadas |
 | `strategies.py` | el orden en que se pregunta |
 | `tokens.py` | el contador de tokens antes de preguntar |
@@ -95,7 +96,21 @@ contesta con las reglas.
 
 El minuto sí es de las dos: si el agente llena los 8.000 tokens del titular, «Cuéntame qué pasa»
 pregunta al respaldo. El agente no tiene respaldo, así que espera unos segundos a que vuelva a haber
-sitio (`docs/AGENT_API.md`, «El minuto»).
+sitio.
+
+### Esperar a que haya sitio
+
+`ask()` no espera: si un modelo no puede contestar, pasa al siguiente. Una función con un solo modelo
+puede llamar antes a `wait_for_room()` (`waiting.py`), que vuelve cuando la petición ya cabe en el minuto:
+
+- Solo espera si después queda tiempo para una respuesta entera (`LLM_TIMEOUT_SECONDS`) antes de la hora
+  que diga la función.
+- No espera por la cuota del día ni por un modelo que está fallando. `ask()` dirá el motivo.
+- Espera una petición a la vez por función. Dos de la misma esperarían el mismo sitio, cada una con una
+  conexión a la base ocupada, así que las demás siguen sin esperar. Una función no le quita la espera a
+  otra.
+
+El agente la usa así: cuánto espera y qué gana con eso está en `docs/AGENT_API.md`, «El minuto».
 
 ## Estrategias
 
@@ -313,8 +328,6 @@ aquí el libro en PostgreSQL basta porque son unos cientos de filas al día.
 - **Un segundo proveedor.** Los modelos de la ruta son todos de Groq: el respaldo cubre la
   cuota y que falle un modelo, no que se caiga Groq entero. Cloudflare Workers AI tiene un
   plan gratuito con `gpt-oss-20b`; hace falta una cuenta, una clave y medirlo.
-- **La ruta del agente en la página del panel.** La web enseña solo la primera ruta
-  (`AIGatewayPage.jsx`, visto el 2026-12-23 en su `29eee6d`).
 - **Un respaldo para el agente.** Falta medir `gpt-oss-120b` con él.
 - **Limpiar filas viejas** de `ModelCall`. Con las cuotas de ahora son como mucho unas
   decenas de miles al año.
