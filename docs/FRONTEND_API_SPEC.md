@@ -4,7 +4,7 @@ Esta es la documentación completa de la API REST para su uso en el frontend. In
 
 **Base URL:** `http://localhost:8000` (desarrollo) | `https://api.findmyworker.com` (producción)
 
-**Última actualización:** 2026-12-23 (sección 5.7)
+**Última actualización:** 2026-12-24 (sección 12)
 
 ---
 
@@ -62,6 +62,8 @@ POST /api/auth/register/
 }
 ```
 
+Tiene un límite por dirección IP, que cuenta también los registros rechazados (sección 12).
+
 ---
 
 ### 1.2 Login (Obtener Token)
@@ -98,6 +100,18 @@ fetch('/api/users/me/', {
   }
 });
 ```
+
+**Errores:**
+
+- **401 Unauthorized** - Correo o contraseña equivocados, o cuenta desactivada: es el mismo
+  mensaje en los tres casos.
+- **429 Too Many Requests** - Demasiadas contraseñas equivocadas para ese correo (sección 12).
+  Mientras dura no se comprueba la contraseña, así que la buena tampoco entra. Termina con el
+  tiempo que dice `Retry-After`, o antes si la persona elige otra contraseña con el enlace que
+  recibe por correo (1.5 y 1.6). Responde igual exista o no la cuenta.
+
+Entrar bien no cuenta para ese límite, y las cuentas de demostración no lo tienen: su
+contraseña es pública y las comparten muchos visitantes.
 
 ---
 
@@ -243,7 +257,8 @@ POST /api/auth/password-reset/
   español o inglés) con el enlace `{FRONTEND_URL}/reset-password?uid=...&token=...`.
 - El token nunca viaja en la respuesta. En local (`DEBUG=True`) el correo se imprime en la
   consola del backend.
-- Límite: 5 solicitudes por hora por IP (429 al superarlo).
+- Tiene dos límites, uno por dirección IP y otro por correo de destino (sección 12). El 429
+  también es el mismo exista o no el email.
 
 ---
 
@@ -307,7 +322,7 @@ POST /api/auth/password-reset-confirm/
 - El token solo es válido una vez: deja de servir en cuanto cambia la contraseña
 - Vence a la hora de enviarse (`PASSWORD_RESET_TIMEOUT`)
 - Usuarios desactivados no pueden resetear contraseña
-- Límite: 20 intentos por hora por IP
+- Tiene un límite por dirección IP (sección 12)
 
 ---
 
@@ -1940,25 +1955,53 @@ motivo. El navegador recibe `onopen` y después `onclose`, con el código en `ev
 
 ## 12. Rate Limiting
 
-| Endpoint                               | Límite      | Periodo  |
-| -------------------------------------- | ------------ | -------- |
-| `/auth/login/`                       | 5 requests   | 1 minuto |
-| `/auth/register/`                    | 3 requests   | 1 minuto |
-| `/workers/recommend/`                | 60 requests  | 1 minuto |
-| `/workers/recommendation-analytics/` | 10 requests  | 1 minuto |
-| `/workers/recommendation-health/`    | 30 requests  | 1 minuto |
-| `POST /intake/`                      | 10 requests  | 1 minuto |
-| `POST /agent/...`                    | 10 requests  | 1 minuto |
-| `/admin/ai-quality/`                 | 30 requests  | 1 minuto |
-| Otros endpoints                        | 100 requests | 1 minuto |
+| Endpoint                                                    | Límite                    | Periodo    | Se cuenta por     |
+| ----------------------------------------------------------- | ------------------------- | ---------- | ----------------- |
+| `POST /api/auth/login/`                                     | 5 contraseñas equivocadas | 15 minutos | cuenta            |
+| `POST /api/auth/register/`                                  | 20 peticiones             | 1 hora     | dirección IP      |
+| `POST /api/auth/password-reset/`                            | 5 peticiones              | 1 hora     | dirección IP      |
+| `POST /api/auth/password-reset/`                            | 3 peticiones              | 1 hora     | correo de destino |
+| `POST /api/auth/password-reset-confirm/`                    | 20 peticiones             | 1 hora     | dirección IP      |
+| `POST /api/users/workers/recommend/`                        | 60 peticiones             | 1 minuto   | usuario           |
+| `POST /api/users/workers/recommend/{log_id}/click/`         | 60 peticiones             | 1 minuto   | usuario           |
+| `GET /api/users/workers/recommendation-analytics/`          | 30 peticiones             | 1 minuto   | usuario           |
+| `GET /api/users/workers/recommendation-health/`             | 10 peticiones             | 1 minuto   | usuario           |
+| `POST /api/orders/{order_id}/review/`                       | 10 peticiones             | 1 hora     | usuario           |
+| `POST /api/intake/`                                         | 10 peticiones             | 1 minuto   | usuario           |
+| `GET /api/intake/`                                          | sin límite                |            |                   |
+| `POST /api/agent/conversations/`                            | 10 peticiones             | 1 minuto   | usuario           |
+| `POST /api/agent/conversations/{conversation_id}/messages/` | 10 peticiones             | 1 minuto   | usuario           |
+| `POST /api/knowledge/`                                      | 20 peticiones             | 1 minuto   | usuario           |
+| `POST /api/knowledge/answer/`                               | 5 peticiones              | 1 minuto   | usuario           |
+| `GET /api/users/admin/dashboard/`                           | 10 peticiones             | 1 minuto   | usuario           |
+| `GET /api/admin/ai-quality/`                                | 30 peticiones             | 1 minuto   | usuario           |
+| `GET /api/admin/ai-gateway/`                                | 30 peticiones             | 1 minuto   | usuario           |
+| Los demás, con sesión                                       | 1000 peticiones           | 1 hora     | usuario           |
+| Los demás, sin sesión                                       | 100 peticiones            | 1 hora     | dirección IP      |
+
+- Las dos rutas `POST` del agente comparten contador.
+- En `/api/users/admin/dashboard/` cuentan también las demás peticiones de ese usuario durante
+  el último minuto.
+- Entrar tiene además el límite general de las peticiones sin sesión, y `/api/health/` no tiene
+  ninguno.
+- `core/test_rate_limits_doc.py` compara esta tabla con el código: un límite nuevo necesita su
+  fila.
 
 **Error 429:**
+
+```http
+HTTP/1.1 429 Too Many Requests
+Retry-After: 45
+```
 
 ```json
 {
   "detail": "Request was throttled. Expected available in 45 seconds."
 }
 ```
+
+`Retry-After` son los segundos que faltan, y el navegador puede leerla. El `detail` llega en
+inglés en los dos idiomas: para la persona, mejor un texto propio.
 
 ---
 
