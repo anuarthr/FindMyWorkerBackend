@@ -33,6 +33,7 @@ THOUSAND = {'mil': 1_000, 'millon': 1_000_000, 'millones': 1_000_000}
 ONE = frozenset({'un', 'una', 'uno'})
 # Amounts without a number.
 PARTS = frozenset({'mitad', 'doble', 'triple'})
+PRICES = frozenset({'precio', 'valor', 'costo', 'tarifa'})  # «a mitad de precio»
 UNITS = {
     'hora': 'hora', 'horas': 'hora', 'dia': 'dia', 'dias': 'dia', 'semana': 'semana', 'semanas': 'semana',
     'mes': 'mes', 'meses': 'mes', 'ano': 'ano', 'anos': 'ano', 'minuto': 'minuto', 'minutos': 'minuto',
@@ -63,7 +64,7 @@ def figures(text):
         if isinstance(token, str):
             if token in LABELS:
                 label = LABELS[token]
-            elif token in PARTS:
+            elif token in PARTS and not _halfway(tokens, index):
                 found.add(('part', token))
             elif token in ONE and index + 1 < len(tokens) and tokens[index + 1] in UNITS:
                 found |= {('number', 1), *_measured(1, tokens, index)}
@@ -81,6 +82,15 @@ def missing(sentence, sources):
     """The figures of a sentence that are in none of the texts it cites, sorted."""
     known = set().union(*(figures(source) for source in sources))
     return sorted(figures(sentence) - known, key=str)
+
+
+def _halfway(tokens, index):
+    """«A mitad del trabajo» says when, not how much; «a mitad de precio» and «la mitad» do say how much."""
+    after = tokens[index + 1:index + 3]
+    return (
+        tokens[index] == 'mitad' and tokens[max(0, index - 1):index] == ['a']
+        and after[:1] in (['de'], ['del']) and not PRICES.intersection(after)
+    )
 
 
 def _measured(number, tokens, index):

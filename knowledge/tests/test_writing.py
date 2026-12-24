@@ -44,6 +44,12 @@ class FiguresTests(SimpleTestCase):
     def test_two_numbers_in_a_row_are_not_added(self):
         self.assertEqual(figures('dos tres'), {('number', 2), ('number', 3)})
 
+    def test_a_half_is_an_amount_and_halfway_is_not(self):
+        for amount in ('devuelve la mitad del precio', 'a la mitad del precio', 'a mitad de precio'):
+            with self.subTest(amount=amount):
+                self.assertEqual(figures(amount), {('part', 'mitad')})
+        self.assertEqual(figures('sube la tarifa a mitad del trabajo'), set())
+
     def test_an_article_is_not_a_one_unless_it_counts_time(self):
         self.assertEqual(figures('una reparación'), set())
         self.assertEqual(figures('un año'), {('number', 1), ('unit', 1, 'ano')})
