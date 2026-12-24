@@ -13,6 +13,7 @@ Cubre:
 - Hay al menos dos trabajadores por oficio, para que el buscador y el asistente comparen, y
   nadie puede entrar con las cuentas que no salen en el inicio de sesión
 - Un arranque sin nada que restaurar solo hace una consulta, y un trabajador queda entero o no queda
+- La API dice qué cuentas son de ejemplo
 - seed_demo --reset-on (SEED_DEMO_RESET en el arranque) reinicia la demo una sola vez, el
   día indicado
 """
@@ -394,3 +395,31 @@ class SeedDemoTests(TestCase):
         user = User.objects.create_user(email='nueva@test.com', password='ClaveSegura123')
 
         self.assertEqual(user.country, 'Colombia')
+
+
+class SampleAccountFlagTests(APITestCase):
+    """La API dice qué cuentas son de ejemplo, y nadie puede cambiarlo"""
+
+    def setUp(self):
+        self.sample = User.objects.create_user(
+            email='ejemplo@test.com', password='ClaveSegura123', role='WORKER', is_demo=True
+        )
+        self.person = User.objects.create_user(email='real@test.com', password='ClaveSegura123', role='WORKER')
+
+    def test_a_worker_says_whether_they_are_a_sample(self):
+        self.client.force_authenticate(user=self.person)
+
+        for user, expected in ((self.sample, True), (self.person, False)):
+            with self.subTest(expected=expected):
+                response = self.client.get(f'/api/workers/{user.worker_profile.pk}/')
+                self.assertEqual(response.status_code, status.HTTP_200_OK)
+                self.assertIs(response.data['user']['is_demo'], expected)
+
+    def test_nobody_changes_it(self):
+        for user, expected in ((self.sample, True), (self.person, False)):
+            with self.subTest(expected=expected):
+                self.client.force_authenticate(user=user)
+                response = self.client.patch('/api/users/me/', {'is_demo': not expected}, format='json')
+                self.assertEqual(response.status_code, status.HTTP_200_OK)
+                user.refresh_from_db()
+                self.assertIs(user.is_demo, expected)

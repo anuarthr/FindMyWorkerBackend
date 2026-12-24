@@ -336,7 +336,8 @@ GET /api/users/me/
   "city": "Guadalajara",
   "state": "Jalisco",
   "country": "México",
-  "postal_code": "44100"
+  "postal_code": "44100",
+  "is_demo": false
 }
 ```
 
@@ -348,6 +349,9 @@ GET /api/users/me/
 - `state` (string): Estado/Provincia
 - `country` (string): País (default: "México")
 - `postal_code` (string): Código postal
+
+`is_demo` (solo lectura) dice que la cuenta es inventada y sirve de ejemplo. Va en todo objeto `user`,
+también en el de cada trabajador: la web puede avisar de que ese perfil no es de una persona real.
 
 ---
 
