@@ -13,7 +13,7 @@ proveedor de mentira, y las cifras de calidad del agente se midieron fuera de la
 |---|---|
 | `hiring_agent/views.py`, `serializers.py`, `urls.py` | Los endpoints |
 | `hiring_agent/service.py` | Un mensaje de principio a fin, y los límites por persona y por conversación |
-| `hiring_agent/gateway.py` | Quién contesta: el modelo y, si no puede, las reglas. Y la espera por la cuota del minuto |
+| `hiring_agent/gateway.py` | Quién contesta: el modelo y, si no puede, las reglas |
 | `hiring_agent/toolbox.py` | Las herramientas sobre la base: el buscador y las reseñas |
 | `hiring_agent/transcript.py` | Lo que vio la persona, sacado del registro de la conversación |
 | `ai_gateway/routes.py` | El reparto de la cuota del modelo |
@@ -121,15 +121,15 @@ El agente solo usa el modelo titular (`LLM_MODEL`), porque es el único que se m
 
 Groq da 8.000 tokens por minuto y cada mensaje vuelve a mandar la conversación: quien escribe deprisa los
 gasta en unos pocos. Las reglas, que contestarían entonces, no entienden «ese no». Por eso el agente
-espera a que vuelva a haber sitio:
+espera a que vuelva a haber sitio (`ai_gateway/waiting.py`):
 
 - Solo si después queda tiempo para una respuesta entera. Son 28 segundos como mucho, para todas las
   esperas de un mensaje.
 - También cuando es Groq quien contesta que no hay sitio y dice cuánto falta. Ese mensaje lo terminan las
   reglas, y el siguiente espera.
 - No espera por la cuota del día ni por un modelo que está fallando.
-- Espera un mensaje a la vez en todo el servidor. Dos esperarían el mismo sitio, cada uno con una
-  conexión a la base ocupada, así que a los demás les contestan las reglas en el acto.
+- Espera un mensaje del agente a la vez en todo el servidor. Dos esperarían el mismo sitio, cada uno con
+  una conexión a la base ocupada, así que a los demás les contestan las reglas en el acto.
 
 Turnos en los que todas las llamadas encuentran sitio, de los 51 que suman las 8 conversaciones de guion
 de `docs/AGENT_MEMORY.md`, según lo que tarda la persona en volver a escribir:
@@ -153,10 +153,11 @@ La web espera 60 segundos y la conversación queda reservada 90. El modelo tiene
 llamadas de un mensaje, con lo que espere por la cuota; al acabarse, contestan las reglas. Los otros 20
 son para la base, el buscador y las reglas.
 
-Medido el 2026-12-23 sobre `7d2511a` con este cambio, con el servidor real (`daphne`) en un equipo local,
-SQLite y un modelo de mentira:
+Medido el 2026-12-23 sobre `93a98f3`, con la espera ya en `ai_gateway/`, con el servidor real (`daphne`) en
+un equipo local, SQLite y un modelo de mentira:
 
-- Si tarda 11 segundos en cada llamada, el mensaje acaba en 37,5 segundos, con las reglas.
+- Si tarda 11 segundos en cada llamada, el mensaje acaba en 40,2 segundos, con las reglas. En una medida
+  anterior acabó en 37,5: depende de si al final cabe otro intento, que necesita 3 segundos.
 - Si contesta que no hay cuota hasta dentro de 6 segundos, el siguiente mensaje los espera y lo contesta
   el modelo, en 10,1 segundos. Mientras tanto, el servidor sigue contestando a los demás.
 
@@ -193,5 +194,3 @@ En Render, que tiene mucho menos procesador, no se ha medido.
    gastó `gpt-oss-20b` en la evaluación.
 3. Tapar más formas de escribir una dirección o un teléfono. Es `intake/privacy.py`, que también usa
    «Cuéntame qué pasa».
-4. En la web, el panel de la pasarela enseña solo la primera ruta (`AIGatewayPage.jsx`, `29eee6d`): las
-   llamadas del agente cuentan en la cuota de cada modelo, pero sus peticiones no se ven aparte.

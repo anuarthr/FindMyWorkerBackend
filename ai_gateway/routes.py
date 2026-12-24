@@ -18,7 +18,7 @@ from django.core.exceptions import ImproperlyConfigured
 from .catalog import CATALOG, Deployment, Limits, find
 from .strategies import STRATEGIES
 
-# The features that ask the gateway. The panel of the web shows the first one.
+# The features that ask the gateway, in the order of the panel.
 ROUTES = ('intake', 'agent')
 
 
