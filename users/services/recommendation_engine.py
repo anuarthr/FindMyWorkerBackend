@@ -722,7 +722,7 @@ class RecommendationEngine:
                         'proximity_boost': round(proximity_component, 3),
                         'total': round(hybrid_score, 3),
                     },
-                    'distance_km': round(distance_km, 2) if distance_km else None,
+                    'distance_km': None if distance_km is None else round(distance_km, 2),
                 }
             }
             hybrid_results.append(hybrid_result)
