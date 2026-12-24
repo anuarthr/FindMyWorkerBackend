@@ -119,6 +119,16 @@ class TurnTests(SimpleTestCase):
         # They look for themselves: they were measured that way.
         self.assertEqual([step.tool for step in turn.steps], [tools.SEARCH, tools.SEARCH, tools.PROPOSE])
 
+    def test_the_draft_of_the_rules_is_for_the_worker(self):
+        """The conversation of 2026-12-24 with the real model, which ran out of quota in the last message."""
+        job, late = 'Se me tapó el sanitario y el agua se está devolviendo', 'el último me dejó esperando dos horas'
+        self.turn(says(SEARCH_PLUMBER), says(PROPOSE), text=job)
+        self.turn(says(text='Marta P.'), text='¿Cuál de ellos cobra menos por hora?')
+        turn = self.turn(ProviderError('timeout'), text=f'Mejor uno puntual, {late}')
+        self.assertByTheRules(turn, 'timeout', 1)
+        self.assertEqual(turn.proposal.description, f'{job}. Mejor uno puntual, {late}.')
+        self.assertEqual(turn.proposal.quality, 'puntualidad')
+
     def test_an_answer_that_says_nothing_is_not_an_answer(self):
         for payload, reason in (
             (says(text=' '), 'invalid_output'), ({'choices': []}, 'bad_response'), (['?'], 'bad_response'),

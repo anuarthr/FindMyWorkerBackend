@@ -84,6 +84,33 @@ class RulesModelTests(SimpleTestCase):
         ], TOOLS)
         self.assertEqual(reply.tool_calls[0].arguments['opciones'][0]['cumple'], 'si')
 
+    def test_the_draft_leaves_out_what_was_asked_about_the_options(self):
+        """The worker reads it. Before any option, a question may be the job itself."""
+        job, shown = '¿Me destapan el sanitario? Vivo en Gaira', {'ok': 'La persona ya ve las opciones.', 'orden': [1]}
+        cases = {
+            (): job,
+            ('¿Cuál cobra menos por hora?', 'Mejor uno puntual'): f'{job}. Mejor uno puntual.',
+            ('Perfecto, cuánto cobra el de 4.5 estrellas? También gotea la ducha.',): f'{job}. También gotea la ducha.',
+        }
+        for later, draft in cases.items():
+            with self.subTest(later=later):
+                reply = RulesModel().reply([
+                    {'role': 'user', 'content': job},
+                    {'role': 'tool', 'content': json.dumps(shown)},
+                    *({'role': 'user', 'content': text} for text in later),
+                    {'role': 'tool', 'content': json.dumps({'trabajadores': [{'trabajador_id': 1, 'resenas': []}]})},
+                ], TOOLS)
+                self.assertEqual(reply.tool_calls[0].arguments['descripcion'].rstrip('.'), draft.rstrip('.'))
+
+    def test_a_draft_that_is_too_short_keeps_everything(self):
+        reply = RulesModel().reply([
+            {'role': 'user', 'content': 'Plomero'},
+            {'role': 'tool', 'content': json.dumps({'ok': 'La persona ya ve las opciones.', 'orden': [1]})},
+            {'role': 'user', 'content': '¿Cuál cobra menos?'},
+            {'role': 'tool', 'content': json.dumps({'trabajadores': [{'trabajador_id': 1}]})},
+        ], TOOLS)
+        self.assertEqual(reply.tool_calls[0].arguments['descripcion'], 'Plomero ¿Cuál cobra menos?')
+
     def test_the_search_uses_the_zone_and_the_minimum_said(self):
         text = 'Se dañó un enchufe en el Rodadero, alguien de 4,5 estrellas'
         call = RulesModel().reply([{'role': 'user', 'content': text}], TOOLS).tool_calls[0]

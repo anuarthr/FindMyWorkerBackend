@@ -458,6 +458,11 @@ def _only_words(text):
     return ' '.join(re.findall(r'[a-z0-9]+', fold(text)))
 
 
+def is_shown(message):
+    """Whether a message of the log is the result of a proposal that the person saw."""
+    return message['role'] == 'tool' and 'ok' in json.loads(message['content'])
+
+
 def known_worker(worker_id, evidence):
     worker = evidence.workers.get(worker_id)
     if worker is None:

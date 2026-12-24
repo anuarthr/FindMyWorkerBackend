@@ -22,7 +22,7 @@ from ai_gateway.waiting import wait_for_room
 from .deciders import RulesModel, ToolCallingModel
 from .loop import MAX_STEPS, Reply, ToolCall
 from .memory import CONTEXT_TOKENS
-from .tools import LOOK_AGAIN
+from .tools import LOOK_AGAIN, is_shown
 
 # For all the calls of a turn, with what it waits for the quota. The web waits 60 seconds and
 # store.LEASE lasts 90: the rest is for the searches between calls and for the rules, if they
@@ -162,8 +162,10 @@ class ModelThenRules:
         log = self.conversation.messages
         if self.since is None:
             self.since = len(log)
-        # Only what the person said: the notes and the warnings of the application also go as their turn.
-        said = [log[position] for position in self.conversation.starts]
+        # Only what the person said, and when they saw options: the notes and the warnings of the
+        # application also go as their turn.
+        starts = set(self.conversation.starts)
+        said = [message for position, message in enumerate(log[:self.since]) if position in starts or is_shown(message)]
         reply = self.rules.reply([*said, *log[self.since:]], tools)
         # Their calls all have the same id, and a provider reads the whole conversation later.
         calls = tuple(replace(call, id=f'rules-{len(log)}-{number}') for number, call in enumerate(reply.tool_calls))

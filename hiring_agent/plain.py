@@ -12,6 +12,8 @@ import re
 _BULLET = re.compile(r'^[ \t]*\*[ \t]+', re.MULTILINE)
 _HEADING = re.compile(r'^[ \t]*#{1,6}[ \t]+', re.MULTILINE)
 _MARKS = re.compile(r'\*+|__+|`+')
+# «45,000» and «35 000»: the page writes «45.000», and next to it they would seem another price.
+_THOUSANDS = re.compile(r'(?<![\d.,])[1-9]\d{0,2}(?:(?:,|[^\S\n])\d{3})+(?![\d.,]*\d)')
 # The field of the search results, as the model copies it: «(trabajador_id 2)», «el trabajador_id: 2».
 # «Trabajador 2» stays: it may be the second one of a list.
 _ID = r'\btrabajador_id\W{0,3}(\d+)'
@@ -21,13 +23,14 @@ _ID_INSIDE = re.compile(rf'(?:\b[Ee]l\s+)?{_ID}')
 
 def plain(text, workers=None):
     """
-    The text without Markdown and with names instead of numbers.
+    The text without Markdown, with names instead of numbers and the prices as the page writes them.
 
     workers: id -> tools.Worker, the ones that may be named. A number that nobody has stays,
     except between brackets, where the sentence does without it.
     """
     workers = workers or {}
     text = _MARKS.sub('', _HEADING.sub('', _BULLET.sub('- ', text)))
+    text = _THOUSANDS.sub(lambda number: re.sub(r'\D', '.', number[0]), text)
 
     def apart(match):
         worker = workers.get(int(match[1]))

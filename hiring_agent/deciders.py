@@ -8,6 +8,7 @@ RulesModel        no model at all: search for what the person wrote and propose
                   and the baseline a real model has to beat.
 """
 import json
+import re
 
 from intake.providers import OpenAICompatibleProvider, ProviderError
 from intake.rules import interpret_with_rules
@@ -27,7 +28,12 @@ from .tools import (
     QUERY_MAX_CHARS,
     REVIEWS,
     SEARCH,
+    is_shown,
 )
+
+
+# A sentence with its ending. The point of «4.5» does not end one.
+_SENTENCE = re.compile(r'(?:[^.!?\n]|\.(?=\d))+[.!?\n]*')
 
 
 class ToolCallingModel(OpenAICompatibleProvider):
@@ -87,7 +93,7 @@ class RulesModel:
         if asked.quality and 'resenas' not in workers[0]:
             return self._call(REVIEWS, {'trabajador_ids': [worker['trabajador_id'] for worker in workers]})
         return self._call(PROPOSE, {
-            'descripcion': said[:DESCRIPTION_MAX_CHARS],
+            'descripcion': self._draft(messages) or said[:DESCRIPTION_MAX_CHARS],
             'opciones': [
                 # An empty reason makes the code write the worker's facts (tools.build_proposal).
                 {'trabajador_id': worker['trabajador_id'], 'razon': '', **self.verdict(worker, asked.quality)}
@@ -106,6 +112,25 @@ class RulesModel:
                 if read(comment)[quality].label == label:
                     return {'cumple': meets, 'prueba': comment}
         return {'cumple': 'sin_datos'}
+
+    @staticmethod
+    def _draft(messages):
+        """
+        The job, in the person's words. Once they have seen options, what they ask is for the
+        assistant, and not for the worker who will read it. Empty if nothing useful is left.
+        """
+        parts, seen = [], False
+        for message in messages:
+            if message['role'] == 'user':
+                text = message['content']
+                if seen:
+                    text = ''.join(sentence for sentence in _SENTENCE.findall(text) if '?' not in sentence).strip()
+                if text:
+                    parts.append(text if text[-1] in '.!?…' else f'{text}.')
+            elif is_shown(message):
+                seen = True
+        draft = ' '.join(parts)[:DESCRIPTION_MAX_CHARS]
+        return draft if len(draft) >= DESCRIPTION_MIN_CHARS else ''
 
     @staticmethod
     def _search(said, minimum):
