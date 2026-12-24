@@ -298,3 +298,9 @@ El reparto de la cuota y lo que falta por comprobar, en `docs/AGENT_API.md`.
   así que el proceso entero tiene además un límite de 10 min: si se agota, el log lo
   dice y el servidor arranca igual. `migrate` (y `collectstatic`, si la imagen no trae
   los estáticos) no tiene límite: sin él el servidor no debe arrancar.
+- **La imagen no lleva todo el repositorio:** `.dockerignore` deja carpetas fuera y solo se
+  instala `requirements.txt`. Si la app importa algo que no está, las pruebas pasan, pero en
+  producción fallan todas las páginas, también `/admin/login/`, con la que Render comprueba
+  el servidor: a los 15 minutos cancela el despliegue y sigue la versión anterior. Pasó el
+  2026-12-23 con `mcp_server/` (`93a98f3`). Por eso el CI construye la misma imagen y carga
+  la app dentro (job «Production image»).

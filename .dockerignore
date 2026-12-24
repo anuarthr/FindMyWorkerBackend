@@ -32,6 +32,6 @@ Thumbs.db
 docs/
 *.md
 
-# The MCP server runs next to an MCP client, not in the backend image
-mcp_server/
+# The MCP server runs next to an MCP client, not in this image, so its libraries stay out. Its
+# folder goes in: the hiring agent uses zones.py and untrusted.py, which need none of them.
 requirements-mcp.txt
