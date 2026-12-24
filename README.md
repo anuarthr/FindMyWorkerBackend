@@ -508,7 +508,7 @@ Para detalles de arquitectura, decisiones técnicas y fundamentos teóricos:
 
 📖 [TECHNICAL_DECISIONS.md](docs/TECHNICAL_DECISIONS.md) - Decisiones técnicas y patrones aplicados
 
-📖 [KNOWLEDGE_RAG.md](docs/KNOWLEDGE_RAG.md) - Preguntas contestadas con pasajes literales de fuentes reales: búsqueda por palabras y por vectores en PostgreSQL, y lo que miden
+📖 [KNOWLEDGE_RAG.md](docs/KNOWLEDGE_RAG.md) - Preguntas contestadas con fuentes reales: búsqueda por palabras y por vectores en PostgreSQL, respuesta redactada con citas que el código comprueba, y lo que miden
 
 📖 [MCP_SERVER.md](docs/MCP_SERVER.md) - Servidor MCP: buscar trabajadores y pedir servicios desde un asistente de IA
 

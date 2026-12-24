@@ -2,11 +2,14 @@
 
 Una persona pregunta «¿cuánto dura la garantía de una reparación?» y recibe los pasajes que lo contestan, copiados de su fuente y con el enlace para comprobarlos. Si las fuentes no lo dicen, recibe «No lo encuentro en las fuentes».
 
-Es la primera etapa de un RAG (buscar en fuentes antes de contestar): busca y copia. **Ningún modelo redacta nada**, así que no puede inventar una frase. Sí puede equivocarse de dos maneras, que están medidas abajo: traer un pasaje que no contesta, o contestar cuando debía callar. La segunda etapa, en otro PR, redactará una respuesta con citas a partir de estos pasajes.
+Es un RAG (buscar en fuentes antes de contestar) en dos etapas, cada una con su ruta:
+
+1. **Los pasajes** (`POST /api/knowledge/`): busca y copia. Ningún modelo redacta, así que no puede inventar una frase. Sí puede traer un pasaje que no contesta, o contestar cuando debía callar.
+2. **La respuesta redactada** (`POST /api/knowledge/answer/`): un modelo escribe unas pocas frases con esos pasajes y cita de dónde sale cada una. El código comprueba las citas y las cifras antes de enseñarla. Está apagada por defecto y puede equivocarse: ver «La respuesta redactada».
 
 Es información general y no asesoría legal, y cada respuesta lo dice.
 
-## Resultados
+## Resultados de la búsqueda
 
 60 preguntas en español de Colombia: 40 con respuesta en las fuentes y 20 sin ella. La mitad (dev) sirvió para elegir y la otra (test) solo para contar cómo quedó. Medido con PostgreSQL 15 en la CI el 2026-12-23, commit `81be8d1`, [ejecución 51368492168](https://github.com/anuarthr/FindMyWorkerBackend/actions/runs/51368492168). Entre paréntesis, el intervalo del 95 % al volver a sortear las preguntas.
 
@@ -132,9 +135,148 @@ La documentación no dice a partir de cuántas filas compensa. Nuestra estimaci�
 
 Sin respuesta, `answered` es `false`, `passages` viene vacío y `message` dice «No lo encuentro en las fuentes.». `mode` es `words` o `hybrid`. La pregunta tiene entre 5 y 500 caracteres.
 
-Solo lee, pero es un POST para que la pregunta no quede en la dirección ni, con ella, en los registros de acceso. La pregunta no se guarda, y antes de buscar o de mandarla fuera se le quitan correos, enlaces, teléfonos, direcciones y números de documento (`intake.privacy.redact`). Los nombres de personas no se detectan.
+Solo lee, pero es un POST para que la pregunta no quede en la dirección ni, con ella, en los registros de acceso. La pregunta no se guarda. Antes de buscar o de mandarla fuera se tapan los correos, enlaces, teléfonos, direcciones y números de documento que reconoce `intake.privacy.redact`. **No los reconoce todos:** pasan los nombres de personas, un fijo sin indicativo («421 1234») o una dirección escrita sin «#» («carrera 5 12-34»).
 
 Los enlaces de los textos de FindMyWorker llevan al fichero en la rama `master` de GitHub: funcionan desde que se mergee este cambio.
+
+## La respuesta redactada
+
+`POST /api/knowledge/answer/`, con sesión, el mismo cuerpo que la búsqueda y 5 preguntas por minuto y usuario.
+
+```json
+{
+  "status": "written",
+  "sentences": [{"text": "...", "passages": ["ley-1480/articulo-08#3"]}],
+  "passages": [{"key": "ley-1480/articulo-08#3", "text": "..."}],
+  "notice": "..."
+}
+```
+
+| `status` | Cuándo | `sentences` | `passages`, con la forma de `/api/knowledge/` |
+|---|---|---|---|
+| `written` | el modelo contestó y su respuesta pasó las comprobaciones | sí | los que leyó, hasta 5 |
+| `not_in_sources` | leyó los pasajes y no contestan, o no hay ninguno | no | los que leyó |
+| `unavailable` | apagada, sin clave, sin cuota, con un fallo del modelo o con una respuesta que no pasó las comprobaciones | no | los que enseña la búsqueda sola, que pueden ser ninguno |
+
+`GET /api/knowledge/answer/` da `{"available": true}` si está encendida y con clave. Una cuota gastada no la cambia, porque vuelve sola. La web lo pregunta al abrir la página, para avisar antes de que la pregunta va a un modelo.
+
+### Cómo funciona
+
+```
+pregunta ─> los 5 mejores pasajes ─> ¿ya se contestó esta semana? ─ sí ─> la misma respuesta
+                                              └─ no ─> espera si falta sitio en el minuto ─> modelo ─> comprobaciones ─> respuesta
+```
+
+| Pieza | Dónde |
+|---|---|
+| Quién contesta qué, la caché y la espera | `knowledge/answers.py` |
+| Las instrucciones, el esquema y las comprobaciones | `knowledge/writing.py` |
+| Comparar cifras, plazos y artículos | `knowledge/figures.py` |
+| El modelo, `gpt-oss-120b` de Groq, y su cupo | `ai_gateway/routes.py`, ruta `knowledge` |
+| Respuestas grabadas, lectura y medición | `knowledge/eval/answers.py`, `evaluate_answers` |
+
+La pregunta y los pasajes van entre etiquetas que su texto no puede cerrar, y las instrucciones dicen que son datos. El modelo contesta con un esquema fijo: si los pasajes contestan la pregunta y, si es así, de 1 a 4 frases, cada una con los números de los pasajes que cita.
+
+**Lo que comprueba el código, frase por frase:**
+
+- cita al menos un pasaje, y solo de los que recibió;
+- sus cifras están en los pasajes que cita: los números, en cifra o en letra; los plazos con su unidad y con «hábiles» o «calendario»; los artículos y las leyes como tales, así que un 47 suelto no vale por «artículo 47»;
+- no lleva enlaces y no pasa de 400 caracteres.
+
+**Si una frase falla, se descarta la respuesta entera** y llega `unavailable`. Quitar solo esa frase sería peor: puede ser la excepción que cambia lo que dicen las demás, y nadie sabría que falta.
+
+**Lo que no puede comprobar** es el sentido. Una frase sin cifras que diga lo contrario que su pasaje, o que se salte una condición, pasa. Por eso se ha leído cada una.
+
+Se guarda en la caché durante una semana la respuesta con la huella (hash) de la petición, no la pregunta. Los fallos no se guardan.
+
+### Resultados
+
+Las 30 preguntas de dev, con `gpt-oss-120b` y las instrucciones `r1`: 29 llamadas, una el 2026-12-23 y 28 el 2026-12-24 (la otra pregunta no encuentra ningún pasaje, así que no se pregunta). Las frases las leyó Claude contra los pasajes que citan, el 2026-12-24.
+
+**¿La cita sostiene la frase?** 23 frases, en 15 respuestas:
+
+| | Frases | Respuestas, por su peor frase |
+|---|---:|---:|
+| Sí, entera | 17 (74 %) | 10 |
+| En parte: deja fuera una condición o dice algo parecido | 4 (17 %) | 3 |
+| No: lo principal no está en lo que cita | 2 (9 %) | 2 |
+
+Las dos que no:
+
+- «No, el contrato no puede excluir la responsabilidad del productor o proveedor...» cita la definición de garantía, que no lo dice. Lo dicen los artículos 42 y 43, que la búsqueda no trajo. El modelo lo dedujo.
+- «Todos los actores, incluida la entidad financiera, deben cumplir con ese término» es cierto, pero cita la sentencia y está en el artículo 47.
+
+En las que quedan a medias falta, por ejemplo, que para la devolución en 15 días hay que haber devuelto el producto. Las notas están en `knowledge/eval/data/answers-dev-labels.json`.
+
+Ninguna de estas seis frases la paró el código: en todas las cifras eran correctas. Al revés, la única respuesta que descartó en la primera pasada estaba bien («sube la tarifa a mitad del trabajo» contaba como una cantidad). Ese fallo se corrigió, y las cifras de esta sección son con la corrección.
+
+### Quién decide callar
+
+La búsqueda calla si ningún pasaje llega a su mínimo. Con un modelo que lee los pasajes hay otra opción: mandárselos siempre y que lo diga él. Las dos, con las mismas respuestas grabadas:
+
+| Quién decide | Contesta, de 20 | Contesta bien | Todo respaldado | Calla, de 10 | Llamadas, de 30 |
+|---|---:|---:|---:|---:|---:|
+| la búsqueda sola (enseña pasajes) | 14 | | | 7 | 0 |
+| el mínimo y después el modelo | 12 | 12 | 10 | 10 | 17 |
+| **el modelo, siempre** | 15 | 14 | 10 | 10 | 29 |
+
+«Contesta bien» es que dice lo que se preguntó y sus citas lo sostienen; puede faltarle una condición.
+
+**Se pregunta siempre al modelo.** Contesta bien dos preguntas más y calla igual. Tiene dos costes:
+
+- **Las tres respuestas que añade son las más flojas:** dos contestan bien pero dejan fuera una condición (y una de ellas cita mal su segunda frase), y la tercera es la del contrato, que no está en su cita. Con el mínimo delante no habría salido ninguna frase sin respaldo.
+- **Gasta 12 llamadas más de cada 30.** Las preguntas que no tienen que ver también gastan una, salvo que no compartan ninguna palabra con las fuentes.
+
+`/api/knowledge/` no cambia: sigue con su mínimo, porque ahí nadie lee los pasajes antes de enseñarlos. Lo mismo vale para `unavailable`.
+
+De las 5 preguntas con respuesta en las que el modelo calló, en ninguna había recibido el pasaje que la contiene. El límite ahí es la búsqueda, no la redacción.
+
+### Lo que estas cifras no demuestran
+
+- **Son las preguntas de dev**, las mismas que se miraron al escribir las instrucciones, las comprobaciones y esta decisión. Con preguntas nuevas lo normal es que salga peor.
+- **Test no se ha usado.** Ya se miró una vez, con la búsqueda, y ninguna cifra de esta sección es de test.
+- **Claude escribió las preguntas y leyó las respuestas.** No las ha leído una persona ni un abogado.
+- **Callar en 10 de 10 no es callar siempre:** con 10 preguntas, el intervalo del 95 % va del 69 % al 100 %.
+- **Es una sola pasada.** El mismo modelo puede redactar distinto la próxima vez.
+- **No se ha atacado al modelo real** con preguntas que intentan darle órdenes. Las pruebas solo comprueban cómo se arma la petición y qué se acepta.
+
+### Cuántas respuestas caben
+
+La cuota gratuita de Groq es **de toda la aplicación, no de cada persona**. Medido con las 29 llamadas reales (2026-12-23 y 2026-12-24):
+
+| | Tokens |
+|---|---:|
+| Gasta una respuesta, con la pregunta | 1.478 de mediana, 2.023 como máximo |
+| Se apartan antes de preguntar | 2.454 de mediana, 3.197 como máximo |
+
+- **Por minuto, 2 o 3 respuestas seguidas.** De los 8.000 tokens del modelo, la redacción puede usar 5.200, y el resto se deja para una petición de «Cuéntame qué pasa». Poniendo las llamadas reales en fila, desde cada una de las 29, entran 2 en 17 casos y 3 en 12.
+- **Por día, 40 como máximo** (`KNOWLEDGE_DAILY_REQUEST_LIMIT`). Por tokens cabrían unas 134, así que mandan las peticiones. El tope cuenta todas las llamadas de las últimas 24 horas a ese modelo: si «Cuéntame qué pasa» lo usó 10 veces como respaldo, quedan 30. A cambio, a esa función le quedan siempre 50.
+- Una pregunta repetida con los mismos pasajes no gasta nada durante una semana.
+
+**Si solo falta sitio en el minuto, la pregunta espera hasta 20 segundos** (`wait_for_room`, en `docs/AI_GATEWAY.md`) y después se hace. No espera si va a tardar más, si se acabó el día o si el modelo está fallando. Sí espera si fue Groq quien dijo que no había sitio y faltan menos de 20 segundos. Espera una pregunta a la vez: a las demás, y a la que no le alcanza, les llega `unavailable` con los pasajes de la búsqueda. Una que espera y se contesta no cuenta en el panel como rechazada.
+
+El modelo tardó 0,5 segundos de mediana y 0,8 como máximo, medido desde un equipo local y no desde Render.
+
+### Encender la redacción
+
+1. En Render, `LLM_API_KEY` con la clave de Groq y `LLM_BASE_URL` en su dirección. Son las mismas de «Cuéntame qué pasa».
+2. `KNOWLEDGE_ANSWERS=True`. Opcional: `KNOWLEDGE_DAILY_REQUEST_LIMIT`, 40 si no se pone; por encima de 90 no cambia nada.
+3. Con sesión, `GET /api/knowledge/answer/` tiene que dar `{"available": true}`.
+4. Lo que gasta y lo que falla sale en el panel de la pasarela, ruta `knowledge`.
+
+Para apagarla, `KNOWLEDGE_ANSWERS=False`. La búsqueda sigue igual.
+
+Encendida, la pregunta y los pasajes salen hacia Groq, con lo que se reconoce como dato personal ya tapado y con los límites que dice «El endpoint».
+
+### Repetir la medición de las respuestas
+
+```bash
+python manage.py evaluate_answers              # las cifras de las respuestas grabadas, sin red ni base
+python manage.py evaluate_answers --retrieved  # lo que da la búsqueda para cada pregunta; necesita PostgreSQL
+python manage.py evaluate_answers --ask        # pregunta lo que falte; gasta cuota de Groq
+```
+
+Las pruebas repiten la primera en la CI. Si cambian las instrucciones, un texto de `corpus/` o lo que da la búsqueda, las respuestas grabadas ya no valen y lo dicen: hay que pedir otras y leerlas otra vez.
 
 ## Encender los vectores
 
@@ -149,7 +291,7 @@ La llamada real a Cloudflare no se ha probado: las pruebas simulan su respuesta 
 
 Si Cloudflare falla, contestan las palabras y no se le vuelve a preguntar en 60 segundos.
 
-## Repetir la medición
+## Repetir la medición de la búsqueda
 
 Necesita un PostgreSQL con PostGIS y pgvector (`docker compose up db`). Carga las fuentes dentro de una transacción que se deshace, así que no cambia los pasajes de la tabla:
 
