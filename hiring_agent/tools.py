@@ -63,6 +63,8 @@ DESCRIPTION_MAX_CHARS = 500
 BIO_MAX_CHARS = 200
 COMMENT_MAX_CHARS = 300
 QUOTE_MIN_CHARS = 6
+# How the message of a second look starts, for who has to tell it from a mistake (gateway.py).
+LOOK_AGAIN = 'Lee otra vez las reseñas antes de proponer: '
 
 
 class ToolInputError(ValueError):
@@ -431,7 +433,7 @@ def _ask_again(verdicts, evidence, quality):
     if doubts:
         # Without the text of the reviews: here it would read as said by the application.
         raise SecondLook(
-            f'Lee otra vez las reseñas antes de proponer: {"; ".join(doubts)}. {MEANING[quality]} '
+            f'{LOOK_AGAIN}{"; ".join(doubts)}. {MEANING[quality]} '
             'Si una reseña no lo dice claramente, manda sin_datos. '
             f'Después llama otra vez a {PROPOSE}, con la misma propuesta si era correcta.'
         )

@@ -156,6 +156,23 @@ class TurnTests(SimpleTestCase):
         self.assertEqual([step.tool for step in turn.steps[MODEL_STEPS:]], [tools.SEARCH, tools.REVIEWS, tools.PROPOSE])
         self.assertEqual(turn.model_calls, MODEL_STEPS + RULES_STEPS)
 
+    def test_without_a_second_look_the_proposal_of_the_model_stands(self):
+        """With the reviews already read, that call is the heaviest one, and the minute may not have room for it."""
+        doubtful = says(call(tools.PROPOSE, descripcion='Arreglar una lámpara', opciones=[
+            {'trabajador_id': 201, 'razon': 'Explica bien', 'cumple': 'si', 'prueba': 'Encontró el corto en diez minutos'},
+        ]))
+        turn = self.turn(
+            says(call(tools.SEARCH, consulta='lámpara', oficio='ELECTRICIAN')), says(call(tools.REVIEWS, trabajador_ids=[201])),
+            doubtful, ProviderError('timeout'), text='Se dañó una lámpara y quiero un electricista puntual',
+        )
+        self.assertEqual([step.outcome for step in turn.steps], ['ok', 'ok', 'questioned', 'ok'])
+        self.assertEqual((turn.kind, self.decider.reason, self.model.requests), ('proposal', '', 4))
+        option = turn.proposal.options[0]
+        self.assertEqual((option.reason, option.meets), ('Explica bien', 'si'))
+        # Each call has its own id: a provider reads the whole conversation later.
+        ids = [item['id'] for message in self.conversation.messages for item in message.get('tool_calls') or ()]
+        self.assertNotIn(ids[-1], ids[:-1])
+
     def test_a_turn_ends_before_the_web_stops_waiting(self):
         """The slowest one: every answer takes almost all the time it has."""
         searches = [(says(call(tools.SEARCH, consulta=f'sanitario {number}')), 11.9) for number in range(MAX_STEPS)]
