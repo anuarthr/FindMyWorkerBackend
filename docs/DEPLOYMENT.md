@@ -268,7 +268,10 @@ El reparto de la cuota y lo que falta por comprobar, en `docs/AGENT_API.md`.
   puerto que la API.
 - **Plan gratuito de Render, sin Shell:** el arranque (`entrypoint.sh`) ya crea el
   superusuario si defines `DJANGO_SUPERUSER_EMAIL` y `DJANGO_SUPERUSER_PASSWORD` y siembra
-  la demo, y daphne entrena el modelo al arrancar. Para reiniciar los datos de la demo,
+  la demo, y daphne entrena el modelo al arrancar. La siembra crea las cuentas de ejemplo
+  que falten (las cinco del inicio de sesión y las quince de `users/demo_people.py`, con las que
+  nadie puede entrar) y, si no hay nada que restaurar, solo hace una consulta. Todas llevan
+  `is_demo`: así se filtran en el admin de Django. Para reiniciar los datos de la demo,
   pon en `SEED_DEMO_RESET` la fecha de hoy (`AAAA-MM-DD`, hora de Colombia) y vuelve a
   desplegar. Se reinicia una sola vez: solo ese día y solo si los datos de la demo son
   de antes de esa fecha. Los arranques siguientes, también al despertar, la dejan como

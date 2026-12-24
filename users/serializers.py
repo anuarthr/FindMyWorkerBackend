@@ -21,9 +21,11 @@ class UserSerializer(serializers.ModelSerializer):
         model = User
         fields = [
             'id', 'email', 'first_name', 'last_name', 'role', 'avatar',
-            'phone_number', 'address', 'city', 'state', 'country', 'postal_code'
+            'phone_number', 'address', 'city', 'state', 'country', 'postal_code',
+            # Cuenta inventada para la demo: la web puede decir que el perfil es de ejemplo.
+            'is_demo',
         ]
-        read_only_fields = ['id', 'role', 'email']
+        read_only_fields = ['id', 'role', 'email', 'is_demo']
 
 
 class CurrentUserSerializer(UserSerializer):

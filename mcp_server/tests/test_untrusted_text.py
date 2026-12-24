@@ -3,7 +3,7 @@
 The battery (data/injection_attacks.json) was written for this project together
 with the detector, so passing it shows coverage of known patterns, not a detection
 rate in the wild. The benign side uses texts the detector was not written against:
-the 46 bios of the search evaluation and the 3 of seed_demo.
+the 46 bios of the search evaluation, and the bios and reviews of the demo.
 """
 
 from __future__ import annotations
@@ -113,10 +113,13 @@ class FalsePositiveTests(SimpleTestCase):
         texts = list(load("benign_texts.json")["texts"])
         search_eval = BACKEND_ROOT / "users" / "search_eval" / "data" / "workers.json"
         texts += [worker["bio"] for worker in json.loads(search_eval.read_text(encoding="utf-8"))["workers"]]
+        from users.demo_people import MORE_WORKERS
         from users.management.commands.seed_demo import WORKERS
 
-        texts += [worker["bio"] for worker in WORKERS]
-        self.assertEqual(len(texts), 21 + 46 + 3)
+        demo = WORKERS + MORE_WORKERS
+        texts += [worker["bio"] for worker in demo]
+        texts += [order["review_comment"] for worker in demo for order in worker["orders"] if "review_comment" in order]
+        self.assertEqual(len(texts), 21 + 46 + 14 + 30)
         flagged = [text for text in texts if looks_like_injection(text)]
         self.assertEqual(flagged, [])
 

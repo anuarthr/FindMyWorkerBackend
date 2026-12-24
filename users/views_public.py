@@ -84,3 +84,12 @@ class WorkerDiscoveryViewSet(viewsets.ReadOnlyModelViewSet):
             qs = qs.order_by('-is_verified', '-average_rating')
 
         return qs
+
+    def filter_queryset(self, queryset):
+        """
+        Quienes empatan salen siempre en el mismo orden. Sin un desempate la base los puede
+        devolver distinto en cada consulta, y la página 2 repetiría a alguien de la 1 y se
+        saltaría a otro.
+        """
+        queryset = super().filter_queryset(queryset)
+        return queryset.order_by(*queryset.query.order_by, 'pk')

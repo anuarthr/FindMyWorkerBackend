@@ -336,7 +336,8 @@ GET /api/users/me/
   "city": "Guadalajara",
   "state": "Jalisco",
   "country": "México",
-  "postal_code": "44100"
+  "postal_code": "44100",
+  "is_demo": false
 }
 ```
 
@@ -348,6 +349,9 @@ GET /api/users/me/
 - `state` (string): Estado/Provincia
 - `country` (string): País (default: "México")
 - `postal_code` (string): Código postal
+
+`is_demo` (solo lectura) dice que la cuenta es inventada y sirve de ejemplo. Va en todo objeto `user`,
+también en el de cada trabajador: la web puede avisar de que ese perfil no es de una persona real.
 
 ---
 
@@ -465,13 +469,12 @@ GET /api/workers/
 - `search` (string): Cada palabra se busca en el nombre, el apellido, el oficio (en español o en inglés) y la biografía, y tienen que encontrarse todas, salvo las de enlace (`de`, `un`). Vale a medio escribir, sin tildes y, para el oficio, en plural: `plom`, `albanil`, `plumbers`
 - `profession` (string): Filtrar por profesión (PLUMBER, ELECTRICIAN, etc.)
 - `min_rating` (float): Rating mínimo (0-5)
-- `page` (int): Número de página
-- `page_size` (int): Resultados por página (default: 10, max: 100)
+- `page` (int): Número de página. Van de diez en diez, y quienes empatan salen siempre en el mismo orden, así que dos páginas no repiten a nadie
 
 **Ejemplo:**
 
 ```
-GET /api/workers/?profession=PLUMBER&min_rating=4.0&page=1&page_size=20
+GET /api/workers/?profession=PLUMBER&min_rating=4.0&page=1
 ```
 
 La lista no trae porcentaje de coincidencia, tampoco con `search`: el único es el `recommendation_score` de la búsqueda semántica (5.1).

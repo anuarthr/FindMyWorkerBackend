@@ -10,6 +10,10 @@ Cubre:
 - seed_demo crea un admin demo staff que no es superusuario y marca todo como demo
 - seed_demo --reset-passwords restaura la contraseña compartida
 - La demo vive en Santa Marta (Colombia) y restaura lo que editen los visitantes
+- Hay al menos dos trabajadores por oficio, para que el buscador y el asistente comparen, y
+  nadie puede entrar con las cuentas que no salen en el inicio de sesión
+- Un arranque sin nada que restaurar solo hace una consulta, y un trabajador queda entero o no queda
+- La API dice qué cuentas son de ejemplo
 - seed_demo --reset-on (SEED_DEMO_RESET en el arranque) reinicia la demo una sola vez, el
   día indicado
 """
@@ -22,6 +26,7 @@ from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.contrib.gis.geos import Point
 from django.core.management import call_command
+from django.db.models import Count
 from django.test import TestCase, override_settings
 from django.utils import timezone
 from PIL import Image, ImageChops, ImageStat
@@ -29,12 +34,15 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 
 from orders.models import Review, ServiceOrder
+from users.demo_people import MORE_CLIENTS, MORE_WORKERS
+from users.management.commands import seed_demo
 from users.management.commands.seed_demo import (
     DEMO_ADMIN_EMAIL,
     DEMO_CLIENT_EMAIL,
     DEMO_PASSWORD,
     DEMO_PHOTOS_DIR,
     WORKERS,
+    demo_emails,
 )
 from users.models import PortfolioItem, WorkerProfile
 
@@ -129,7 +137,7 @@ class SeedDemoTests(TestCase):
         """En una base nueva, los trabajadores demo quedan contratables y visibles"""
         self._seed()
 
-        for data in WORKERS:
+        for data in WORKERS + MORE_WORKERS:
             with self.subTest(worker=data['email']):
                 profile = WorkerProfile.objects.get(user__email=data['email'])
                 self.assertEqual(profile.profession, data['profession'])
@@ -167,8 +175,10 @@ class SeedDemoTests(TestCase):
         self.assertTrue(demo_admin.is_demo)
         self.assertTrue(demo_admin.check_password(DEMO_PASSWORD))
 
-        emails = [DEMO_CLIENT_EMAIL, DEMO_ADMIN_EMAIL] + [w['email'] for w in WORKERS]
-        self.assertEqual(User.objects.filter(email__in=emails, is_demo=True).count(), len(emails))
+        self.assertEqual(
+            set(User.objects.filter(is_demo=True).values_list('email', flat=True)), set(demo_emails())
+        )
+        self.assertEqual(User.objects.count(), 2 + len(WORKERS + MORE_WORKERS + MORE_CLIENTS))
 
     def test_seed_is_idempotent(self):
         """Correrlo en cada arranque no duplica cuentas, órdenes ni fotos"""
@@ -218,7 +228,7 @@ class SeedDemoTests(TestCase):
         self._seed()
         center = Point(-74.1990, 11.2404, srid=4326)
 
-        for data in WORKERS:
+        for data in WORKERS + MORE_WORKERS:
             with self.subTest(worker=data['email']):
                 profile = WorkerProfile.objects.select_related('user').get(user__email=data['email'])
                 distance_km = profile.location.distance(center) * 111
@@ -257,6 +267,62 @@ class SeedDemoTests(TestCase):
         self._seed()
 
         self.assertFalse(ServiceOrder.objects.filter(worker__user__email=worker_email).exists())
+
+    def test_every_trade_has_somebody_to_compare_with(self):
+        """Al menos dos trabajadores por oficio, y no todas las reseñas son buenas"""
+        self._seed()
+        trades = dict(WorkerProfile.objects.values_list('profession').annotate(Count('id')))
+
+        self.assertEqual(set(trades), set(WorkerProfile.ProfessionChoices.values))
+        self.assertGreaterEqual(min(trades.values()), 2, trades)
+        self.assertTrue(Review.objects.filter(rating__lte=3).exists())
+
+    def test_nobody_logs_in_as_the_people_out_of_the_login_page(self):
+        """Solo las cuentas del inicio de sesión tienen la contraseña compartida"""
+        self._seed()
+        self._seed('--reset-passwords')
+
+        for person in MORE_WORKERS + MORE_CLIENTS:
+            with self.subTest(person=person['email']):
+                self.assertFalse(User.objects.get(email=person['email']).has_usable_password())
+        for worker in WORKERS:
+            self.assertTrue(User.objects.get(email=worker['email']).check_password(DEMO_PASSWORD))
+
+    def test_the_other_clients_write_the_other_reviews(self):
+        """Las órdenes nuevas no llenan la lista de la cuenta de cliente que comparten los visitantes"""
+        self._seed()
+
+        own = ServiceOrder.objects.filter(client__email=DEMO_CLIENT_EMAIL)
+        self.assertEqual(own.count(), sum(len(worker['orders']) for worker in WORKERS))
+        others = Review.objects.exclude(service_order__client__email=DEMO_CLIENT_EMAIL)
+        self.assertEqual(others.count(), sum(len(worker['orders']) for worker in MORE_WORKERS))
+
+        # Cada reseña lleva su fecha, no la del día de la siembra.
+        first = MORE_WORKERS[0]
+        ages = [
+            (timezone.now() - review.created_at).days
+            for review in others.filter(service_order__worker__user__email=first['email']).order_by('-created_at')
+        ]
+        self.assertEqual(ages, [order['days_ago'] for order in first['orders']])
+
+    def test_a_boot_with_nothing_to_restore_only_reads(self):
+        """El plan gratuito la corre en cada despertar, antes de abrir el puerto: una consulta"""
+        self._seed()
+
+        with self.assertNumQueries(1):
+            self._seed()
+
+    def test_a_worker_cut_halfway_is_whole_after_the_next_boot(self):
+        """Si el arranque se corta al crear un trabajador, no queda uno sin reseñas"""
+        with patch.object(seed_demo.Command, '_create_orders', side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                self._seed()
+        self.assertFalse(WorkerProfile.objects.exists())
+
+        self._seed()
+
+        self.assertEqual(WorkerProfile.objects.count(), len(WORKERS + MORE_WORKERS))
+        self.assertFalse(WorkerProfile.objects.filter(average_rating=0).exists())
 
     def _demo_worker_pk(self):
         return User.objects.get(email=WORKERS[0]['email']).pk
@@ -329,3 +395,31 @@ class SeedDemoTests(TestCase):
         user = User.objects.create_user(email='nueva@test.com', password='ClaveSegura123')
 
         self.assertEqual(user.country, 'Colombia')
+
+
+class SampleAccountFlagTests(APITestCase):
+    """La API dice qué cuentas son de ejemplo, y nadie puede cambiarlo"""
+
+    def setUp(self):
+        self.sample = User.objects.create_user(
+            email='ejemplo@test.com', password='ClaveSegura123', role='WORKER', is_demo=True
+        )
+        self.person = User.objects.create_user(email='real@test.com', password='ClaveSegura123', role='WORKER')
+
+    def test_a_worker_says_whether_they_are_a_sample(self):
+        self.client.force_authenticate(user=self.person)
+
+        for user, expected in ((self.sample, True), (self.person, False)):
+            with self.subTest(expected=expected):
+                response = self.client.get(f'/api/workers/{user.worker_profile.pk}/')
+                self.assertEqual(response.status_code, status.HTTP_200_OK)
+                self.assertIs(response.data['user']['is_demo'], expected)
+
+    def test_nobody_changes_it(self):
+        for user, expected in ((self.sample, True), (self.person, False)):
+            with self.subTest(expected=expected):
+                self.client.force_authenticate(user=user)
+                response = self.client.patch('/api/users/me/', {'is_demo': not expected}, format='json')
+                self.assertEqual(response.status_code, status.HTTP_200_OK)
+                user.refresh_from_db()
+                self.assertIs(user.is_demo, expected)

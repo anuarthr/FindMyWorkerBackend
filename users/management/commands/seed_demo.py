@@ -4,11 +4,14 @@ Management command to seed demo data for portfolio showcase.
 Creates realistic demo users in Santa Marta, Colombia (1 client, 3 verified
 workers and a staff demo admin) with orders, reviews and portfolio items so
 the app looks populated on first visit. Prices are in Colombian pesos (COP).
+Those five share a public password; the other sample workers and clients
+(users/demo_people.py) have none, so nobody logs in as them.
 
 Every run restores the demo accounts (names, contact data, worker profiles,
-is_demo flag). Orders, reviews, chats and portfolio photos are created only
-together with a new demo worker, so running it on every boot never
-duplicates content.
+is_demo flag) and writes only what is different, because the free instance
+runs it before it starts every time it wakes up. Orders, reviews, chats and
+portfolio photos are created only together with a new demo worker, so running
+it on every boot never duplicates content.
 
 Usage:
     python manage.py seed_demo
@@ -27,17 +30,19 @@ allows a second reset on the same day.
 """
 
 import io
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
 from django.contrib.gis.geos import Point
 from django.core.files.base import ContentFile
 from django.core.management.base import BaseCommand
+from django.db import transaction
 from django.utils import timezone
 from PIL import Image, ImageDraw, ImageFont
 
 from orders.models import Message, Review, ServiceOrder
+from users.demo_people import MORE_CLIENTS, MORE_WORKERS
 from users.models import PortfolioItem, User, WorkerProfile
 
 # 800x600 photos from Pexels for the demo portfolios (credits in CREDITS.md there).
@@ -55,11 +60,20 @@ DEMO_LOCATION_FIELDS = {
 }
 
 DEMO_CLIENT = {
+    "email": DEMO_CLIENT_EMAIL,
     "first_name": "Ana",
     "last_name": "González",
     "phone_number": "+57 300 000 0001",
 }
 
+DEMO_ADMIN = {
+    "email": DEMO_ADMIN_EMAIL,
+    "first_name": "Admin",
+    "last_name": "Demo",
+    "phone_number": "",
+}
+
+# The workers of the login page, the only ones with photos and open orders.
 WORKERS = [
     {
         "email": "carlos.plomero@findmyworker.com",
@@ -205,9 +219,14 @@ WORKERS = [
 ]
 
 
+def demo_logins() -> list:
+    """The accounts with the shared password: the ones that the web's login page offers."""
+    return [DEMO_CLIENT_EMAIL, DEMO_ADMIN_EMAIL] + [w["email"] for w in WORKERS]
+
+
 def demo_emails() -> list:
     """Every account the demo seed owns."""
-    return [DEMO_CLIENT_EMAIL, DEMO_ADMIN_EMAIL] + [w["email"] for w in WORKERS]
+    return demo_logins() + [person["email"] for person in MORE_CLIENTS + MORE_WORKERS]
 
 
 # Darkest point of the gradient, at the bottom edge (0 transparent, 255 opaque).
@@ -286,7 +305,7 @@ class Command(BaseCommand):
         parser.add_argument(
             "--reset-passwords",
             action="store_true",
-            help="Restore the shared demo password on every demo account",
+            help="Restore the shared demo password on the accounts of the login page",
         )
         parser.add_argument(
             "--reset-on",
@@ -302,14 +321,18 @@ class Command(BaseCommand):
         if options["reset"] or self._reset_requested(options["reset_on"]):
             self._reset()
 
-        client = self._get_or_create_client()
-        for worker_data in WORKERS:
-            self._create_worker(client, worker_data)
-        self._get_or_create_demo_admin()
-
-        # Accounts seeded before is_demo existed get the flag here, so the
-        # demo guards also cover them.
-        User.objects.filter(email__in=demo_emails()).update(is_demo=True)
+        # All the accounts in one query: on most boots it is the only one.
+        self._accounts = {
+            user.email: user
+            for user in User.objects.filter(email__in=demo_emails()).select_related("worker_profile")
+        }
+        clients = {data["email"]: self._seed_account(data, User.Role.CLIENT) for data in [DEMO_CLIENT, *MORE_CLIENTS]}
+        for data in WORKERS + MORE_WORKERS:
+            self._seed_worker(data, clients)
+        # Staff account for the public admin dashboard demo. The API's admin
+        # endpoints require is_staff; it is never a superuser, and the Django
+        # admin site rejects demo accounts (see users/admin.py).
+        self._seed_account(DEMO_ADMIN, User.Role.ADMIN, is_staff=True, is_superuser=False)
 
         if options["reset_passwords"]:
             self._reset_passwords()
@@ -319,6 +342,7 @@ class Command(BaseCommand):
             f"  Client login : {DEMO_CLIENT_EMAIL} / {DEMO_PASSWORD}\n"
             "  Workers      : carlos, lucia, miguel @findmyworker.com / Demo1234!\n"
             f"  Admin (demo) : {DEMO_ADMIN_EMAIL} / {DEMO_PASSWORD} (staff, not superuser)\n"
+            f"  No login     : {len(MORE_WORKERS)} more workers and {len(MORE_CLIENTS)} more clients\n"
         ))
 
     def _reset_requested(self, value: str) -> bool:
@@ -367,101 +391,69 @@ class Command(BaseCommand):
         self.stdout.write(f"Deleted {deleted} existing demo records.")
 
     def _reset_passwords(self):
-        for user in User.objects.filter(email__in=demo_emails()):
+        for user in User.objects.filter(email__in=demo_logins()):
             user.set_password(DEMO_PASSWORD)
             user.save(update_fields=["password"])
         self.stdout.write("Demo passwords restored.")
 
-    def _restore_account(self, user, **fields):
-        """Put the demo account's public data back: visitors can edit it."""
-        values = {**DEMO_LOCATION_FIELDS, **fields}
-        for name, value in values.items():
-            setattr(user, name, value)
-        user.save(update_fields=list(values))
-
-    def _get_or_create_client(self):
-        user, created = User.objects.get_or_create(
-            email=DEMO_CLIENT_EMAIL,
-            defaults={
-                "role": User.Role.CLIENT,
-                "is_active": True,
-                "is_demo": True,
-            },
-        )
-        if created:
+    def _seed_account(self, data: dict, role: str, **flags) -> User:
+        """The account, new if it is missing, with its public data put back: visitors can edit it."""
+        values = {
+            "first_name": data["first_name"],
+            "last_name": data["last_name"],
+            "phone_number": data["phone_number"],
+            **DEMO_LOCATION_FIELDS,
+            "is_demo": True,
+            **flags,
+        }
+        user = self._accounts.get(data["email"])
+        if user is not None:
+            self._put_back(user, values)
+            return user
+        user = User(email=data["email"], role=role, **values)
+        if user.email in demo_logins():
             user.set_password(DEMO_PASSWORD)
-            user.save()
-            self.stdout.write(f"Created client: {user.email}")
-        self._restore_account(user, **DEMO_CLIENT)
+        else:
+            user.set_unusable_password()
+        user.save()
+        self.stdout.write(f"Created {role.lower()}: {user.email}")
         return user
 
-    def _get_or_create_demo_admin(self):
-        """
-        Staff account for the public admin dashboard demo.
+    def _put_back(self, row, values: dict):
+        """Write the fields that are different, and nothing if none is."""
+        changed = [name for name, value in values.items() if getattr(row, name) != value]
+        for name in changed:
+            setattr(row, name, values[name])
+        if changed:
+            row.save(update_fields=changed)
 
-        The API's admin endpoints require is_staff; it is never a superuser,
-        and the Django admin site rejects demo accounts (see users/admin.py).
-        """
-        user, created = User.objects.get_or_create(
-            email=DEMO_ADMIN_EMAIL,
-            defaults={
-                "role": User.Role.ADMIN,
-                "is_staff": True,
-                "is_superuser": False,
-                "is_active": True,
-                "is_demo": True,
-            },
-        )
-        if created:
-            user.set_password(DEMO_PASSWORD)
-            user.save()
-            self.stdout.write(f"Created demo admin: {user.email}")
-        elif user.is_superuser or not user.is_staff:
-            User.objects.filter(pk=user.pk).update(is_superuser=False, is_staff=True)
-        self._restore_account(user, first_name="Admin", last_name="Demo", phone_number="")
-        return user
-
-    def _create_worker(self, client: User, data: dict):
-        user, created = User.objects.get_or_create(
-            email=data["email"],
-            defaults={
-                "role": User.Role.WORKER,
-                "is_active": True,
-                "is_demo": True,
-            },
-        )
-        if created:
-            user.set_password(DEMO_PASSWORD)
-            user.save()
-        self._restore_account(
-            user,
-            first_name=data["first_name"],
-            last_name=data["last_name"],
-            phone_number=data["phone_number"],
-        )
-
-        # Creating a WORKER fires a post_save signal that already makes an empty
-        # WorkerProfile, so get_or_create(defaults=...) used to skip the demo
-        # data and leave the profile unverified, without bio, rate or location.
-        # Apply the demo profile explicitly; the rating comes from the reviews.
-        profile, _ = WorkerProfile.objects.get_or_create(user=user)
-        profile.profession = data["profession"]
-        profile.bio = data["bio"]
-        profile.years_experience = data["years_experience"]
-        profile.hourly_rate = data["hourly_rate"]
-        profile.location = Point(*data["location"], srid=4326)
-        profile.is_verified = True
-        profile.save(update_fields=[
-            "profession", "bio", "years_experience", "hourly_rate", "location", "is_verified",
-        ])
-
+    def _seed_worker(self, data: dict, clients: dict):
+        if data["email"] in self._accounts:
+            self._restore_profile(self._seed_account(data, User.Role.WORKER), data)
+            return
         # Content only comes with a new demo worker (or after --reset), so a
-        # change in this file never duplicates orders or photos on boot.
-        if created:
+        # change in the lists never duplicates orders or photos on boot. All of
+        # it or nothing: a boot that runs out of time halfway must not leave a
+        # worker without their reviews.
+        with transaction.atomic():
+            user = self._seed_account(data, User.Role.WORKER)
+            profile = self._restore_profile(user, data)
             self._create_portfolio(user, profile, data)
-            self._create_orders(client, user, profile, data)
+            self._create_orders(clients, user, profile, data)
 
-        self.stdout.write(f"Seeded worker: {user.email}")
+    def _restore_profile(self, user: User, data: dict) -> WorkerProfile:
+        # Creating a WORKER fires a post_save signal that already makes an empty
+        # WorkerProfile. The rating is not here: it comes from the reviews.
+        profile = getattr(user, "worker_profile", None) or WorkerProfile.objects.create(user=user)
+        self._put_back(profile, {
+            "profession": data["profession"],
+            "bio": data["bio"],
+            "years_experience": data["years_experience"],
+            "hourly_rate": data["hourly_rate"],
+            "location": Point(*data["location"], srid=4326),
+            "is_verified": True,
+        })
+        return profile
 
     def _create_portfolio(self, user: User, profile: WorkerProfile, data: dict):
         for portfolio_data in data.get("portfolio", []):
@@ -479,28 +471,30 @@ class Command(BaseCommand):
                     save=True,
                 )
 
-    def _create_orders(self, client: User, user: User, profile: WorkerProfile, data: dict):
-        for order_data in data.get("orders", []):
-            order, order_created = ServiceOrder.objects.get_or_create(
+    def _create_orders(self, clients: dict, user: User, profile: WorkerProfile, data: dict):
+        for order_data in data["orders"]:
+            client = clients[order_data.get("client", DEMO_CLIENT_EMAIL)]
+            order = ServiceOrder.objects.create(
                 client=client,
                 worker=profile,
                 description=order_data["description"],
-                defaults={
-                    "status": order_data["status"],
-                    "agreed_price": order_data.get("agreed_price"),
-                },
+                status=order_data["status"],
+                agreed_price=order_data["agreed_price"],
             )
 
-            if order_created and order_data.get("review_rating"):
-                Review.objects.get_or_create(
+            if order_data.get("review_rating"):
+                review = Review.objects.create(
                     service_order=order,
-                    defaults={
-                        "rating": order_data["review_rating"],
-                        "comment": order_data.get("review_comment", ""),
-                    },
+                    rating=order_data["review_rating"],
+                    comment=order_data["review_comment"],
                 )
+                if order_data.get("days_ago"):
+                    # The dates are set when a row is saved, so the real ones go in afterwards.
+                    moment = timezone.now() - timedelta(days=order_data["days_ago"])
+                    ServiceOrder.objects.filter(pk=order.pk).update(created_at=moment, updated_at=moment)
+                    Review.objects.filter(pk=review.pk).update(created_at=moment)
 
-            if order_created and order_data["status"] in ("ACCEPTED", "IN_ESCROW"):
+            if order_data["status"] in ("ACCEPTED", "IN_ESCROW"):
                 Message.objects.create(
                     service_order=order,
                     sender=client,

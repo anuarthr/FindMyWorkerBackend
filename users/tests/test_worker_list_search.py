@@ -8,7 +8,10 @@ sale por su oficio y no porque lo haya escrito.
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
+from django.contrib.gis.geos import Point
 from django.core.cache import cache
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from rest_framework import status
 from rest_framework.test import APITestCase
 
@@ -110,6 +113,22 @@ class WorkerListSearchTests(APITestCase):
                     [worker['id'] for page in pages for worker in page['results']],
                     [profile.id for profile in expected],
                 )
+
+    def test_ties_always_come_in_the_same_order(self):
+        # Sin un desempate, la base puede devolver a los empatados distinto en cada página. Que
+        # se note depende de cómo los tenga guardados, así que se mira el orden que se le pide.
+        self.worker('Inés', 'Soto', 'PLUMBER', location=Point(-74.2, 11.24, srid=4326))
+        for params in (
+            {},
+            {'ordering': '-average_rating', 'profession': 'PLUMBER'},
+            {'ordering': 'no existe'},
+            {'lat': 11.24, 'lng': -74.2, 'radius': 50},
+        ):
+            with self.subTest(params=params):
+                with CaptureQueriesContext(connection) as sent:
+                    self.client.get(LIST_URL, params)
+                [page] = [query['sql'] for query in sent if 'ORDER BY' in query['sql']]
+                self.assertIn('"users_workerprofile"."id" ASC LIMIT', page)
 
     def test_the_list_asks_for_a_session(self):
         self.client.force_authenticate(user=None)
