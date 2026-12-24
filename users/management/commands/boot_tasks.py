@@ -36,6 +36,7 @@ SEED_DEMO_SECONDS = 240
 LOAD_KNOWLEDGE_SECONDS = 60
 FLUSH_TOKENS_SECONDS = 60
 PURGE_CONVERSATIONS_SECONDS = 30
+PURGE_TRACES_SECONDS = 30
 
 
 class StepTimeout(BaseException):
@@ -90,8 +91,8 @@ def time_limit(seconds):
 class Command(BaseCommand):
     help = (
         "Run the boot's best-effort steps (media storage check, superuser, demo "
-        "seed, knowledge base, cleanup of expired tokens and old conversations) in "
-        "one process, each with its time limit."
+        "seed, knowledge base, cleanup of expired tokens, old conversations and old "
+        "traces) in one process, each with its time limit."
     )
 
     # No system checks: they import the URLs, the views and, with them, the
@@ -157,6 +158,13 @@ class Command(BaseCommand):
             PURGE_CONVERSATIONS_SECONDS,
             "conversation cleanup skipped",
             lambda: self.call("purge_agent_conversations"),
+        ))
+        # And the traces of the AI, for two weeks.
+        steps.append(Step(
+            "Deleting old traces of the AI",
+            PURGE_TRACES_SECONDS,
+            "trace cleanup skipped",
+            lambda: self.call("purge_ai_traces"),
         ))
         return steps
 

@@ -44,6 +44,7 @@ INSTALLED_APPS = [
     'anymail',
     'users',
     'orders',
+    'ai_traces',
     'ai_gateway',
     'intake',
     'hiring_agent',
@@ -518,6 +519,12 @@ LLM_REASONING_EFFORT = config('LLM_REASONING_EFFORT', default='low')
 LLM_DAILY_REQUEST_LIMIT = config('LLM_DAILY_REQUEST_LIMIT', default=90, cast=int)
 # Tokens de LLM_MODEL en 24 horas, los de la cuota gratuita del proveedor.
 LLM_DAILY_TOKEN_QUOTA = config('LLM_DAILY_TOKEN_QUOTA', default=200_000, cast=int)
+
+# ============================================================================
+# TRAZAS DE LA IA (IA-15): los pasos de cada respuesta, con OpenTelemetry y en la base,
+# durante dos semanas. Nunca guardan un texto. Ver docs/AI_TRACES.md.
+# ============================================================================
+AI_TRACES = config('AI_TRACES', default=True, cast=bool)
 
 # ============================================================================
 # AGENTE DE CONTRATACIÓN (IA-04): conversa, busca y propone; nunca crea una orden.

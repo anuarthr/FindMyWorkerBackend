@@ -35,6 +35,7 @@ User = get_user_model()
 
 ALL_STEPS = [
     'check_s3', 'createsuperuser', 'seed_demo', 'load_knowledge', 'flushexpiredtokens', 'purge_agent_conversations',
+    'purge_ai_traces',
 ]
 
 # Media en memoria: check_s3 y seed_demo no salen a la red ni escriben en disco.
@@ -72,7 +73,7 @@ class BootTasksTests(SimpleTestCase):
         return calls, out.getvalue(), err.getvalue()
 
     def test_runs_the_steps_in_order(self):
-        """Los seis pasos, en su orden y cada uno con su cabecera"""
+        """Los siete pasos, en su orden y cada uno con su cabecera"""
         calls, out, _err = self._boot()
 
         self.assertEqual(calls, ALL_STEPS)
@@ -84,6 +85,7 @@ class BootTasksTests(SimpleTestCase):
             '==> Loading the knowledge base (best-effort)',
             '==> Flushing expired refresh tokens (best-effort)',
             '==> Deleting old conversations with the agent (best-effort)',
+            '==> Deleting old traces of the AI (best-effort)',
         ])
         self.assertNotIn('WARN', out)
 
