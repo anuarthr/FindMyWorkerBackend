@@ -441,6 +441,8 @@ PUT /api/workers/me/
 }
 ```
 
+`latitude` y `longitude` son aquí el punto exacto. Las demás cuentas reciben la zona (3.1).
+
 **Profesiones disponibles:**
 
 - `PLUMBER` - Plomería
@@ -469,6 +471,7 @@ GET /api/workers/
 - `search` (string): Cada palabra se busca en el nombre, el apellido, el oficio (en español o en inglés) y la biografía, y tienen que encontrarse todas, salvo las de enlace (`de`, `un`). Vale a medio escribir, sin tildes y, para el oficio, en plural: `plom`, `albanil`, `plumbers`
 - `profession` (string): Filtrar por profesión (PLUMBER, ELECTRICIAN, etc.)
 - `min_rating` (float): Rating mínimo (0-5)
+- `lat`, `lng` (float) y `radius` (float, en km; 10 si no se manda): Solo quienes están a esa distancia o menos. Sin `ordering`, primero los verificados y, entre ellos, los más cercanos
 - `page` (int): Número de página. Van de diez en diez, y quienes empatan salen siempre en el mismo orden, así que dos páginas no repiten a nadie
 
 **Ejemplo:**
@@ -480,6 +483,8 @@ GET /api/workers/?profession=PLUMBER&min_rating=4.0&page=1
 La lista no trae porcentaje de coincidencia, tampoco con `search`: el único es el `recommendation_score` de la búsqueda semántica (5.1).
 
 De cada trabajador, `user` trae `id`, `first_name`, `last_name`, `role`, `avatar`, `city`, `state`, `country` e `is_demo`, aquí, en la ficha (3.2) y en la búsqueda (5.1). El correo, el teléfono, la dirección y el código postal solo los reciben su dueño (`/api/workers/me/` y `/api/users/me/`) y los administradores (`/api/admin/workers/`).
+
+`latitude` y `longitude` dicen la zona del trabajador, no el punto que marcó: son las de un lugar fijo de su celda del mapa, que mide unos 550 m de lado, y quedan a menos de 600 m del punto. De ese mismo lugar salen `radius`, el orden por cercanía y `distance_km` (5.1). El punto exacto lo reciben su dueño (`/api/workers/me/`) y los administradores (`/api/admin/workers/`). Sugerencia para la interfaz: decir junto al mapa que cada pin marca una zona.
 
 **Response (200 OK):**
 
