@@ -77,7 +77,8 @@ class ConversationView(AgentView):
 
     DELETE /api/agent/conversations/<id>/
 
-    204, and nothing of it is left, also if a message was being answered.
+    204, and none of its messages is left, also if one was being answered. What has no text stays until
+    its own time: AgentTurnLog and the traces (docs/AGENT_API.md).
     """
 
     def get(self, request, conversation_id):

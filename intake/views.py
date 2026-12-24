@@ -2,6 +2,9 @@ from rest_framework import permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from ai_traces import attributes as names
+from ai_traces.spans import root
+
 from .eval.dataset import demo_examples
 from .models import IntakeLog
 from .monitoring import build_panel
@@ -45,7 +48,22 @@ class ProblemIntakeView(APIView):
         serializer = IntakeRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         text = serializer.validated_data['text']
-        result = interpret(text)
+        about = {
+            names.OPERATION: 'invoke_workflow', names.AGENT: 'problem_intake',
+            names.PROMPT: 'problem_intake', names.PROMPT_VERSION: PROMPT_VERSION,
+        }
+        with root('intake', 'invoke_workflow problem_intake', about) as trace:
+            result = interpret(text)
+            trace.set_attributes({
+                names.SOURCE: result.source,
+                names.REASON: result.fallback_reason,
+                names.OUTCOME: 'request' if result.request['in_scope'] else 'out_of_scope',
+                names.IN_SCOPE: result.request['in_scope'],
+                names.TRADE: result.request['profession'],
+                names.URGENCY: result.request['urgency'],
+                names.REDACTIONS: sum(result.redactions.values()),
+                names.BLOCKED: sum(result.blocked.values()),
+            })
         log = IntakeLog.objects.create(
             user=request.user,
             source=result.source,

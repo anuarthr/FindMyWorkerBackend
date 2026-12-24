@@ -14,6 +14,10 @@ from datetime import timedelta
 
 from django.utils import timezone
 
+from ai_traces import attributes as names
+from ai_traces.spans import CLIENT, fail, span
+
+from . import tracing
 from .catalog import Deployment
 from .client import ProviderError, post_chat, usage
 from .ledger import DatabaseLedger
@@ -69,10 +73,20 @@ def ask(route, body, check, ledger=None, send=None, clock=timezone.now):
     check(payload) returns what the feature needs from the provider's JSON, or
     raises ProviderError('invalid_output' or 'bad_response') to try the next model.
     """
-    ledger = ledger or DatabaseLedger()
-    send = send or _send
-    request_id, arrived = uuid.uuid4(), clock()
-    needed = reserved_tokens(body)
+    request_id = uuid.uuid4()
+    with span(f'gateway {route.name}', {names.ROUTE: route.name, names.REQUEST_ID: str(request_id)}) as step:
+        try:
+            answer = _ask(route, body, check, ledger or DatabaseLedger(), send or _send, clock, request_id)
+        except NoAnswer as error:
+            fail(step, error.reason)
+            step.set_attributes({names.STATES: [f'{name}={state.name}' for name, state in error.states.items()]})
+            raise
+        step.set_attributes({names.DEPLOYMENT: answer.deployment.id})
+        return answer
+
+
+def _ask(route, body, check, ledger, send, clock, request_id):
+    arrived, needed = clock(), reserved_tokens(body)
     attempts = []
     while True:
         now = clock()
@@ -96,11 +110,16 @@ def ask(route, body, check, ledger=None, send=None, clock=timezone.now):
         ticket = ledger.open(request_id, route.name, deployment, len(attempts) + 1, needed, now)
         timeout = min(route.attempt_timeout, seconds_left, route.patience if len(usable) > 1 else route.attempt_timeout)
         reply, value, error = None, None, None
-        try:
-            reply = send(deployment, body, timeout)
-            value = check(reply.payload)
-        except ProviderError as caught:
-            error = caught
+        with span(f'chat {deployment.model}', tracing.asked(deployment, body, len(attempts) + 1), CLIENT) as call:
+            try:
+                reply = send(deployment, body, timeout)
+                value = check(reply.payload)
+            except ProviderError as caught:
+                error = caught
+                fail(call, error.reason)
+                call.set_attributes({names.HTTP_STATUS: error.status})
+            if reply:
+                call.set_attributes(tracing.answered(reply.payload, _model(reply, deployment)))
         ended = clock()
         latency_ms = round((ended - now).total_seconds() * 1000, 1)
         # An answer the feature cannot use spent its tokens all the same.
@@ -148,8 +167,8 @@ def _retry_at(error, now):
 def _why(attempts, states):
     if attempts:
         return attempts[-1].outcome
-    names = {state.name for state in states.values()}
+    found = {state.name for state in states.values()}
     for name in (DAILY_LIMIT, TOO_LONG):
-        if names == {name}:
+        if found == {name}:
             return name
     return COOLING_DOWN
