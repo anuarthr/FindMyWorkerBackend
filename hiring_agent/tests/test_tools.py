@@ -1,4 +1,6 @@
 """The arguments the model writes and the numbers in its reasons."""
+from dataclasses import replace
+
 from django.test import SimpleTestCase
 
 from hiring_agent.asked import _QUALITIES, MEANING, Asked
@@ -16,6 +18,7 @@ from hiring_agent.tools import (
     facts_line,
     is_grounded,
     parse,
+    workers_for_model,
 )
 from orders.review_aspects.aspects import ASPECTS
 
@@ -85,6 +88,11 @@ class GroundedTests(SimpleTestCase):
     def test_facts_line(self):
         self.assertEqual(facts_line(WORKER), 'Calificación 4,8, 45.000 pesos por hora, 12 años de experiencia, a 2,3 km.')
         self.assertEqual(facts_line(Worker(1, 'A', 'B', 'OTHER', True)), 'Sin datos todavía.')
+
+    def test_the_model_does_not_know_who_is_a_sample(self):
+        sample = replace(WORKER, is_demo=True)
+        self.assertEqual(workers_for_model([sample]), workers_for_model([WORKER]))
+        self.assertEqual(facts_line(sample), facts_line(WORKER))
 
 
 def plumber(worker_id, rating, rate, years):

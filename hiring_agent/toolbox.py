@@ -91,4 +91,5 @@ def _worker(profile, distance_km=None):
         years=profile.years_experience or None,
         distance_km=None if distance_km is None else round(distance_km, 1),
         bio=redact(profile.bio)[0],
+        is_demo=user.is_demo,
     )

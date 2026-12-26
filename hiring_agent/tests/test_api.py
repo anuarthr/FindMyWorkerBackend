@@ -20,7 +20,7 @@ from hiring_agent.models import AgentConversation, AgentMessage, AgentTurnLog
 from hiring_agent.prompts import AGENT_PROMPT_VERSION
 from hiring_agent.serializers import QUALITIES
 from orders.models import ServiceOrder
-from users.models import WorkerProfile
+from users.models import User, WorkerProfile
 
 from .helpers import make_person, make_review, make_worker
 from .test_gateway import says
@@ -75,7 +75,7 @@ class ConversationTests(AgentTestCase):
         self.assertEqual(options[self.carlos.pk], {
             'worker': {
                 'id': self.carlos.pk, 'name': 'Carlos R.', 'profession': 'PLUMBER', 'average_rating': 4.8,
-                'hourly_rate': 45_000.0, 'years_experience': 12, 'distance_km': None,
+                'hourly_rate': 45_000.0, 'years_experience': 12, 'distance_km': None, 'is_demo': False,
             },
             'reason': 'Calificación 4,8, 45.000 pesos por hora, 12 años de experiencia.', 'reason_kept': False,
             'available': True, 'meets': None, 'review': '',
@@ -92,6 +92,17 @@ class ConversationTests(AgentTestCase):
         for request in (self.client.get, self.client.delete):
             self.assertEqual(request(conversation).status_code, 404)
         self.assertFalse(AgentConversation.objects.exists() or AgentMessage.objects.exists())
+
+    def test_a_sample_profile_says_so(self):
+        User.objects.filter(pk=self.marta.user_id).update(is_demo=True)
+        conversation = self.start()
+        options = self.proposed(self.say(conversation))
+        samples = {worker_id: option['worker']['is_demo'] for worker_id, option in options.items()}
+        self.assertEqual(samples, {self.carlos.pk: False, self.marta.pk: True})
+        # A conversation opened again shows what the account is today.
+        User.objects.filter(pk=self.marta.user_id).update(is_demo=False)
+        options = self.client.get(conversation).data['messages'][1]['proposal']['options']
+        self.assertEqual([option['worker']['is_demo'] for option in options], [False, False])
 
     def test_what_only_the_reviews_tell(self):
         """Who has it goes first, with the review that shows it. If nobody does, there is a warning."""
