@@ -387,7 +387,7 @@ Con PostGIS y el motor real (el mismo día, con la evaluación, el arreglo del o
 | Similitud | Coseno TF-IDF entre la consulta y el texto del trabajador (biografía y oficio) | 0.4 | 0.5 |
 | Oficio | 1 si el trabajador es del oficio que pide la consulta | 0.3 | 0 |
 | Rating | `average_rating / 5` | 0.2 | 0.3 |
-| Proximidad | `1 - distancia / max_distance_km` (50 km si no se pide otra), y 0 si falta la ubicación del cliente o la del trabajador | 0.1 | 0.2 |
+| Proximidad | `1 - distancia / max_distance_km` (50 km si no se pide otra), y 0 si falta la ubicación del cliente o la del trabajador. La distancia llega hasta la zona del trabajador, no hasta su punto exacto (`users/public_location.py`) | 0.1 | 0.2 |
 
 **Qué se explica:** `matched_keywords` trae las palabras en común y `score_breakdown`, lo que suma cada componente. Quien no comparte ninguna palabra lleva `matched_keywords` vacío y 0.3 en `profession_boost`. La respuesta de la API no incluye `score_breakdown`: el motivo va en el texto de `explanation`, que en ese caso dice «coincide por su oficio» en lugar de las palabras en común. El texto dice qué coincidió y no qué busca la persona, para que siga siendo verdad cuando el oficio se lee mal.
 

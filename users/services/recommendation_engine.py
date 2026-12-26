@@ -693,9 +693,9 @@ class RecommendationEngine:
             proximity_component = 0
             distance_km = None
 
-            if user_location and worker.location:
+            if user_location and worker.public_location:
                 user_point = Point(filters['longitude'], filters['latitude'], srid=4326)
-                distance_km = worker.location.distance(user_point) * 111  # Convertir a km aprox
+                distance_km = worker.public_location.distance(user_point) * 111  # Convertir a km aprox
 
                 # Normalizar distancia (inversa): cercano = 1, lejano = 0
                 max_distance = filters.get('max_distance_km', 50)
@@ -838,7 +838,7 @@ class RecommendationEngine:
         if all(k in filters for k in ['latitude', 'longitude', 'max_distance_km']):
             user_point = Point(filters['longitude'], filters['latitude'], srid=4326)
             queryset = queryset.filter(
-                location__distance_lte=(user_point, D(km=filters['max_distance_km']))
+                public_location__distance_lte=(user_point, D(km=filters['max_distance_km']))
             )
         
         # Filtro por profesión

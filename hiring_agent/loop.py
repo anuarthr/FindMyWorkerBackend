@@ -25,12 +25,14 @@ import json
 import time
 from dataclasses import dataclass, field
 
+from ai_traces import attributes as names
+from ai_traces.spans import fail, span
 from intake.guardrails import strip_instructions
 from intake.privacy import redact
 from intake.providers import ProviderError
 from mcp_server.untrusted import clean, fold
 
-from . import memory, tools
+from . import memory, tools, tracing
 from .asked import Asked
 from .plain import plain
 from .prompts import SYSTEM_PROMPT
@@ -152,6 +154,8 @@ def _converse(turn, model, toolbox, conversation):
             if _names_unproposed(text, conversation):
                 messages.append({'role': 'user', 'content': USE_THE_TOOL})
                 turn.steps.append(Step('mensaje', {}, 'rejected', 'nombra trabajadores sin proponerlos'))
+                with span('check_message', {names.TOOL_OUTCOME: 'rejected'}) as step:
+                    fail(step, 'names_unproposed_workers')
                 continue
             turn.kind, turn.text = 'message', text
             return
@@ -161,11 +165,13 @@ def _converse(turn, model, toolbox, conversation):
             # a history with a call left open when the person writes again.
             if turn.proposal:
                 result = {'error': 'Tu turno terminó con la propuesta.'}
-            elif position >= MAX_CALLS_PER_REPLY:
-                result = {'error': f'Como mucho {MAX_CALLS_PER_REPLY} llamadas a la vez.'}
-                turn.steps.append(Step(clean(call.name, 40), {}, 'rejected', result['error']))
             else:
-                result = _run(turn, call, toolbox, conversation)
+                name, about = tracing.called(call)
+                with span(name, about) as step:
+                    result, refused = _run(turn, call, position, toolbox, conversation)
+                    step.set_attributes(tracing.used(turn.steps[-1], result, conversation.evidence.workers))
+                    if refused:
+                        fail(step, refused)
             messages.append({
                 'role': 'tool', 'tool_call_id': call.id, 'content': json.dumps(result, ensure_ascii=False),
             })
@@ -187,11 +193,13 @@ def _names_unproposed(text, conversation):
     )
 
 
-def _run(turn, call, toolbox, conversation):
-    """The result of a call, as the model will read it."""
+def _run(turn, call, position, toolbox, conversation):
+    """The result of a call, as the model will read it, and why the code refused it, if it did."""
     arguments = {}
     evidence = conversation.evidence
     try:
+        if position >= MAX_CALLS_PER_REPLY:
+            raise tools.ToolInputError(f'Como mucho {MAX_CALLS_PER_REPLY} llamadas a la vez.', 'too_many_calls')
         arguments = tools.parse(call.name, call.arguments)
         if call.name == tools.PROPOSE:
             turn.proposal = tools.build_proposal(
@@ -204,11 +212,11 @@ def _run(turn, call, toolbox, conversation):
                 'ok': 'La persona ya ve las opciones. No se ha creado ninguna solicitud.',
                 'orden': shown,  # the code may have moved or left out some
                 'aviso': turn.proposal.notice,
-            }
+            }, ''
         key = json.dumps([call.name, arguments], sort_keys=True)
         if key in conversation.answers:
             turn.steps.append(Step(call.name, arguments, 'repeated'))
-            return {'aviso': 'Ya hiciste esta misma llamada; este es su resultado.', **conversation.answers[key]}
+            return {'aviso': 'Ya hiciste esta misma llamada; este es su resultado.', **conversation.answers[key]}, ''
         if call.name == tools.SEARCH:
             workers = toolbox.search(**arguments)
             evidence.workers.update({worker.id: worker for worker in workers})
@@ -223,10 +231,10 @@ def _run(turn, call, toolbox, conversation):
     except tools.ToolInputError as error:
         outcome = 'questioned' if isinstance(error, tools.SecondLook) else 'rejected'
         turn.steps.append(Step(clean(call.name, 40), arguments, outcome, str(error)))
-        return {'error': str(error)}
+        return {'error': str(error)}, error.code
     conversation.answers[key] = result
     turn.steps.append(Step(call.name, arguments, 'ok'))
-    return result
+    return result, ''
 
 
 def _assistant_message(reply):

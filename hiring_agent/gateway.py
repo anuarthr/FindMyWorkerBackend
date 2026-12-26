@@ -18,6 +18,8 @@ from ai_gateway.gateway import MIN_ATTEMPT_SECONDS, NoAnswer, ask
 from ai_gateway.routes import get_route
 from ai_gateway.tokens import reserved_tokens
 from ai_gateway.waiting import wait_for_room
+from ai_traces import attributes as names
+from ai_traces.spans import span
 
 from .deciders import RulesModel, ToolCallingModel
 from .loop import MAX_STEPS, Reply, ToolCall
@@ -166,7 +168,8 @@ class ModelThenRules:
         # application also go as their turn.
         starts = set(self.conversation.starts)
         said = [message for position, message in enumerate(log[:self.since]) if position in starts or is_shown(message)]
-        reply = self.rules.reply([*said, *log[self.since:]], tools)
+        with span('rules', {names.REASON: self.reason}):
+            reply = self.rules.reply([*said, *log[self.since:]], tools)
         # Their calls all have the same id, and a provider reads the whole conversation later.
         calls = tuple(replace(call, id=f'rules-{len(log)}-{number}') for number, call in enumerate(reply.tool_calls))
         return replace(reply, tool_calls=calls)

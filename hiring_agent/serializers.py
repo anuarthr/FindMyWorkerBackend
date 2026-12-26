@@ -21,6 +21,7 @@ class WorkerSerializer(serializers.Serializer):
     hourly_rate = serializers.FloatField()
     years_experience = serializers.IntegerField(source='years')
     distance_km = serializers.FloatField()
+    is_demo = serializers.BooleanField()
 
 
 class OptionSerializer(serializers.Serializer):

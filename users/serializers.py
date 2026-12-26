@@ -128,8 +128,8 @@ class WorkerProfileUpdateSerializer(serializers.ModelSerializer):
 
 class WorkerProfileSerializer(serializers.ModelSerializer):
     user = PublicUserSerializer(read_only=True)
-    latitude = serializers.SerializerMethodField()
-    longitude = serializers.SerializerMethodField()
+    latitude = serializers.FloatField(source='public_location.y', read_only=True, allow_null=True)
+    longitude = serializers.FloatField(source='public_location.x', read_only=True, allow_null=True)
 
     class Meta:
         model = WorkerProfile
@@ -147,16 +147,12 @@ class WorkerProfileSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ['id', 'user', 'is_verified', 'average_rating']
 
-    def get_latitude(self, obj):
-        return obj.location.y if obj.location else None
-
-    def get_longitude(self, obj):
-        return obj.location.x if obj.location else None
-
 
 class WorkerProfileWithContactSerializer(WorkerProfileSerializer):
-    """El perfil con los datos de contacto: para su dueño y para quien lo aprueba."""
+    """El perfil con los datos de contacto y el punto exacto: para su dueño y para quien lo aprueba."""
     user = UserSerializer(read_only=True)
+    latitude = serializers.FloatField(source='location.y', read_only=True, allow_null=True)
+    longitude = serializers.FloatField(source='location.x', read_only=True, allow_null=True)
 
 
 class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
@@ -306,8 +302,8 @@ class WorkerRecommendationSerializer(serializers.ModelSerializer):
     """
     
     user = PublicUserSerializer(read_only=True)
-    latitude = serializers.SerializerMethodField()
-    longitude = serializers.SerializerMethodField()
+    latitude = serializers.FloatField(source='public_location.y', read_only=True, allow_null=True)
+    longitude = serializers.FloatField(source='public_location.x', read_only=True, allow_null=True)
     
     # Campos planos para compatibilidad con frontend
     recommendation_score = serializers.FloatField(
@@ -349,12 +345,6 @@ class WorkerRecommendationSerializer(serializers.ModelSerializer):
             'recommendation_details',
         ]
         read_only_fields = ['id', 'user', 'is_verified', 'average_rating']
-    
-    def get_latitude(self, obj):
-        return obj.location.y if obj.location else None
-    
-    def get_longitude(self, obj):
-        return obj.location.x if obj.location else None
     
     def get_recommendation_details(self, obj):
         """

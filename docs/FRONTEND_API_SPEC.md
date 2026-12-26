@@ -456,6 +456,8 @@ PUT /api/workers/me/
 }
 ```
 
+`latitude` y `longitude` son aquí el punto exacto. Las demás cuentas reciben la zona (3.1).
+
 **Profesiones disponibles:**
 
 - `PLUMBER` - Plomería
@@ -484,6 +486,7 @@ GET /api/workers/
 - `search` (string): Cada palabra se busca en el nombre, el apellido, el oficio (en español o en inglés) y la biografía, y tienen que encontrarse todas, salvo las de enlace (`de`, `un`). Vale a medio escribir, sin tildes y, para el oficio, en plural: `plom`, `albanil`, `plumbers`
 - `profession` (string): Filtrar por profesión (PLUMBER, ELECTRICIAN, etc.)
 - `min_rating` (float): Rating mínimo (0-5)
+- `lat`, `lng` (float) y `radius` (float, en km; 10 si no se manda): Solo quienes están a esa distancia o menos. Sin `ordering`, primero los verificados y, entre ellos, los más cercanos
 - `page` (int): Número de página. Van de diez en diez, y quienes empatan salen siempre en el mismo orden, así que dos páginas no repiten a nadie
 
 **Ejemplo:**
@@ -495,6 +498,8 @@ GET /api/workers/?profession=PLUMBER&min_rating=4.0&page=1
 La lista no trae porcentaje de coincidencia, tampoco con `search`: el único es el `recommendation_score` de la búsqueda semántica (5.1).
 
 De cada trabajador, `user` trae `id`, `first_name`, `last_name`, `role`, `avatar`, `city`, `state`, `country` e `is_demo`, aquí, en la ficha (3.2) y en la búsqueda (5.1). El correo, el teléfono, la dirección y el código postal solo los reciben su dueño (`/api/workers/me/` y `/api/users/me/`) y los administradores (`/api/admin/workers/`).
+
+`latitude` y `longitude` dicen la zona del trabajador, no el punto que marcó: son las de un lugar fijo de su celda del mapa, que mide unos 550 m de lado, y quedan a menos de 600 m del punto. De ese mismo lugar salen `radius`, el orden por cercanía y `distance_km` (5.1). El punto exacto lo reciben su dueño (`/api/workers/me/`) y los administradores (`/api/admin/workers/`). Sugerencia para la interfaz: decir junto al mapa que cada pin marca una zona.
 
 **Response (200 OK):**
 
@@ -1415,7 +1420,8 @@ POST /api/agent/conversations/{id}/messages/
           "average_rating": 4.8,
           "hourly_rate": 45000.0,
           "years_experience": 12,
-          "distance_km": null
+          "distance_km": null,
+          "is_demo": false
         },
         "reason": "Es el mejor calificado, con 4,8",
         "reason_kept": true,
@@ -1434,6 +1440,7 @@ POST /api/agent/conversations/{id}/messages/
 
 - `kind`: `message` (el agente pregunta o contesta: está en `text`, con saltos de línea, y `proposal` es `null`) o `proposal` (de una a tres opciones, de la mejor a la peor, y `text` vacío).
 - `worker.id` es el del perfil de trabajador, el mismo de la búsqueda (5.1) y de las órdenes. `average_rating`, `hourly_rate`, `years_experience` y `distance_km` pueden venir en `null`: sin reseñas, sin tarifa, sin años declarados o sin una zona en la conversación.
+- `worker.is_demo`: ese perfil es inventado y sirve de ejemplo, como en `user`. El modelo no lo sabe ni elige por eso, así que hay que decirlo al lado de la opción: desde ahí se contrata sin pasar por la ficha.
 - `reason`: por qué encaja, en una frase. Sus cifras están comprobadas con los datos del trabajador.
 - `reason_kept`: `true` si esa frase la escribió el modelo. Con `false` solo repite los datos de `worker`: pasa siempre con las reglas, y cuando una cifra del modelo no era la del trabajador.
 - `quality`: lo que la persona pidió y solo cuentan las reseñas: `punctuality`, `cleanliness`, `manners` u `honesty`. Vacío si no pidió nada de eso. Vale para el resto de la conversación, hasta que pida otra cosa de la lista.
@@ -1468,7 +1475,7 @@ La conversación como la vio la persona, en orden. El cuerpo es el del 201, con 
 DELETE /api/agent/conversations/{id}/
 ```
 
-`204 No Content`. No queda nada, tampoco si se estaba contestando un mensaje.
+`204 No Content`. No queda ningún mensaje, tampoco si se estaba contestando uno. Lo que no tiene texto (quién contestó, cuánto tardó, los pasos) se queda un tiempo: `docs/AGENT_API.md`, «Lo que se guarda».
 
 **Errores:**
 
@@ -1986,6 +1993,18 @@ motivo. El navegador recibe `onopen` y después `onclose`, con el código en `ev
   ninguno.
 - `core/test_rate_limits_doc.py` compara esta tabla con el código: un límite nuevo necesita su
   fila.
+| Endpoint                               | Límite      | Periodo  |
+| -------------------------------------- | ------------ | -------- |
+| `/auth/login/`                       | 5 requests   | 1 minuto |
+| `/auth/register/`                    | 3 requests   | 1 minuto |
+| `/workers/recommend/`                | 60 requests  | 1 minuto |
+| `/workers/recommendation-analytics/` | 10 requests  | 1 minuto |
+| `/workers/recommendation-health/`    | 30 requests  | 1 minuto |
+| `POST /intake/`                      | 10 requests  | 1 minuto |
+| `POST /agent/...`                    | 10 requests  | 1 minuto |
+| `/admin/ai-quality/`                 | 30 requests  | 1 minuto |
+| `/admin/ai-traces/`                  | 60 requests  | 1 minuto |
+| Otros endpoints                        | 100 requests | 1 minuto |
 
 **Error 429:**
 

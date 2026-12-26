@@ -20,6 +20,7 @@ a las reseñas de la base (`docs/AGENT_API.md`), y una página en la web. Nace a
 | `hiring_agent/plain.py` | Quita de los textos del modelo las marcas de Markdown y los números internos |
 | `hiring_agent/memory.py`, `store.py` | Una conversación larga: qué se guarda y qué lee el modelo (`docs/AGENT_MEMORY.md`) |
 | `hiring_agent/views.py`, `service.py`, `gateway.py`, `toolbox.py` | El agente en la aplicación (`docs/AGENT_API.md`) |
+| `hiring_agent/tracing.py` | Lo que deja cada turno en su traza (`docs/AI_TRACES.md`) |
 | `hiring_agent/eval/` | Los escenarios, los trabajadores inventados y el corredor |
 | `evaluate_agent` | El comando que imprime el informe |
 | `orders/review_aspects/` | Las listas de palabras que leen reseñas (IA-06): las usan la alarma y las reglas |
@@ -47,7 +48,7 @@ por eso las reglas importantes están en el código y no en las instrucciones.
 | **Las opciones solo llegan por la propuesta.** Un mensaje que nombra a un trabajador encontrado y sin proponer vuelve al modelo, que tiene que usar la herramienta | `_names_unproposed` |
 | **Tiene un límite.** Seis llamadas al modelo por turno y tres herramientas por respuesta; una búsqueda repetida no se ejecuta otra vez. En la aplicación, si no terminó, las reglas tienen tres pasos más | `loop.py`, `gateway.py` |
 | **El texto ajeno es un dato.** Las bios y reseñas que le hablan al asistente se retienen | `mcp_server/untrusted.py` |
-| **Los datos personales se tapan** antes de llegar al modelo y también en lo que el modelo escribe | `intake/privacy.py` |
+| **Los datos personales que se reconocen se tapan** antes de llegar al modelo y también en lo que el modelo escribe. Los nombres no, ni todas las formas de escribir un teléfono o una dirección (`docs/AGENT_API.md`, «Lo que se guarda») | `intake/privacy.py` |
 | **La persona lee un texto limpio.** Sin asteriscos de Markdown y con el nombre del trabajador en vez del número con el que lo conoce el modelo | `plain.py` |
 
 Cuando una llamada se rechaza, el error le dice al modelo qué cambiar, y puede corregirse en el
@@ -105,6 +106,9 @@ Con `--json` guarda cada escenario al terminarlo. Si el proveedor pide esperar m
 hace con el límite diario, o si no hay conexión, se para y lo dice: el escenario a medias queda sin resultado,
 no como un fallo. `--resume` sigue más tarde sin repetir lo que ya se pagó. Antes esperaba: la pasada de `a4`
 tardó más de cinco horas y solo guardaba al final.
+
+La última línea del informe dice cuántos de los fallos se ven leyendo solo la traza del turno, que es lo que
+quedaría de él en la aplicación (`docs/AI_TRACES.md`, «¿Explica los fallos?»).
 
 En el plan gratis de Groq, el límite que corta la pasada es el de peticiones, no el de tokens: 100 al día con
 `openai/gpt-oss-20b` para toda la cuenta (leído el 2026-12-22 en https://console.groq.com/docs/rate-limits).

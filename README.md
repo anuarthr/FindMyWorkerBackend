@@ -134,6 +134,12 @@ DELETE /api/agent/conversations/{id}/            # Borrarla
 GET    /api/admin/ai-gateway/   # Estado, cuota, errores y latencia de cada modelo (solo administradores)
 ```
 
+### Trazas de la IA (IA-15)
+```
+GET    /api/admin/ai-traces/        # Las últimas respuestas de la IA: quién contestó, cuánto tardó y cuántos tokens (solo administradores)
+GET    /api/admin/ai-traces/{id}/   # Una respuesta paso a paso, y lo que destaca en ella
+```
+
 ### Portafolio Visual (HU4)
 ```
 POST   /api/users/workers/portfolio/                  # Crear item de portfolio
@@ -520,6 +526,8 @@ Para detalles de arquitectura, decisiones técnicas y fundamentos teóricos:
 📖 [AGENT_API.md](docs/AGENT_API.md) - El agente en la API: endpoints, quién contesta, reparto de la cuota, tiempos y qué se guarda
 
 📖 [AGENT_MEMORY.md](docs/AGENT_MEMORY.md) - Memoria de la conversación con el agente: qué se guarda, qué lee el modelo en cada llamada y cuánto pesa
+
+📖 [AI_TRACES.md](docs/AI_TRACES.md) - Trazas de la IA con OpenTelemetry: cada respuesta paso a paso, sin guardar ningún texto, y si alcanza para explicar los fallos del agente
 
 ---
 

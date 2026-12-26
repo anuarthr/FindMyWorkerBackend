@@ -69,7 +69,11 @@ LOOK_AGAIN = 'Lee otra vez las reseñas antes de proponer: '
 
 
 class ToolInputError(ValueError):
-    """The call cannot run; the message tells the model what to change."""
+    """The call cannot run; the message tells the model what to change, and the code, the trace."""
+
+    def __init__(self, message, code='bad_arguments'):
+        super().__init__(message)
+        self.code = code
 
 
 class SecondLook(ToolInputError):
@@ -90,6 +94,8 @@ class Worker:
     years: int | None = None
     distance_km: float | None = None
     bio: str = ''
+    # An invented account of the demo. It is for the person: the model does not read it.
+    is_demo: bool = False
 
     @property
     def name(self):
@@ -216,7 +222,7 @@ _PARAMETERS = {tool['function']['name']: tool['function']['parameters'] for tool
 def parse(name, arguments):
     """The arguments of a call, checked and cleaned, or ToolInputError."""
     if name not in _PARAMETERS:
-        raise ToolInputError(f'No existe la herramienta {clean(name, 40)}. Usa: {", ".join(_PARAMETERS)}.')
+        raise ToolInputError(f'No existe la herramienta {clean(name, 40)}. Usa: {", ".join(_PARAMETERS)}.', 'unknown_tool')
     if isinstance(arguments, str):
         try:
             arguments = json.loads(arguments or '{}')
@@ -324,7 +330,8 @@ def build_proposal(arguments, evidence, asked=None, second_look=True):
         worker = known_worker(option['trabajador_id'], evidence)
         if not worker.can_take_orders:
             raise ToolInputError(
-                f'El trabajador {worker.id} no puede recibir solicitudes todavía. Propón a otro de la búsqueda.'
+                f'El trabajador {worker.id} no puede recibir solicitudes todavía. Propón a otro de la búsqueda.',
+                'cannot_take_orders',
             )
         chosen.append((worker, option))
     if asked.minimum is not None:
@@ -375,7 +382,8 @@ def _apply_minimum(chosen, evidence, minimum):
     ]
     if better:
         raise ToolInputError(
-            f'La persona pidió {stars} estrellas o más y {", ".join(better)} sí llegan. Propón a esos.'
+            f'La persona pidió {stars} estrellas o más y {", ".join(better)} sí llegan. Propón a esos.',
+            'better_rated_left_out',
         )
     notice = f'Nadie de los que encontré llega a {stars} estrellas.'
     best = max((worker.rating or 0 for worker, _ in chosen), default=0)
@@ -389,21 +397,24 @@ def _read_verdicts(chosen, evidence, quality):
     unread = [str(worker.id) for worker, _ in chosen if worker.id not in evidence.reviews]
     if unread:
         raise ToolInputError(
-            f'La persona pidió {quality}: lee antes las reseñas de {", ".join(unread)} con {REVIEWS}.'
+            f'La persona pidió {quality}: lee antes las reseñas de {", ".join(unread)} con {REVIEWS}.',
+            'reviews_not_read',
         )
     verdicts = {}
     for worker, option in chosen:
         meets, review = option.get('cumple'), ''
         if meets is None:
             raise ToolInputError(
-                f'La persona pidió {quality}: manda cumple (si, no o sin_datos) en cada opción, según sus reseñas.'
+                f'La persona pidió {quality}: manda cumple (si, no o sin_datos) en cada opción, según sus reseñas.',
+                'verdict_missing',
             )
         if meets != 'sin_datos':
             review = quoted_review(option.get('prueba', ''), evidence.reviews[worker.id])
             if not review:
                 raise ToolInputError(
                     f'prueba del trabajador {worker.id} no está en sus reseñas: copia las palabras tal cual, '
-                    'o manda cumple sin_datos.'
+                    'o manda cumple sin_datos.',
+                    'quote_not_in_reviews',
                 )
         verdicts[worker.id] = (meets, review)
     return verdicts
@@ -437,7 +448,8 @@ def _ask_again(verdicts, evidence, quality):
         raise SecondLook(
             f'{LOOK_AGAIN}{"; ".join(doubts)}. {MEANING[quality]} '
             'Si una reseña no lo dice claramente, manda sin_datos. '
-            f'Después llama otra vez a {PROPOSE}, con la misma propuesta si era correcta.'
+            f'Después llama otra vez a {PROPOSE}, con la misma propuesta si era correcta.',
+            'second_look',
         )
 
 
@@ -468,7 +480,8 @@ def known_worker(worker_id, evidence):
     if worker is None:
         raise ToolInputError(
             f'El trabajador {worker_id} no salió en ninguna búsqueda de esta conversación. '
-            f'Usa un trabajador_id que haya devuelto {SEARCH}.'
+            f'Usa un trabajador_id que haya devuelto {SEARCH}.',
+            'worker_not_found',
         )
     return worker
 

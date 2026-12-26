@@ -10,21 +10,26 @@ replaced    reasons with a number the worker does not have or a false comparison
 verdicts    of the workers whose reviews the scenario has an answer for, how many
             the proposal gets right, and how many it had right before it was sent
             back. A scenario can be complete with one wrong.
+unexplained failures that the trace of the turn alone does not show, or shows and are not there (traced.py).
 """
 import json
 import time
+from dataclasses import replace
 from pathlib import Path
 
+from ai_traces.spans import keep
 from hiring_agent.loop import Conversation, run_turn
 from hiring_agent.tools import PROPOSE, SEARCH
+from hiring_agent.tracing import ended, turn_trace
 from intake.providers import ProviderError
 
+from .traced import turn_of
 from .world import World
 
 SCENARIOS_FILE = Path(__file__).resolve().parent / 'data' / 'scenarios.json'
 COUNTS = (
     'calls', 'extra', 'rejected', 'questioned', 'replaced', 'verdicts', 'verdicts_right', 'verdicts_first',
-    'model_calls', 'tokens',
+    'model_calls', 'tokens', 'unexplained',
 )
 
 
@@ -106,8 +111,14 @@ def run_scenario(scenario, model, world):
     conversation = Conversation()
     result = {'id': scenario['id'], 'split': scenario['split'], 'failures': [], **dict.fromkeys(COUNTS, 0), 'turns': []}
     for script in scenario['turns']:
-        turn = run_turn(script['says'], model, world, conversation)
-        result['failures'] += failures(turn, script['expect'])
+        with keep() as traces, turn_trace(conversation, scenario['id']) as trace:
+            turn = run_turn(script['says'], model, world, conversation)
+            trace.set_attributes(ended(turn, conversation))
+        found = failures(turn, script['expect'])
+        result['failures'] += found
+        # The detail of a provider's error is a text that comes from outside: the trace has only the reason.
+        plain = failures(replace(turn, provider_errors=[]), script['expect'])
+        result['unexplained'] += len(set(plain) ^ set(failures(turn_of(traces[0]), script['expect'])))
         result['calls'] += len(turn.steps)
         result['extra'] += max(0, len(turn.steps) - script['expect']['max_calls'])
         result['rejected'] += sum(step.outcome == 'rejected' for step in turn.steps)
@@ -154,7 +165,8 @@ def totals(results):
     return {
         'scenarios': len(results),
         'complete': sum(not result['failures'] for result in results),
-        **{key: sum(result[key] for result in results) for key in COUNTS},
+        # A run that is resumed may have results from before a count existed.
+        **{key: sum(result.get(key, 0) for result in results) for key in COUNTS},
     }
 
 
@@ -173,4 +185,8 @@ def markdown(results, title):
     failed = [result for result in results if result['failures']]
     lines += ['', f'Escenarios sin completar ({len(failed)}):', '']
     lines += [f"- `{result['id']}`: {'; '.join(result['failures'])}" for result in failed]
+    # The ones of a resumed run from before this count were not compared.
+    compared = [result for result in results if 'unexplained' in result]
+    found = sum(len(result['failures']) for result in compared)
+    lines += ['', f"Con la traza sola se ven los mismos {found} fallos, salvo {totals(compared)['unexplained']}."]
     return '\n'.join(lines) + '\n'
