@@ -9,7 +9,7 @@ Cubre:
 - /api/users/me/ expone is_staff en solo lectura
 """
 from django.contrib.auth import get_user_model
-from django.core.cache import cache
+from django.core.cache import cache, caches
 from rest_framework import status
 from rest_framework.test import APIClient, APITestCase
 
@@ -26,8 +26,8 @@ class RegistrationRoleTests(APITestCase):
     """El rol elegido al registrarse no puede dar privilegios"""
 
     def setUp(self):
-        # El throttling anónimo vive en la caché: se limpia entre tests.
-        cache.clear()
+        # El límite de registros vive en la caché: se limpia entre tests.
+        caches['account_limits'].clear()
         self.client = APIClient()
 
     def _register(self, **overrides):
@@ -119,6 +119,7 @@ class CaseInsensitiveLoginTests(APITestCase):
 
     def setUp(self):
         cache.clear()
+        caches['account_limits'].clear()
 
     def _login(self, email, password=STRONG_PASSWORD):
         return self.client.post(LOGIN_URL, {'email': email, 'password': password}, format='json')

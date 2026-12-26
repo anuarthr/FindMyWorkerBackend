@@ -184,6 +184,10 @@ python manage.py train_recommendation_model
 
 - `DEBUG` vale `False` si la variable no existe, y sin `SECRET_KEY` el servidor no arranca
   con `DEBUG=False`. En local, pon `DEBUG=True` en tu `.env`.
+- Los límites de peticiones (`docs/FRONTEND_API_SPEC.md`, sección 12) se cuentan en la memoria
+  del proceso mientras `USE_REDIS=False`: un reinicio los pone a cero, y con varios procesos
+  cada uno llevaría su propio contador. Los de entrar, registrarse y pedir otra contraseña
+  tienen su propia caché (`account_limits` en `core/settings.py`).
 - Los refresh tokens quedan registrados en las tablas de `token_blacklist` (cada login
   crea uno; cada refresh, logout o cambio de contraseña los revoca). Para que no crezcan
   sin límite, el arranque (`entrypoint.sh`) borra los ya caducados con

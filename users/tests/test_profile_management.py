@@ -17,7 +17,7 @@ from django.test import TestCase, override_settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.tokens import PasswordResetTokenGenerator, default_token_generator
 from django.core import mail
-from django.core.cache import cache
+from django.core.cache import cache, caches
 from django.utils.http import urlsafe_base64_encode
 from django.utils.encoding import force_bytes
 from rest_framework.test import APITestCase, APIClient
@@ -317,6 +317,7 @@ class PasswordResetTests(APITestCase):
         # El throttling de estos endpoints vive en la caché: se limpia para
         # que un test no herede peticiones de otro.
         cache.clear()
+        caches['account_limits'].clear()
         self.client = APIClient()
         self.user = User.objects.create_user(
             email="user@test.com",
@@ -430,8 +431,9 @@ class PasswordResetTests(APITestCase):
 
     def test_request_is_throttled(self):
         """Más de 5 solicitudes por hora desde la misma IP devuelven 429"""
-        for _ in range(5):
-            self.client.post(self.reset_url, {'email': 'nobody@test.com'}, format='json')
+        for number in range(5):
+            response = self.client.post(self.reset_url, {'email': f'nobody{number}@test.com'}, format='json')
+            self.assertEqual(response.status_code, status.HTTP_200_OK)
 
         response = self.client.post(self.reset_url, {'email': 'nobody@test.com'}, format='json')
 
@@ -648,6 +650,7 @@ class ProfileManagementIntegrationTests(APITestCase):
         """Test completo de reset de contraseña"""
         
         cache.clear()
+        caches['account_limits'].clear()
 
         # 1. Crear usuario
         User.objects.create_user(

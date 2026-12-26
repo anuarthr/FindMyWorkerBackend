@@ -316,8 +316,11 @@ REST_FRAMEWORK = {
         'recommendation_feedback': '60/min',     # Clics en los resultados
         'recommendation_analytics': '30/min',    # Analytics/métricas
         'recommendation_health': '10/min',       # Health checks
+        # Registro: por dirección, también con sesión.
+        'register': '20/hour',
         # Recuperación de contraseña: limita el envío de correos y los intentos
-        # de confirmación por IP.
+        # de confirmación por IP. Los límites por cuenta (contraseñas equivocadas y
+        # enlaces para elegir otra) están en users/account_limits.py.
         'password_reset': '5/hour',
         'password_reset_confirm': '20/hour',
         # «Cuéntame qué pasa» (IA-02): cada llamada puede gastar cuota del modelo.
@@ -388,7 +391,16 @@ if USE_REDIS:
             },
             'KEY_PREFIX': 'findmyworker',
             'TIMEOUT': 86400,  # Default: 24 horas
-        }
+        },
+        # Intentos de entrar, de registrarse y de pedir otra contraseña.
+        'account_limits': {
+            'BACKEND': 'django_redis.cache.RedisCache',
+            'LOCATION': _cache_location,
+            'OPTIONS': {
+                'CLIENT_CLASS': 'django_redis.client.DefaultClient',
+            },
+            'KEY_PREFIX': 'findmyworker-account-limits',
+        },
     }
 else:
     # In-memory backends — no external Redis required. Valid only for a single
@@ -403,7 +415,15 @@ else:
             'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
             'LOCATION': 'findmyworker-locmem',
             'TIMEOUT': 86400,  # Default: 24 horas
-        }
+        },
+        # Intentos de entrar, de registrarse y de pedir otra contraseña. Aparte de la otra
+        # caché, que guarda 300 entradas como mucho (el modelo de búsqueda entre ellas): aquí
+        # hay una por cada correo que se prueba. 10.000 ocupan unos 3,4 MB (medido el 2026-12-24).
+        'account_limits': {
+            'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+            'LOCATION': 'findmyworker-account-limits',
+            'OPTIONS': {'MAX_ENTRIES': 10_000},
+        },
     }
 
 # Configuración de CORS (Cross-Origin Resource Sharing).
@@ -433,6 +453,9 @@ CORS_ALLOW_HEADERS = [
     'x-csrftoken',
     'x-requested-with',
 ]
+
+# Headers de la respuesta que la web puede leer: cuánto hay que esperar tras un 429
+CORS_EXPOSE_HEADERS = ['retry-after']
 
 # ============================================================================
 # EMAIL (recuperación de contraseña)
