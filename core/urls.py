@@ -15,6 +15,7 @@ from users.views import (
 )
 from users.views_public import WorkerDiscoveryViewSet
 from ai_gateway.views import GatewayPanelView
+from ai_traces.views import TracesView, TraceView
 from intake.views import AIQualityView
 from orders.views import list_reviews
 from core.health import health
@@ -52,6 +53,9 @@ urlpatterns = [
     path('api/admin/ai-quality/', AIQualityView.as_view(), name='ai-quality'),
     # Panel de la pasarela de modelos (IA-12): solo administradores, solo lectura
     path('api/admin/ai-gateway/', GatewayPanelView.as_view(), name='ai-gateway'),
+    # Trazas de cada respuesta de la IA (IA-15): solo administradores, solo lectura
+    path('api/admin/ai-traces/', TracesView.as_view(), name='ai-traces'),
+    path('api/admin/ai-traces/<str:pk>/', TraceView.as_view(), name='ai-trace'),
     path('api/reviews/', list_reviews, name='list-reviews'),
     path('', include(router.urls)),
     path('', include(admin_router.urls)),

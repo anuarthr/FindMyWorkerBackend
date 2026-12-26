@@ -27,7 +27,7 @@ equipo local, y la segunda con la versión actual, `a6`: «Con un modelo real»,
 | `POST /api/agent/conversations/` | Empieza una conversación |
 | `POST /api/agent/conversations/<id>/messages/` | Manda un mensaje y devuelve la respuesta |
 | `GET /api/agent/conversations/<id>/` | La conversación, como la vio la persona |
-| `DELETE /api/agent/conversations/<id>/` | La borra del todo, también si se está contestando un mensaje |
+| `DELETE /api/agent/conversations/<id>/` | La borra con todos sus mensajes, también si se está contestando uno |
 
 Los campos, con ejemplos, en `docs/FRONTEND_API_SPEC.md`, sección 5.7.
 
@@ -215,6 +215,9 @@ Es una pasada con cada versión: dice que el camino funciona, no cada cuánto fa
   un poco más. También se borra en el momento con `DELETE`, o con la cuenta.
 - Queda una fila por mensaje sin el texto (`AgentTurnLog`): de quién era, quién contestó, por qué y
   cuántos tokens gastó. Sirve para el límite por persona, y no se borra con la conversación.
+- Queda también una traza con los pasos del turno, sin ningún texto, durante 14 días. No dice de quién
+  era, pero con acceso a la base se puede averiguar. Tampoco se borra con la conversación
+  (`docs/AI_TRACES.md`).
 
 ## Las herramientas sobre la base
 

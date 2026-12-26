@@ -53,3 +53,6 @@ scipy>=1.14.1
 
 # Knowledge base (IA-13): vectors in PostgreSQL (knowledge/)
 pgvector==0.5.1
+
+# Traces of the AI (IA-15): the standard format, saved in PostgreSQL (ai_traces/)
+opentelemetry-sdk==1.46.2

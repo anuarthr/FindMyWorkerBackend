@@ -13,7 +13,7 @@ from datetime import timedelta
 from django.conf import settings
 from django.utils import timezone
 
-from . import memory, store
+from . import memory, store, tracing
 from .gateway import ModelThenRules, agent_model
 from .loop import run_turn
 from .models import AgentTurnLog
@@ -59,10 +59,12 @@ def answer(conversation_id, client, text):
         memory.catch_up(conversation, toolbox.workers(conversation.evidence.workers))
         model, reason = model_for(client)
         decider = ModelThenRules(conversation, model, reason)
-        turn = run_turn(text, decider, toolbox, conversation)
-        # Nobody was asked: the message only had orders to the assistant (loop.run_turn).
-        source = 'guard' if not turn.model_calls else 'rules' if decider.reason else 'model'
-        reason = decider.reason if source == 'rules' else ''
+        with tracing.turn_trace(conversation, conversation_id) as trace:
+            turn = run_turn(text, decider, toolbox, conversation)
+            # Nobody was asked: the message only had orders to the assistant (loop.run_turn).
+            source = 'guard' if not turn.model_calls else 'rules' if decider.reason else 'model'
+            reason = decider.reason if source == 'rules' else ''
+            trace.set_attributes(tracing.ended(turn, conversation, source, reason))
         if reason and reason not in EXPECTED_REASONS:
             logger.warning('Agent: the model did not finish a turn (%s); the rules did', reason)
         # Before the conversation is saved: the requests are spent, whatever happens to it.

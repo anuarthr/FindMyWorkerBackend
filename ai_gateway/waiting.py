@@ -10,6 +10,9 @@ import time
 
 from django.utils import timezone
 
+from ai_traces import attributes as names
+from ai_traces.spans import span
+
 from .ledger import DatabaseLedger
 from .state import COOLING_DOWN, DAY, MINUTE_LIMIT, state_of
 
@@ -40,7 +43,8 @@ def wait_for_room(route, needed, until, ledger=None, clock=timezone.now, sleep=N
     try:
         # Again after each pause: meanwhile, another feature may have taken the room.
         while pause and (until - clock()).total_seconds() - pause >= route.attempt_timeout:
-            sleep(pause)
+            with span('wait_for_room', {names.ROUTE: route.name}):
+                sleep(pause)
             pause = _pause(route, needed, ledger, clock())
     finally:
         lock.release()

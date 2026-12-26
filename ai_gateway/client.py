@@ -19,13 +19,21 @@ class ProviderError(Exception):
     bad_response (not JSON, or without an answer) are the provider's;
     invalid_output, an answer the feature cannot use. The gateway adds its own
     when there was nobody to ask (gateway.NoAnswer).
+
+    rule: which one of the feature an invalid_output breaks, if it has a name. The
+    detail can repeat the answer, so it stays in the log, and the trace gets the code.
     """
 
-    def __init__(self, reason, detail='', retry_after=None, status=None):
+    def __init__(self, reason, detail='', retry_after=None, status=None, rule=''):
         super().__init__(f'{reason}: {detail}' if detail else reason)
         self.reason = reason
         self.retry_after = retry_after
         self.status = status
+        self.rule = rule
+
+    @property
+    def code(self):
+        return self.rule or self.reason
 
 
 @dataclass(frozen=True)

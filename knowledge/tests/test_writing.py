@@ -71,10 +71,10 @@ class FiguresTests(SimpleTestCase):
 
 class CheckTests(SimpleTestCase):
 
-    def rejects(self, data, words):
+    def rejects(self, data, words, rule='figures_not_in_passages'):
         with self.assertRaises(ProviderError) as caught:
             check(data, PASSAGES)
-        self.assertEqual(caught.exception.reason, 'invalid_output')
+        self.assertEqual((caught.exception.reason, caught.exception.rule), ('invalid_output', rule))
         self.assertIn(words, str(caught.exception))
 
     def test_a_supported_answer_comes_back_with_the_keys(self):
@@ -94,10 +94,10 @@ class CheckTests(SimpleTestCase):
         self.assertEqual(check(said(('Son tres años.', ['P1']), answerable=False), PASSAGES).sentences, ())
 
     def test_a_citation_has_to_be_one_of_the_given(self):
-        self.rejects(said(('Hay garantía.', ['P3'])), 'was not given')
-        self.rejects(said(('Hay garantía.', ['ley#1'])), 'was not given')
-        self.rejects(said(('Hay garantía.', [['P1']])), 'was not given')
-        self.rejects(said(('Hay garantía.', [])), 'cites nothing')
+        self.rejects(said(('Hay garantía.', ['P3'])), 'was not given', 'unknown_passage')
+        self.rejects(said(('Hay garantía.', ['ley#1'])), 'was not given', 'unknown_passage')
+        self.rejects(said(('Hay garantía.', [['P1']])), 'was not given', 'unknown_passage')
+        self.rejects(said(('Hay garantía.', [])), 'cites nothing', 'citation_missing')
 
     def test_the_figures_have_to_be_in_the_cited_passage(self):
         self.rejects(said(('Tiene garantía de 6 meses.', ['P1'])), "'mes'")
@@ -122,18 +122,18 @@ class CheckTests(SimpleTestCase):
 
     def test_the_shape(self):
         good = ('Hay garantía.', ['P1'])
-        self.rejects([], 'does not say')
-        self.rejects({'answerable': 'true', 'sentences': []}, 'does not say')
-        self.rejects(said(), 'from 1 to 4')
-        self.rejects(said(*[good] * 5), 'from 1 to 4')
-        self.rejects({'answerable': True, 'sentences': ['Hay garantía.']}, 'empty')
-        self.rejects(said((' ', ['P1'])), 'empty')
-        self.rejects(said(('a' * (MAX_SENTENCE_CHARS + 1), ['P1'])), 'too long')
+        self.rejects([], 'does not say', '')
+        self.rejects({'answerable': 'true', 'sentences': []}, 'does not say', '')
+        self.rejects(said(), 'from 1 to 4', '')
+        self.rejects(said(*[good] * 5), 'from 1 to 4', '')
+        self.rejects({'answerable': True, 'sentences': ['Hay garantía.']}, 'empty', '')
+        self.rejects(said((' ', ['P1'])), 'empty', '')
+        self.rejects(said(('a' * (MAX_SENTENCE_CHARS + 1), ['P1'])), 'too long', '')
 
     def test_no_links(self):
         for text in ('Mire https://ejemplo.invalid', 'Mire www.ejemplo.invalid', 'Mire [aquí](x)'):
             with self.subTest(text=text):
-                self.rejects(said((text, ['P1'])), 'link')
+                self.rejects(said((text, ['P1'])), 'link', 'has_link')
 
     def test_an_answer_that_is_not_json(self):
         with self.assertRaises(ProviderError) as caught:

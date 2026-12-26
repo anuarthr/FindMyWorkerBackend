@@ -191,6 +191,9 @@ python manage.py train_recommendation_model
   lanzarlo a mano; en un plan con Shell también puedes hacerlo.
 - Las conversaciones con el agente que llevan 30 días sin mensajes se borran en el mismo
   arranque, con `python manage.py purge_agent_conversations` (`docs/AGENT_MEMORY.md`).
+- Las trazas de la IA se guardan 14 días y las borra también el arranque, con
+  `python manage.py purge_ai_traces`. No llevan ningún texto y vienen encendidas:
+  `AI_TRACES=False` las apaga (`docs/AI_TRACES.md`).
 
 ## Variables de entorno
 
@@ -302,8 +305,8 @@ El reparto de la cuota y lo que falta por comprobar, en `docs/AGENT_API.md`.
 - **Límite de tiempo en el arranque:** Render cancela el despliegue si el arranque no
   abre un puerto en 15 minutos, así que cada paso opcional tiene un límite: la
   comprobación del bucket 90 s, el superusuario 60 s, la demo 4 min, la base de
-  conocimiento 60 s, la limpieza de tokens 60 s y la de conversaciones viejas con el
-  agente 30 s. Si uno se pasa, se corta, el log lo dice con
+  conocimiento 60 s, la limpieza de tokens 60 s, la de conversaciones viejas con el
+  agente 30 s y la de trazas viejas 30 s. Si uno se pasa, se corta, el log lo dice con
   `WARN: stopped after <límite>` y los siguientes corren igual. Python no puede cortar
   un paso que espera dentro de código en C (una consulta a la base que no contesta),
   así que el proceso entero tiene además un límite de 10 min: si se agota, el log lo

@@ -4,6 +4,7 @@ import django
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'core.settings')
 django.setup()
 
+from django.conf import settings
 from django.core.asgi import get_asgi_application
 from channels.routing import ProtocolTypeRouter, URLRouter
 from orders.middleware import JWTAuthMiddleware
@@ -27,6 +28,13 @@ except Exception:  # noqa: BLE001 - warm-up is best-effort
     logging.getLogger(__name__).warning(
         "Recommendation model warm-up skipped at startup", exc_info=True
     )
+
+# OpenTelemetry's SDK takes a moment to load, and otherwise the first person to ask the AI for
+# something would wait for it (ai_traces/spans.py).
+if settings.AI_TRACES:
+    from ai_traces.spans import tracer
+
+    tracer()
 
 application = ProtocolTypeRouter({
     'http': django_asgi_app,

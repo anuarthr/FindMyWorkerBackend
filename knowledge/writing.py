@@ -123,20 +123,21 @@ def _checked(sentence, given):
     if not isinstance(text, str) or not text.strip() or len(text) > MAX_SENTENCE_CHARS:
         raise _invalid('a sentence is empty or too long')
     if not isinstance(cited, list) or not cited:
-        raise _invalid('a sentence cites nothing')
+        raise _invalid('a sentence cites nothing', 'citation_missing')
     if not all(isinstance(number, str) and number in given for number in cited):
-        raise _invalid('a sentence cites a passage that was not given')
+        raise _invalid('a sentence cites a passage that was not given', 'unknown_passage')
     if _LINK.search(text):
-        raise _invalid('a sentence has a link')
+        raise _invalid('a sentence has a link', 'has_link')
     cited = [given[number] for number in dict.fromkeys(cited)]
     unknown = missing(text, [f'{heading(passage)}\n{passage.text}' for passage in cited])
     if unknown:
-        raise _invalid(f'figures that are not in the cited passages: {unknown}')
+        raise _invalid(f'figures that are not in the cited passages: {unknown}', 'figures_not_in_passages')
     return {'text': ' '.join(text.split()), 'passages': [passage.key for passage in cited]}
 
 
-def _invalid(detail):
-    return ProviderError('invalid_output', detail)
+def _invalid(detail, rule=''):
+    """Without a rule, it does not have the shape of the schema."""
+    return ProviderError('invalid_output', detail, rule=rule)
 
 
 def _schema(count):
