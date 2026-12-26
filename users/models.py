@@ -1,6 +1,7 @@
 from django.db import models
 from django.contrib.auth.models import AbstractBaseUser, PermissionsMixin
 from .managers import CustomUserManager
+from .public_location import public_point
 from django.contrib.gis.db import models as geomodels
 from django.utils.translation import gettext_lazy as _
 from django.core.exceptions import ValidationError
@@ -62,11 +63,20 @@ class WorkerProfile(models.Model):
     years_experience = models.PositiveIntegerField(_("Years of Experience"), default=0)
     hourly_rate = models.DecimalField(_("Hourly Rate"), max_digits=10, decimal_places=2, null=True, blank=True)
     location = geomodels.PointField(_("Location"), null=True, blank=True, srid=4326) 
+    # La zona que ven las demás cuentas (public_location.py). Se calcula al guardar.
+    public_location = geomodels.PointField(_("Public Location"), null=True, blank=True, editable=False, srid=4326)
     is_verified = models.BooleanField(_("Verified"), default=False)
     average_rating = models.DecimalField(_("Average Rating"), max_digits=3, decimal_places=2, default=0.0)
 
     def __str__(self):
         return f"Perfil de {self.user.email}"
+
+    def save(self, **kwargs):
+        self.public_location = public_point(self.location, self.user_id)
+        update_fields = kwargs.get('update_fields')
+        if update_fields is not None and 'location' in update_fields:
+            kwargs['update_fields'] = {'public_location', *update_fields}
+        super().save(**kwargs)
 
 
 class RecommendationLog(models.Model):

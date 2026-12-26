@@ -84,7 +84,7 @@ class ToolboxTests(TestCase):
     def test_a_zone_gives_distances_and_leaves_nobody_out(self):
         distances = {worker.first_name: worker.distance_km for worker in self.toolbox.search('sanitario', zona='gaira')}
         self.assertCountEqual(distances, ['Carlos', 'Marta'])
-        self.assertLess(distances['Carlos'] or 0, 0.2)
+        self.assertLess(distances['Carlos'], 0.7)  # in Gaira: the distance is to the area of the worker
         self.assertGreater(distances['Marta'], 5)
 
     def test_a_minimum_rating(self):

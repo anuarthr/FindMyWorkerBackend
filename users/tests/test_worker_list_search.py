@@ -117,7 +117,7 @@ class WorkerListSearchTests(APITestCase):
     def test_ties_always_come_in_the_same_order(self):
         # Sin un desempate, la base puede devolver a los empatados distinto en cada página. Que
         # se note depende de cómo los tenga guardados, así que se mira el orden que se le pide.
-        self.worker('Inés', 'Soto', 'PLUMBER', location=Point(-74.2, 11.24, srid=4326))
+        self.worker('Inés', 'Soto', 'PLUMBER', public_location=Point(-74.2, 11.24, srid=4326))
         for params in (
             {},
             {'ordering': '-average_rating', 'profession': 'PLUMBER'},

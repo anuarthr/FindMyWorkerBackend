@@ -576,7 +576,6 @@ class HybridTradeCandidatesTests(TestCase):
     """
 
     QUERY = 'el breaker se baja a cada rato'  # pide electricista
-    HERE = {'latitude': 4.7110, 'longitude': -74.0721}
 
     def setUp(self):
         self.shares = self.worker('comparte@test.com', 'Cambio breakers y tableros viejos.', '3.0')
@@ -652,11 +651,12 @@ class HybridTradeCandidatesTests(TestCase):
         self.assertEqual(self.found(min_rating=4.7), [self.near])
 
     def test_distance(self):
-        results = self.search(**self.HERE, max_distance_km=20)
+        here = self.near.public_location
+        results = self.search(latitude=here.y, longitude=here.x, max_distance_km=20)
         self.assertCountEqual([r['worker'] for r in results], [self.shares, self.near])
         near = next(r for r in results if r['worker'] == self.near)
         self.assertEqual(near['explanation']['score_breakdown']['proximity_boost'], 0.1)
-        # Justo en el punto buscado, está a 0 km: no es lo mismo que no saber dónde está.
+        # Con su zona justo en el punto buscado, está a 0 km: no es lo mismo que no saber dónde está.
         self.assertEqual(near['explanation']['distance_km'], 0)
 
     def test_a_profession_filter_wins_over_the_trade_of_the_query(self):
