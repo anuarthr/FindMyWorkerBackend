@@ -259,6 +259,7 @@ POST /api/auth/password-reset/
   consola del backend.
 - Tiene dos límites, uno por dirección IP y otro por correo de destino (sección 12). El 429
   también es el mismo exista o no el email.
+- Las cuentas de demostración no reciben el correo, y la respuesta es la misma.
 
 ---
 
@@ -321,7 +322,7 @@ POST /api/auth/password-reset-confirm/
 
 - El token solo es válido una vez: deja de servir en cuanto cambia la contraseña
 - Vence a la hora de enviarse (`PASSWORD_RESET_TIMEOUT`)
-- Usuarios desactivados no pueden resetear contraseña
+- Usuarios desactivados y cuentas de demostración no pueden resetear contraseña
 - Tiene un límite por dirección IP (sección 12)
 
 ---
@@ -1995,8 +1996,8 @@ motivo. El navegador recibe `onopen` y después `onclose`, con el código en `ev
 | Los demás, sin sesión                                       | 100 peticiones            | 1 hora     | dirección IP      |
 
 - Las dos rutas `POST` del agente comparten contador.
-- En `/api/users/admin/dashboard/` cuentan también las demás peticiones de ese usuario durante
-  el último minuto.
+- Las contraseñas equivocadas en la entrada del admin de Django (`/admin/login/`) van al mismo
+  contador que las de `POST /api/auth/login/`. Allí el aviso sale en la página.
 - Entrar tiene además el límite general de las peticiones sin sesión, y `/api/health/` no tiene
   ninguno.
 - `core/test_rate_limits_doc.py` compara esta tabla con el código: un límite nuevo necesita su

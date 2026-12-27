@@ -197,6 +197,12 @@ msgstr "Aprobation revoked"
 msgid "No autorizado."
 msgstr "Not authorized"
 
+#: users/admin.py:46
+#, python-format
+msgid ""
+"Hubo demasiados intentos seguidos. Vuelve a intentarlo en %(minutes)d min."
+msgstr "There were too many attempts in a row. Try again in %(minutes)d min."
+
 #: users/managers.py:7
 msgid "Email is required"
 msgstr "Email is required"

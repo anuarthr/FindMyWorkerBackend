@@ -2,7 +2,8 @@
 Tests de las cuentas de la demo pública.
 
 Cubre:
-- Una cuenta demo no puede cambiar su contraseña (la comparten todos los visitantes)
+- Una cuenta demo no puede cambiar su contraseña (la comparten todos los visitantes), tampoco
+  con un enlace por correo
 - Una cuenta demo no entra al admin de Django, aunque sea staff
 - seed_demo deja la demo completa en una base nueva (trabajadores verificados,
   con oficio, bio, tarifa y ubicación) y se puede repetir sin duplicar nada
@@ -24,11 +25,16 @@ from io import StringIO
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.tokens import default_token_generator
 from django.contrib.gis.geos import Point
+from django.core import mail
+from django.core.cache import caches
 from django.core.management import call_command
 from django.db.models import Count
 from django.test import TestCase, override_settings
 from django.utils import timezone
+from django.utils.encoding import force_bytes
+from django.utils.http import urlsafe_base64_encode
 from PIL import Image, ImageChops, ImageStat
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -49,10 +55,17 @@ from users.models import PortfolioItem, WorkerProfile
 User = get_user_model()
 
 CHANGE_PASSWORD_URL = '/api/auth/change-password/'
+RESET_URL = '/api/auth/password-reset/'
+RESET_CONFIRM_URL = '/api/auth/password-reset-confirm/'
 
 
 class DemoPasswordGuardTests(APITestCase):
     """La contraseña compartida de la demo no se puede cambiar"""
+
+    def setUp(self):
+        # Los límites de peticiones viven en la caché: ningún test hereda los de otro.
+        for each in caches.all():
+            each.clear()
 
     def _change_password(self, user, old_password):
         self.client.force_authenticate(user=user)
@@ -84,6 +97,42 @@ class DemoPasswordGuardTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         user.refresh_from_db()
         self.assertTrue(user.check_password('OtraClave789'))
+
+    def test_demo_account_gets_no_reset_link(self):
+        """La respuesta es la misma que para un correo sin cuenta"""
+        User.objects.create_user(email='demo@test.com', password=DEMO_PASSWORD, is_demo=True)
+
+        demo, nobody = (
+            self.client.post(RESET_URL, {'email': email}, format='json')
+            for email in ('demo@test.com', 'nadie@test.com')
+        )
+
+        self.assertEqual(demo.status_code, status.HTTP_200_OK)
+        self.assertEqual((demo.status_code, demo.data), (nobody.status_code, nobody.data))
+        self.assertEqual(mail.outbox, [])
+
+    def test_reset_link_does_not_work_with_a_demo_account(self):
+        """Con uno auténtico responde lo mismo que con uno inventado"""
+        demo = User.objects.create_user(email='demo@test.com', password=DEMO_PASSWORD, is_demo=True)
+
+        genuine, made_up = (
+            self.client.post(
+                RESET_CONFIRM_URL,
+                {
+                    'uid': urlsafe_base64_encode(force_bytes(demo.pk)),
+                    'token': token,
+                    'new_password': 'OtraClave789',
+                    'confirm_password': 'OtraClave789',
+                },
+                format='json',
+            )
+            for token in (default_token_generator.make_token(demo), 'no-es-un-token')
+        )
+
+        self.assertEqual(genuine.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual((genuine.status_code, genuine.data), (made_up.status_code, made_up.data))
+        demo.refresh_from_db()
+        self.assertTrue(demo.check_password(DEMO_PASSWORD))
 
 
 class DemoAdminSiteTests(TestCase):
