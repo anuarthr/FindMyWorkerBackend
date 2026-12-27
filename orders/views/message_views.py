@@ -48,7 +48,7 @@ def order_messages(request, pk):
     # Validate permissions
     if order.client != request.user and order.worker.user != request.user:
         logger.warning(
-            f"User {request.user.email} attempted to access messages "
+            f"User {request.user.pk} attempted to access messages "
             f"for order {pk} without permissions"
         )
         return Response(
@@ -87,7 +87,7 @@ def order_messages(request, pk):
 
     logger.debug(
         f"Retrieved {len(page)} messages for order {pk} "
-        f"by {request.user.email}"
+        f"by user {request.user.pk}"
     )
 
     return Response({
@@ -130,7 +130,7 @@ def mark_chat_read(request, pk):
         .update(is_read=True)
     )
 
-    logger.debug(f"Marked {count} messages as read in order {pk} for {request.user.email}")
+    logger.debug(f"Marked {count} messages as read in order {pk} for user {request.user.pk}")
     return Response({'marked_read': count})
 
 

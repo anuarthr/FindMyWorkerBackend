@@ -584,12 +584,15 @@ KNOWLEDGE_DAILY_REQUEST_LIMIT = config('KNOWLEDGE_DAILY_REQUEST_LIMIT', default=
 LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
+    # Sin correos: los que traiga una excepción salen como [correo] (core/log_format.py)
     'formatters': {
         'verbose': {
+            'class': 'core.log_format.EmailFreeFormatter',
             'format': '{levelname} {asctime} {module} {process:d} {thread:d} {message}',
             'style': '{',
         },
         'simple': {
+            'class': 'core.log_format.EmailFreeFormatter',
             'format': '{levelname} {asctime} {message}',
             'style': '{',
         },

@@ -169,7 +169,7 @@ def worker_reviews(request, worker_id):
     
     logger.debug(
         f"Retrieved {queryset.count()} reviews for worker {worker_id} "
-        f"by {request.user.email}"
+        f"by user {request.user.pk}"
     )
     
     # Return paginated response
@@ -247,7 +247,7 @@ def list_reviews(request):
     
     logger.info(
         f"Retrieved {len(reviews_data)} reviews for worker {worker_id} "
-        f"(total: {queryset.count()}) by {request.user.email}"
+        f"(total: {queryset.count()}) by user {request.user.pk}"
     )
     
     # Return custom paginated response

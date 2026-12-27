@@ -50,7 +50,7 @@ class ChatConsumer(WebsocketConsumer):
                 'client', 'worker', 'worker__user'
             ).get(id=self.order_id)
         except ServiceOrder.DoesNotExist:
-            logger.warning(f"Usuario {self.user.email} intentó conectar a orden inexistente: {self.order_id}")
+            logger.warning(f"Usuario {self.user.pk} intentó conectar a orden inexistente: {self.order_id}")
             self._reject(4004)
         except ValueError:
             logger.error(f"ID de orden inválido: {self.order_id}")
@@ -62,7 +62,7 @@ class ChatConsumer(WebsocketConsumer):
         
         if not (is_client or is_worker):
             logger.warning(
-                f"Usuario {self.user.email} sin permisos para orden {self.order_id}"
+                f"Usuario {self.user.pk} sin permisos para orden {self.order_id}"
             )
             self._reject(4003)
         
@@ -84,7 +84,7 @@ class ChatConsumer(WebsocketConsumer):
         
         # Enviar mensaje de confirmación
         role = "cliente" if is_client else "trabajador"
-        logger.info(f"Usuario {self.user.email} ({role}) conectado a orden {self.order_id}")
+        logger.info(f"Usuario {self.user.pk} ({role}) conectado a orden {self.order_id}")
         
         self.send(text_data=json.dumps({
             'type': 'connection_established',
@@ -128,7 +128,7 @@ class ChatConsumer(WebsocketConsumer):
             
             if hasattr(self, 'user') and hasattr(self, 'order_id'):
                 logger.info(
-                    f"Usuario {self.user.email} desconectado de orden {self.order_id} "
+                    f"Usuario {self.user.pk} desconectado de orden {self.order_id} "
                     f"(código: {close_code})"
                 )
     
@@ -146,7 +146,7 @@ class ChatConsumer(WebsocketConsumer):
             
             # Validar que el mensaje no esté vacío
             if not message_content:
-                logger.warning(f"Usuario {self.user.email} intentó enviar mensaje vacío")
+                logger.warning(f"Usuario {self.user.pk} intentó enviar mensaje vacío")
                 self.send(text_data=json.dumps({
                     'type': 'error',
                     'message': 'El mensaje no puede estar vacío'
@@ -156,7 +156,7 @@ class ChatConsumer(WebsocketConsumer):
             # Validar longitud del mensaje
             if len(message_content) > 5000:
                 logger.warning(
-                    f"Usuario {self.user.email} intentó enviar mensaje demasiado largo "
+                    f"Usuario {self.user.pk} intentó enviar mensaje demasiado largo "
                     f"({len(message_content)} caracteres)"
                 )
                 self.send(text_data=json.dumps({
@@ -173,7 +173,7 @@ class ChatConsumer(WebsocketConsumer):
             )
             
             logger.info(
-                f"Mensaje #{message.id} creado por {self.user.email} en orden {self.order_id}"
+                f"Mensaje #{message.id} creado por usuario {self.user.pk} en orden {self.order_id}"
             )
             
             # Serializar mensaje para envío
@@ -189,14 +189,14 @@ class ChatConsumer(WebsocketConsumer):
             )
         
         except json.JSONDecodeError as e:
-            logger.error(f"Error de JSON del usuario {self.user.email}: {str(e)}")
+            logger.error(f"Error de JSON del usuario {self.user.pk}: {str(e)}")
             self.send(text_data=json.dumps({
                 'type': 'error',
                 'message': 'Formato JSON inválido'
             }))
         except Exception as e:
             logger.error(
-                f"Error al procesar mensaje de {self.user.email}: {str(e)}",
+                f"Error al procesar mensaje del usuario {self.user.pk}: {str(e)}",
                 exc_info=True
             )
             self.send(text_data=json.dumps({

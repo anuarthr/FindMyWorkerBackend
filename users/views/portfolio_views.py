@@ -89,7 +89,7 @@ class MyPortfolioListCreateView(generics.ListCreateAPIView):
         # Log de creación
         logger.info(
             f"Portfolio item creado: {instance.title} "
-            f"por trabajador {instance.worker.user.email} (ID: {instance.id})"
+            f"(ID: {instance.id}) por el usuario {instance.worker.user_id}"
         )
         
         # Serializar respuesta con el serializer de lectura (incluye order_info)
@@ -200,7 +200,7 @@ class PortfolioItemDetailView(generics.RetrieveUpdateDestroyAPIView):
         # Log de actualización
         logger.info(
             f"Portfolio item actualizado: {updated_instance.title} "
-            f"(ID: {updated_instance.id}) por {request.user.email}"
+            f"(ID: {updated_instance.id}) por el usuario {request.user.pk}"
         )
         
         # Serializar respuesta con el serializer de lectura
@@ -215,6 +215,6 @@ class PortfolioItemDetailView(generics.RetrieveUpdateDestroyAPIView):
         """Registra eliminación de items de portfolio."""
         logger.info(
             f"Portfolio item eliminado: {instance.title} "
-            f"(ID: {instance.id}) por {self.request.user.email}"
+            f"(ID: {instance.id}) por el usuario {self.request.user.pk}"
         )
         instance.delete()

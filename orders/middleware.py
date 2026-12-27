@@ -34,10 +34,10 @@ def get_user_from_token(token_key):
         user = User.objects.select_related('worker_profile').get(id=user_id)
         
         if not user.is_active:
-            logger.warning(f"Usuario inactivo intentó conectar: {user.email}")
+            logger.warning(f"Usuario inactivo intentó conectar: {user.pk}")
             return AnonymousUser()
             
-        logger.info(f"Usuario autenticado correctamente: {user.email}")
+        logger.info(f"Usuario autenticado correctamente: {user.pk}")
         return user
         
     except InvalidToken as e:
@@ -86,7 +86,7 @@ class JWTAuthMiddleware(BaseMiddleware):
         if token:
             # Autenticar usuario con el token proporcionado
             scope['user'] = await get_user_from_token(token)
-            logger.debug(f"WebSocket scope actualizado con usuario: {scope['user']}")
+            logger.debug(f"WebSocket scope actualizado con usuario: {scope['user'].pk or 'anónimo'}")
         else:
             # Sin token, el usuario será anónimo
             scope['user'] = AnonymousUser()
