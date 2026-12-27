@@ -259,6 +259,7 @@ POST /api/auth/password-reset/
   consola del backend.
 - Tiene dos límites, uno por dirección IP y otro por correo de destino (sección 12). El 429
   también es el mismo exista o no el email.
+- Las cuentas de demostración no reciben el correo, y la respuesta es la misma.
 
 ---
 
@@ -321,7 +322,7 @@ POST /api/auth/password-reset-confirm/
 
 - El token solo es válido una vez: deja de servir en cuanto cambia la contraseña
 - Vence a la hora de enviarse (`PASSWORD_RESET_TIMEOUT`)
-- Usuarios desactivados no pueden resetear contraseña
+- Usuarios desactivados y cuentas de demostración no pueden resetear contraseña
 - Tiene un límite por dirección IP (sección 12)
 
 ---

@@ -103,6 +103,7 @@ class PasswordResetRequestView(generics.GenericAPIView):
     The response is identical whether or not the email exists, and never
     contains the token: only the owner of the inbox can reset the password.
     So is the 429: the email is counted before looking for the account.
+    Demo accounts (is_demo) get no email: their password is shared.
     """
     serializer_class = PasswordResetRequestSerializer
     permission_classes = [permissions.AllowAny]
@@ -115,7 +116,7 @@ class PasswordResetRequestView(generics.GenericAPIView):
         email = serializer.validated_data['email']
         password_reset_requests.take(email)
 
-        for user in User.objects.filter(email__iexact=email, is_active=True):
+        for user in User.objects.filter(email__iexact=email, is_active=True, is_demo=False):
             if not user.has_usable_password():
                 continue
             try:
@@ -171,9 +172,9 @@ class PasswordResetConfirmView(generics.GenericAPIView):
 
     @staticmethod
     def _get_user(uid):
-        """Return the active user encoded in ``uid``, or None if it is not valid."""
+        """Return the active user encoded in ``uid``. None if it is not valid or is a demo account."""
         try:
             user_id = force_str(urlsafe_base64_decode(uid))
-            return User.objects.get(pk=user_id, is_active=True)
+            return User.objects.get(pk=user_id, is_active=True, is_demo=False)
         except (TypeError, ValueError, OverflowError, User.DoesNotExist):
             return None
