@@ -25,10 +25,8 @@ ALLOWED_IMAGE_MIME_TYPES = {
 # ============================================================================
 
 MAX_IMAGE_WIDTH = 1600  # Ancho máximo, mantiene aspect ratio
+MAX_IMAGE_MEGAPIXELS = 14  # Leer una imagen mayor puede llenar la memoria del servidor (512 MB)
 
 IMAGE_QUALITY_JPEG = 80
 IMAGE_QUALITY_WEBP = 80
 IMAGE_QUALITY_PNG_OPTIMIZE = True
-
-DEFAULT_IMAGE_FORMAT = "JPEG"
-DEFAULT_IMAGE_EXTENSION = "jpg"
