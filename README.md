@@ -397,6 +397,7 @@ curl -X POST http://localhost:8000/api/users/workers/portfolio/ \
 - ✅ **Compresión automática:** Imágenes >1600px se redimensionan manteniendo aspect ratio
 - ✅ **Optimización de calidad:** JPEG 80%, WebP 80%, PNG optimizado
 - ✅ **Validaciones robustas:** Tamaño máximo 5MB, formatos permitidos (JPG, PNG, WEBP)
+- ✅ **Solo la imagen:** toda foto (perfil, portafolio y reseñas) se guarda derecha y sin EXIF ni XMP
 - ✅ **Storage flexible:** Desarrollo local + producción en Supabase Storage (API compatible con S3)
 - ✅ **Permisos granulares:** Solo WORKER puede crear, lectura pública para todos
 
