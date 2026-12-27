@@ -74,7 +74,7 @@ class LimitTestCase(APITestCase):
     def login(self, email='ana@test.com', password=PASSWORD, **headers):
         return self.client.post(LOGIN_URL, {'email': email, 'password': password}, format='json', **headers)
 
-    def fail(self, times=1, email='ana@test.com', **headers):
+    def fail_login(self, times=1, email='ana@test.com', **headers):
         """Prueba contraseñas equivocadas, que el servidor comprueba y rechaza."""
         for _ in range(times):
             response = self.login(email, 'no es esta', **headers)
@@ -94,7 +94,7 @@ class LoginLimitTests(LimitTestCase):
 
     def test_after_the_last_attempt_the_account_waits(self):
         """Ni siquiera la contraseña buena entra, y la respuesta dice cuánto falta"""
-        self.fail(login_failures.times)
+        self.fail_login(login_failures.times)
 
         response = self.login()
 
@@ -105,17 +105,17 @@ class LoginLimitTests(LimitTestCase):
 
     def test_another_address_does_not_start_a_new_count(self):
         for number in range(login_failures.times):
-            self.fail(HTTP_X_FORWARDED_FOR=f'203.0.113.{number}', HTTP_CF_CONNECTING_IP=f'203.0.113.{number}')
+            self.fail_login(HTTP_X_FORWARDED_FOR=f'203.0.113.{number}', HTTP_CF_CONNECTING_IP=f'203.0.113.{number}')
 
         response = self.login(HTTP_X_FORWARDED_FOR='198.51.100.1', HTTP_CF_CONNECTING_IP='198.51.100.1')
 
         self.assertEqual(response.status_code, TOO_MANY)
 
     def test_logging_in_spends_nothing_and_forgives_nothing(self):
-        self.fail(login_failures.times - 1)
+        self.fail_login(login_failures.times - 1)
         for _ in range(login_failures.times + 1):
             self.assertEqual(self.login().status_code, OK)
-        self.fail()
+        self.fail_login()
 
         response = self.login()
 
@@ -137,7 +137,7 @@ class LoginLimitTests(LimitTestCase):
 
     def test_one_account_does_not_block_another(self):
         User.objects.create_user(email='beto@test.com', password=PASSWORD)
-        self.fail(login_failures.times)
+        self.fail_login(login_failures.times)
 
         self.assertEqual(self.login().status_code, TOO_MANY)
         self.assertEqual(self.login('beto@test.com').status_code, OK)
@@ -156,21 +156,21 @@ class LoginLimitTests(LimitTestCase):
         ]
         self.assertEqual(len(ways), login_failures.times)
         for typed in ways:
-            self.fail(email=typed)
+            self.fail_login(email=typed)
 
         self.assertEqual(self.login('luis@test.com').status_code, TOO_MANY)
 
     def test_the_429_does_not_tell_whether_the_account_exists(self):
         answers = []
         for email in ('ana@test.com', 'nadie@test.com'):
-            self.fail(login_failures.times, email)
+            self.fail_login(login_failures.times, email)
             answers.append(self.login(email))
 
         self.assertEqual(answers[0].status_code, TOO_MANY)
         self.assertSameAnswer(*answers)
 
     def test_trying_while_waiting_does_not_make_the_wait_longer(self):
-        self.fail(login_failures.times)
+        self.fail_login(login_failures.times)
         first_failure = self.now - login_failures.times + 1
         for _ in range(3):
             self.assertEqual(self.login().status_code, TOO_MANY)
@@ -183,12 +183,12 @@ class LoginLimitTests(LimitTestCase):
         """Su contraseña es pública y las comparten muchos visitantes"""
         User.objects.create_user(email='demo@test.com', password=PASSWORD, is_demo=True)
         for typed in ('demo@test.com', 'DEMO@test.com'):
-            self.fail(login_failures.times + 1, typed)
+            self.fail_login(login_failures.times + 1, typed)
 
         self.assertEqual(self.login('demo@test.com').status_code, OK)
 
     def test_choosing_another_password_ends_the_wait(self):
-        self.fail(login_failures.times)
+        self.fail_login(login_failures.times)
         self.assertEqual(self.login().status_code, TOO_MANY)
 
         confirmed = self.client.post(RESET_CONFIRM_URL, {
@@ -202,7 +202,7 @@ class LoginLimitTests(LimitTestCase):
         self.assertEqual(self.login(password='OtraClave789').status_code, OK)
 
     def test_an_invalid_link_does_not_end_the_wait(self):
-        self.fail(login_failures.times)
+        self.fail_login(login_failures.times)
 
         refused = self.client.post(RESET_CONFIRM_URL, {
             'uid': urlsafe_base64_encode(force_bytes(self.ana.pk)),
@@ -217,7 +217,7 @@ class LoginLimitTests(LimitTestCase):
     def test_registering_ends_the_wait(self):
         """Quien probó a entrar antes de tener cuenta entra en cuanto se registra"""
         account = {'email': 'nueva@test.com', 'password': PASSWORD}
-        self.fail(login_failures.times, account['email'])
+        self.fail_login(login_failures.times, account['email'])
 
         registered = self.client.post(REGISTER_URL, account, format='json')
 
@@ -225,7 +225,7 @@ class LoginLimitTests(LimitTestCase):
         self.assertEqual(self.login(account['email']).status_code, OK)
 
     def test_trying_to_register_an_existing_email_does_not_end_the_wait(self):
-        self.fail(login_failures.times)
+        self.fail_login(login_failures.times)
 
         refused = self.client.post(REGISTER_URL, {'email': 'ANA@test.com', 'password': PASSWORD}, format='json')
 
@@ -267,7 +267,7 @@ class PasswordResetLimitTests(LimitTestCase):
 
     def test_links_and_passwords_are_counted_apart(self):
         """Pedir el enlace no gasta intentos de entrar, ni al revés"""
-        self.fail(login_failures.times)
+        self.fail_login(login_failures.times)
 
         self.assertEqual(self.ask_for_a_link('ana@test.com', '203.0.113.1').status_code, OK)
 
@@ -374,7 +374,7 @@ class CounterTests(LimitTestCase):
             logger.addHandler(handler)
             self.addCleanup(logger.removeHandler, handler)
 
-        self.fail(login_failures.times)
+        self.fail_login(login_failures.times)
         self.assertEqual(self.login().status_code, TOO_MANY)
         for number in range(password_reset_requests.times + 1):
             self.ask_for_a_link('ana@test.com', f'203.0.113.{number}')
@@ -389,7 +389,7 @@ class CounterTests(LimitTestCase):
 
     def test_there_is_room_for_many_accounts(self):
         """Una caché guarda 300 entradas si no se le dice otra cosa, y aquí hay una por correo"""
-        self.fail(login_failures.times)
+        self.fail_login(login_failures.times)
         blocked_at = self.now
         for number in range(1000):
             login_failures.take(f'{number}@test.com')
@@ -398,7 +398,7 @@ class CounterTests(LimitTestCase):
         self.assertEqual(self.login().status_code, TOO_MANY)
 
     def test_the_web_can_read_how_long_to_wait(self):
-        self.fail(login_failures.times)
+        self.fail_login(login_failures.times)
 
         response = self.login(HTTP_ORIGIN=settings.CORS_ALLOWED_ORIGINS[0])
 
