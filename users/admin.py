@@ -1,5 +1,12 @@
+from math import ceil
+
 from django.contrib import admin
+from django.contrib.admin.forms import AdminAuthenticationForm
+from django.core.exceptions import ValidationError
 from django.utils.html import format_html
+from django.utils.translation import gettext_lazy as _
+from rest_framework.exceptions import Throttled
+from .account_limits import login_failures
 from .models import User, WorkerProfile, RecommendationLog, PortfolioItem
 
 
@@ -14,6 +21,40 @@ def _has_permission_without_demo(request):
 
 
 admin.site.has_permission = _has_permission_without_demo
+
+
+class WrongPassword(ValidationError):
+    """El correo o la contraseña no valen: lo único que cuenta para el límite."""
+
+
+class AdminLoginForm(AdminAuthenticationForm):
+    """
+    La entrada del admin, con el mismo límite de contraseñas equivocadas que la de la API.
+
+    Es también el mismo contador, así que los intentos de las dos puertas se suman. Las
+    cuentas demo cuentan aquí como las demás: al admin no entran de todos modos.
+    """
+
+    def clean(self):
+        if self.errors:  # Falta un campo: no hay contraseña que comprobar.
+            return super().clean()
+        try:
+            with login_failures.counting(self.cleaned_data['username'], failure=WrongPassword):
+                return super().clean()
+        except Throttled as exc:
+            raise ValidationError(
+                _('Hubo demasiados intentos seguidos. Vuelve a intentarlo en %(minutes)d min.'),
+                code='too_many_attempts',
+                params={'minutes': ceil(exc.wait / 60)},
+            )
+
+    def get_invalid_login_error(self):
+        # Quien no es staff ve el mismo aviso aunque acierte su contraseña, pero ese lo da
+        # confirm_login_allowed() y no cuenta.
+        return WrongPassword(super().get_invalid_login_error())
+
+
+admin.site.login_form = AdminLoginForm
 
 
 @admin.register(User)
