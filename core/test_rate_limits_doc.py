@@ -11,8 +11,8 @@ from django.test import SimpleTestCase
 from rest_framework.schemas.generators import EndpointEnumerator
 from rest_framework.settings import api_settings
 from rest_framework.test import APIRequestFactory
-from rest_framework.throttling import AnonRateThrottle, UserRateThrottle
 
+from core.throttles import AnonRateThrottle, UserRateThrottle
 from users.account_limits import login_failures, password_reset_requests
 
 GUIDE = Path(settings.BASE_DIR) / 'docs' / 'FRONTEND_API_SPEC.md'

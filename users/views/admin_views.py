@@ -7,10 +7,10 @@ Endpoints administrativos para el tablero de control.
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAdminUser
-from rest_framework.throttling import UserRateThrottle
 from rest_framework import status
 import logging
 
+from core.throttles import UserRateThrottle
 from users.services.dashboard_service import DashboardService
 from users.serializers import DashboardMetricsSerializer
 

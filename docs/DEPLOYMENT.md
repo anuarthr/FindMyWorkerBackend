@@ -201,6 +201,10 @@ python manage.py train_recommendation_model
   del proceso mientras `USE_REDIS=False`: un reinicio los pone a cero, y con varios procesos
   cada uno llevaría su propio contador. Los de entrar, registrarse y pedir otra contraseña
   tienen su propia caché (`account_limits` en `core/settings.py`).
+- Los límites por dirección IP cuentan la que escribe Cloudflare, por donde pasa todo el tráfico
+  de Render, en la cabecera `CF-Connecting-IP`; si no llega, la que lee REST framework. Para saber
+  si llega, busca `Limits by address` en el registro: la primera petición sin sesión después de
+  cada arranque deja una línea que lo dice, sin escribir la dirección (`core/throttles.py`).
 - Los refresh tokens quedan registrados en las tablas de `token_blacklist` (cada login
   crea uno; cada refresh, logout o cambio de contraseña los revoca). Para que no crezcan
   sin límite, el arranque (`entrypoint.sh`) borra los ya caducados con
