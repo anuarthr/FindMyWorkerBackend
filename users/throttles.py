@@ -14,10 +14,9 @@ Rates configurados:
     - RecommendationSearchThrottle: 60 req/min (búsquedas)
     - RecommendationAnalyticsThrottle: 30 req/min (analytics)
 """
-from ipaddress import ip_address, ip_network
-
 from django.core.cache import caches
-from rest_framework.throttling import AnonRateThrottle, SimpleRateThrottle, UserRateThrottle
+
+from core.throttles import AnonRateThrottle, SimpleRateThrottle, UserRateThrottle
 
 
 class RegisterThrottle(SimpleRateThrottle):
@@ -36,22 +35,7 @@ class RegisterThrottle(SimpleRateThrottle):
         return caches['account_limits']
 
     def get_cache_key(self, request, view):
-        return self.cache_format % {'scope': self.scope, 'ident': self._address(request)}
-
-    def _address(self, request):
-        """
-        La dirección que escribe Cloudflare, que en Render va delante del servidor.
-
-        Donde esa cabecera no llega (en local, en las pruebas) vale la del resto de límites.
-        """
-        try:
-            address = ip_address(request.META.get('HTTP_CF_CONNECTING_IP', ''))
-        except ValueError:
-            return self.get_ident(request)
-        if address.version == 6:
-            # Una conexión IPv6 recibe un bloque /64 entero, no una sola dirección.
-            return str(ip_network((address, 64), strict=False))
-        return str(address)
+        return self.cache_format % {'scope': self.scope, 'ident': self.get_ident(request)}
 
 
 class RecommendationSearchThrottle(UserRateThrottle):

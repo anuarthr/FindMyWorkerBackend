@@ -303,8 +303,8 @@ REST_FRAMEWORK = {
     ),
     # Throttling (Rate Limiting) para prevenir abuso
     'DEFAULT_THROTTLE_CLASSES': [
-        'rest_framework.throttling.AnonRateThrottle',
-        'rest_framework.throttling.UserRateThrottle',
+        'core.throttles.AnonRateThrottle',
+        'core.throttles.UserRateThrottle',
     ],
     'DEFAULT_THROTTLE_RATES': {
         'anon': '100/hour',    # Usuarios no autenticados
@@ -612,6 +612,11 @@ LOGGING = {
     },
     'loggers': {
         'django': {
+            'handlers': ['console', 'file'],
+            'level': 'INFO',
+            'propagate': False,
+        },
+        'core': {
             'handlers': ['console', 'file'],
             'level': 'INFO',
             'propagate': False,

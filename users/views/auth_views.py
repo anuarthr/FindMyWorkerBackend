@@ -7,7 +7,6 @@ import logging
 
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
-from rest_framework.throttling import ScopedRateThrottle
 from rest_framework_simplejwt.views import TokenObtainPairView
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
@@ -16,6 +15,8 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.utils.http import urlsafe_base64_decode
 from django.utils.encoding import force_str
 from django.utils.translation import gettext_lazy as _
+
+from core.throttles import ScopedRateThrottle
 
 from ..account_limits import login_failures, password_reset_requests
 from ..emails import send_password_reset_email

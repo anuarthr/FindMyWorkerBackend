@@ -2002,6 +2002,8 @@ motivo. El navegador recibe `onopen` y después `onclose`, con el código en `ev
   ninguno.
 - `core/test_rate_limits_doc.py` compara esta tabla con el código: un límite nuevo necesita su
   fila.
+- La dirección IP se lee de `CF-Connecting-IP`, la cabecera que escribe Cloudflare. Quienes salen
+  a internet por la misma conexión comparten contador.
 
 **Error 429:**
 

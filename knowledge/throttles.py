@@ -1,4 +1,4 @@
-from rest_framework.throttling import UserRateThrottle
+from core.throttles import UserRateThrottle
 
 
 class KnowledgeThrottle(UserRateThrottle):
