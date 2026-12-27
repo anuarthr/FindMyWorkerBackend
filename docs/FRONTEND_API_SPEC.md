@@ -1983,6 +1983,8 @@ motivo. El navegador recibe `onopen` y después `onclose`, con el código en `ev
 | `GET /api/users/admin/dashboard/`                           | 10 peticiones             | 1 minuto   | usuario           |
 | `GET /api/admin/ai-quality/`                                | 30 peticiones             | 1 minuto   | usuario           |
 | `GET /api/admin/ai-gateway/`                                | 30 peticiones             | 1 minuto   | usuario           |
+| `GET /api/admin/ai-traces/`                                 | 60 peticiones             | 1 minuto   | usuario           |
+| `GET /api/admin/ai-traces/{pk}/`                            | 60 peticiones             | 1 minuto   | usuario           |
 | Los demás, con sesión                                       | 1000 peticiones           | 1 hora     | usuario           |
 | Los demás, sin sesión                                       | 100 peticiones            | 1 hora     | dirección IP      |
 
@@ -1993,18 +1995,6 @@ motivo. El navegador recibe `onopen` y después `onclose`, con el código en `ev
   ninguno.
 - `core/test_rate_limits_doc.py` compara esta tabla con el código: un límite nuevo necesita su
   fila.
-| Endpoint                               | Límite      | Periodo  |
-| -------------------------------------- | ------------ | -------- |
-| `/auth/login/`                       | 5 requests   | 1 minuto |
-| `/auth/register/`                    | 3 requests   | 1 minuto |
-| `/workers/recommend/`                | 60 requests  | 1 minuto |
-| `/workers/recommendation-analytics/` | 10 requests  | 1 minuto |
-| `/workers/recommendation-health/`    | 30 requests  | 1 minuto |
-| `POST /intake/`                      | 10 requests  | 1 minuto |
-| `POST /agent/...`                    | 10 requests  | 1 minuto |
-| `/admin/ai-quality/`                 | 30 requests  | 1 minuto |
-| `/admin/ai-traces/`                  | 60 requests  | 1 minuto |
-| Otros endpoints                        | 100 requests | 1 minuto |
 
 **Error 429:**
 
