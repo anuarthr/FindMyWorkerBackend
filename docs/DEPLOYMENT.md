@@ -97,8 +97,23 @@ En el plan gratuito de Supabase cada fichero puede pesar hasta 50 MB (consultado
 2026-12-03); el backend ya limita cada foto a 5 MB (`users/constants.py`).
 
 Toda foto nueva se guarda derecha y solo con la imagen, sin EXIF ni XMP
-(`users/photos.py`). Para las que ya están en el bucket hay un comando. Como el plan
-gratuito de Render no da terminal, se ejecuta en local con las variables del punto 3:
+(`users/photos.py`). Las que ya estaban en el bucket las limpia `clean_stored_photos`. Como
+el plan gratuito de Render no da terminal, allí lo corre el arranque: pon en
+`CLEAN_STORED_PHOTOS` la fecha de hoy (`AAAA-MM-DD`, hora de Colombia) y vuelve a desplegar.
+En el log de Render, busca `==> Cleaning stored photos`: sale una línea por cada foto que
+vuelve a guardar y, al final, el recuento (`Files: 40. Photos with a location: 2.`).
+
+- Se hace una sola vez. Al terminar deja en el bucket `media/clean_stored_photos.txt`, con
+  la fecha, y los demás arranques de ese día, también al despertar, solo leen ese fichero.
+  Pasado ese día la variable se ignora.
+- Tiene 4 min. Si no le bastan, el log dice
+  `WARN: stopped after 4m: stored photos not all cleaned`, y el siguiente arranque de ese día
+  lo intenta otra vez, sin volver a guardar las que ya están limpias.
+- Si una foto no se puede volver a guardar, por ejemplo porque está cortada, se queda como
+  estaba y el log dice cuál es: hay que cambiarla o borrarla a mano.
+
+Con una terminal (en local, con las variables del punto 3, o en un plan de pago) es el mismo
+comando:
 
 ```bash
 USE_S3=True python manage.py clean_stored_photos            # cuenta las que traen ubicación y no cambia nada
@@ -323,7 +338,8 @@ El reparto de la cuota y lo que falta por comprobar, en `docs/AGENT_API.md`.
   abre un puerto en 15 minutos, así que cada paso opcional tiene un límite: la
   comprobación del bucket 90 s, el superusuario 60 s, la demo 4 min, la base de
   conocimiento 60 s, la limpieza de tokens 60 s, la de conversaciones viejas con el
-  agente 30 s y la de trazas viejas 30 s. Si uno se pasa, se corta, el log lo dice con
+  agente 30 s, la de trazas viejas 30 s y la de las fotos ya guardadas, que solo corre el
+  día que se pide (sección 3), 4 min. Si uno se pasa, se corta, el log lo dice con
   `WARN: stopped after <límite>` y los siguientes corren igual. Python no puede cortar
   un paso que espera dentro de código en C (una consulta a la base que no contesta),
   así que el proceso entero tiene además un límite de 10 min: si se agota, el log lo

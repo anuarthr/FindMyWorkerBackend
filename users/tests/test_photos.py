@@ -7,9 +7,11 @@ guardan en memoria o en una carpeta temporal. El comando que limpia las ya guard
 prueba también contra un bucket simulado: ninguna petición sale a la red.
 """
 import io
+import os
 import struct
 import tempfile
 import urllib.parse
+from datetime import datetime, timezone
 from unittest.mock import patch
 
 from botocore.awsrequest import AWSResponse
@@ -30,6 +32,7 @@ from rest_framework.test import APITestCase
 from orders.models import Review, ServiceOrder
 from users import photos
 from users.constants import MAX_IMAGE_SIZE_BYTES, MAX_IMAGE_WIDTH
+from users.management.commands import boot_tasks
 from users.management.commands.clean_stored_photos import stored_files
 from users.models import PortfolioItem
 from users.photos import PhotoField, clean_photo
@@ -443,6 +446,16 @@ class StoredPhotosMixin(PhotoAssertions):
         call_command('clean_stored_photos', *args, stdout=output)
         return output.getvalue()
 
+    def boot(self, value, day=28):
+        """El paso del arranque con CLEAN_STORED_PHOTOS, a las 22:00 de ese día en Colombia (en UTC ya es otro)"""
+        output = io.StringIO()
+        moment = datetime(2026, 12, day + 1, 3, 0, tzinfo=timezone.utc)
+        with patch.dict(os.environ, CLEAN_STORED_PHOTOS=value), \
+                patch('django.utils.timezone.now', return_value=moment):
+            command = boot_tasks.Command(stdout=output, stderr=output)
+            command.run_step(command.steps()[-1])
+        return output.getvalue()
+
 
 class CleanStoredPhotosTests(StoredPhotosMixin, SimpleTestCase):
     """clean_stored_photos en el disco local"""
@@ -519,6 +532,40 @@ class CleanStoredPhotosTests(StoredPhotosMixin, SimpleTestCase):
         self.assertEqual(after['avatars/cortada.jpg'], before['avatars/cortada.jpg'])
         self.assertOnlyTheImage(after['avatars/entera.jpg'])
 
+    def test_a_boot_that_runs_out_of_time_leaves_the_rest_to_the_next_one(self):
+        self.store({'avatars/a.jpg': phone_photo('JPEG'), 'avatars/b.jpg': phone_photo('JPEG')})
+
+        def out_of_time(photo):
+            raise boot_tasks.StepTimeout
+
+        attempts = iter([clean_photo, out_of_time])
+        with patch(
+            'users.management.commands.clean_stored_photos.clean_photo', side_effect=lambda photo: next(attempts)(photo)
+        ):
+            output = self.boot('2026-12-28')
+
+        # El log dice hasta dónde llegó.
+        self.assertEqual(output.count('Stored again without its location: avatars/'), 1)
+        self.assertIn('WARN: stopped after 4m: stored photos not all cleaned', output)
+
+        output = self.boot('2026-12-28')
+
+        self.assertIn('Files: 2. Photos with a location: 1.', output)
+        self.assertNotIn('WARN', output)
+        after = self.contents()
+        for name in ('avatars/a.jpg', 'avatars/b.jpg'):
+            self.assertOnlyTheImage(after[name])
+
+    def test_a_photo_that_cannot_be_cleaned_does_not_make_every_boot_try_again(self):
+        photo = phone_photo('JPEG')
+        self.store({'avatars/cortada.jpg': photo[:len(photo) * 3 // 4]})
+
+        output = self.boot('2026-12-28')
+
+        self.assertIn('avatars/cortada.jpg: El archivo no es una foto', output)
+        self.assertIn('WARN: stored photos not all cleaned', output)
+        self.assertIn('Already done on 2026-12-28', self.boot('2026-12-28'))
+
 
 class _Body(io.BytesIO):
     def stream(self, **kwargs):
@@ -569,7 +616,9 @@ class CleanStoredPhotosInTheBucketTests(StoredPhotosMixin, SimpleTestCase):
             'media/avatars/a.webp': phone_photo('WEBP', orientation=6),
             'media/portfolio/worker_1/b.jpg': encode(drawing(), 'JPEG'),
         })
-        self.enterContext(patch('botocore.httpsession.URLLib3Session.send', side_effect=self.bucket.send))
+        self.requests = self.enterContext(
+            patch('botocore.httpsession.URLLib3Session.send', side_effect=self.bucket.send)
+        )
 
     def test_it_only_reads_by_default(self):
         self.assertIn('Files: 2. Photos with a location: 1.', self.run_command())
@@ -585,3 +634,37 @@ class CleanStoredPhotosInTheBucketTests(StoredPhotosMixin, SimpleTestCase):
         self.assertEqual(headers['Cache-Control'], b'max-age=86400')
         self.assertOnlyTheImage(self.bucket.objects['media/avatars/a.webp'])
         self.assertUpright(self.bucket.objects['media/avatars/a.webp'])
+
+    def test_the_boot_rewrites_them_once_on_the_day_it_is_asked(self):
+        note = 'media/clean_stored_photos.txt'
+        output = self.boot('2026-12-28')
+
+        self.assertIn('Stored again without its location: avatars/a.webp', output)
+        self.assertIn('Files: 2. Photos with a location: 1.', output)
+        self.assertNotIn('WARN', output)
+        self.assertEqual([key for _method, key, _headers in self.bucket.writes], ['media/avatars/a.webp', note])
+        self.assertOnlyTheImage(self.bucket.objects['media/avatars/a.webp'])
+
+        # Los demás arranques de ese día, también al despertar, solo leen la nota.
+        self.requests.reset_mock()
+        output = self.boot('2026-12-28')
+
+        self.assertIn('Already done on 2026-12-28 (clean_stored_photos.txt). No photo was read.', output)
+        asked_for = {urllib.parse.urlsplit(call.args[0].url).path for call in self.requests.call_args_list}
+        self.assertEqual(asked_for, {f'/storage/v1/s3/findmyworker/{note}'})
+        self.assertEqual(len(self.bucket.writes), 2)
+
+        # Con la fecha de otro día se repite, y la nota no cuenta como una foto.
+        self.assertIn('Files: 2. Photos with a location: 0.', self.boot('2026-12-29', day=29))
+        self.assertEqual(self.bucket.objects[note], b'2026-12-29')
+
+    def test_on_any_other_day_the_boot_asks_the_bucket_for_nothing(self):
+        # Olvidar la variable, o escribirla mal, no puede alargar los arranques siguientes.
+        for value in ('2026-12-27', '2026-12-29', '28/12/2026', '2026-12-28T22:00', 'hoy', ' '):
+            with self.subTest(value=value):
+                output = self.boot(value)
+
+                self.assertIn('No photo was read.', output)
+                self.assertIn('2026-12-28', output)
+                self.assertNotIn('WARN', output)
+        self.requests.assert_not_called()
