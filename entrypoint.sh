@@ -49,8 +49,10 @@ fi
 # conversations and old traces, in one Django process (users/management/commands/boot_tasks.py),
 # each with its own limit (they add up to 9.5 minutes). Python cannot stop a step blocked inside C
 # code, such as a query waiting on the database, so the whole process has a
-# limit too, with room for loading Django. The recommendation model is trained
-# by the server process itself when it starts (core/asgi.py).
+# limit too, with room for loading Django. The cleaning of stored photos is not in
+# that sum: it only runs on the day that CLEAN_STORED_PHOTOS says, after all the
+# others. The recommendation model is trained by the server process itself when it
+# starts (core/asgi.py).
 echo "==> Running the boot tasks in one process (best-effort)"
 best_effort 10m "boot tasks did not finish: the steps after the last one shown did not run" python manage.py boot_tasks
 

@@ -39,6 +39,7 @@ LOAD_KNOWLEDGE_SECONDS = 60
 FLUSH_TOKENS_SECONDS = 60
 PURGE_CONVERSATIONS_SECONDS = 30
 PURGE_TRACES_SECONDS = 30
+CLEAN_PHOTOS_SECONDS = 240
 
 
 class StepTimeout(BaseException):
@@ -94,7 +95,8 @@ class Command(BaseCommand):
     help = (
         "Run the boot's best-effort steps (media storage check, superuser, demo "
         "seed, knowledge base, cleanup of expired tokens, old conversations and old "
-        "traces) in one process, each with its time limit."
+        "traces, and of stored photos on the day it is asked for) in one process, each "
+        "with its time limit."
     )
 
     # No system checks: they import the URLs, the views and, with them, the
@@ -168,6 +170,18 @@ class Command(BaseCommand):
             "trace cleanup skipped",
             lambda: self.call("purge_ai_traces"),
         ))
+        # CLEAN_STORED_PHOTOS=YYYY-MM-DD cleans, once, the photos that were already
+        # stored: Render's free plan has no shell to run it. The other boots of that
+        # day, wake-ups included, only read a note that says it is done, and on any
+        # other day nothing is read (clean_stored_photos --rewrite-on). It goes last,
+        # so that no other step waits for it.
+        if os.environ.get("CLEAN_STORED_PHOTOS"):
+            steps.append(Step(
+                "Cleaning stored photos",
+                CLEAN_PHOTOS_SECONDS,
+                "stored photos not all cleaned",
+                lambda: self.call("clean_stored_photos", rewrite_on=os.environ["CLEAN_STORED_PHOTOS"]),
+            ))
         return steps
 
     def call(self, name, **options):

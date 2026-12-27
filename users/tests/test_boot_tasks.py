@@ -5,6 +5,7 @@ del arranque (entrypoint.sh).
 Cubre:
 - Corre los pasos en el orden de antes, con opciones que existen en cada comando
 - Sin DJANGO_SUPERUSER_EMAIL no intenta crear el superusuario
+- Solo con CLEAN_STORED_PHOTOS limpia las fotos ya guardadas, y es el último paso
 - Un paso que falla, o que llama a sys.exit, deja un WARN y los siguientes corren igual
 - La traza de un fallo va al log sin el correo que traiga
 - Un paso que se pasa de su límite se corta aunque capture Exception, los siguientes
@@ -39,6 +40,8 @@ ALL_STEPS = [
     'check_s3', 'createsuperuser', 'seed_demo', 'load_knowledge', 'flushexpiredtokens', 'purge_agent_conversations',
     'purge_ai_traces',
 ]
+# Con CLEAN_STORED_PHOTOS, además.
+CLEAN_PHOTOS = 'clean_stored_photos'
 
 # Media en memoria: check_s3 y seed_demo no salen a la red ni escriben en disco.
 IN_MEMORY_STORAGES = {
@@ -66,7 +69,9 @@ class BootTasksTests(SimpleTestCase):
             if effects and name in effects:
                 effects[name]()
 
-        values = {'DJANGO_SUPERUSER_EMAIL': 'admin@example.invalid', 'SEED_DEMO_RESET': ''}
+        values = {
+            'DJANGO_SUPERUSER_EMAIL': 'admin@example.invalid', 'SEED_DEMO_RESET': '', 'CLEAN_STORED_PHOTOS': None,
+        }
         values.update(env)
         out, err = StringIO(), StringIO()
         with patch.dict(os.environ, _environ(**values), clear=True), \
@@ -98,15 +103,21 @@ class BootTasksTests(SimpleTestCase):
         def fake_execute(command, *args, **options):
             executed.append((command.__module__.rsplit('.', 1)[-1], options))
 
-        env = _environ(DJANGO_SUPERUSER_EMAIL='admin@example.invalid', SEED_DEMO_RESET='2026-12-08')
+        env = _environ(
+            DJANGO_SUPERUSER_EMAIL='admin@example.invalid',
+            SEED_DEMO_RESET='2026-12-08',
+            CLEAN_STORED_PHOTOS='2026-12-28',
+        )
         with patch.dict(os.environ, env, clear=True), \
                 patch.object(BaseCommand, 'execute', autospec=True, side_effect=fake_execute):
             boot_tasks.Command(stdout=StringIO(), stderr=StringIO()).handle()
 
-        self.assertEqual([name for name, _options in executed], ALL_STEPS)
+        self.assertEqual([name for name, _options in executed], [*ALL_STEPS, CLEAN_PHOTOS])
         options = dict(executed)
         self.assertIs(options['createsuperuser']['interactive'], False)
         self.assertEqual(options['seed_demo']['reset_on'], '2026-12-08')
+        self.assertEqual(options[CLEAN_PHOTOS]['rewrite_on'], '2026-12-28')
+        self.assertIs(options[CLEAN_PHOTOS]['rewrite'], False)
 
     def test_skips_the_superuser_without_its_email(self):
         """Sin DJANGO_SUPERUSER_EMAIL no intenta crear el superusuario"""
@@ -114,6 +125,18 @@ class BootTasksTests(SimpleTestCase):
 
         self.assertEqual(calls, [step for step in ALL_STEPS if step != 'createsuperuser'])
         self.assertNotIn('superuser', out)
+
+    def test_cleans_the_stored_photos_only_when_asked_and_last(self):
+        """Con CLEAN_STORED_PHOTOS hay un paso más, detrás de todos; vacía es como no ponerla"""
+        calls, out, _err = self._boot(CLEAN_STORED_PHOTOS='2026-12-28')
+
+        self.assertEqual(calls, [*ALL_STEPS, CLEAN_PHOTOS])
+        self.assertIn('==> Cleaning stored photos (best-effort)', out)
+
+        calls, out, _err = self._boot(CLEAN_STORED_PHOTOS='')
+
+        self.assertEqual(calls, ALL_STEPS)
+        self.assertNotIn('photos', out)
 
     def test_a_failing_step_warns_and_the_next_ones_run(self):
         """Un paso que falla deja su error y un WARN, como cuando era su propio proceso"""
@@ -287,7 +310,7 @@ class BootDoesNotLoadTheEngineTests(SimpleTestCase):
 
     def test_django_and_the_boot_commands_do_not_import_scikit_learn(self):
         result = subprocess.run(
-            [sys.executable, '-c', BOOT_IMPORTS_SCRIPT, 'migrate', 'boot_tasks', *ALL_STEPS],
+            [sys.executable, '-c', BOOT_IMPORTS_SCRIPT, 'migrate', 'boot_tasks', *ALL_STEPS, CLEAN_PHOTOS],
             cwd=settings.BASE_DIR, capture_output=True, text=True, timeout=120,
         )
 
