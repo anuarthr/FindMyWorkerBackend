@@ -2,9 +2,10 @@
 Fotos que sube la gente: la de perfil, las del portafolio y las de las reseñas.
 
 Los tres campos son un PhotoField, y aquí está todo lo que se hace con una foto antes de
-guardarla: comprobarla, enderezarla, reducirla y dejar solo la imagen, sin EXIF ni XMP.
+guardarla: comprobarla, enderezarla, reducirla, dejar solo la imagen, sin EXIF ni XMP, y
+darle un nombre al azar.
 """
-import os
+import uuid
 from io import BytesIO
 
 from django.core.exceptions import ValidationError
@@ -37,8 +38,9 @@ def clean_photo(upload):
     La foto lista para guardar, en el formato en que llegó (JPEG, PNG o WEBP).
 
     Sale derecha, con MAX_IMAGE_WIDTH de ancho como mucho y escrita de nuevo: del fichero
-    que llegó solo pasan la imagen, su transparencia y su perfil de color. El resultado se
-    recuerda en el propio fichero, porque una misma subida lo pide al validar y al guardar.
+    que llegó solo pasan la imagen, su transparencia y su perfil de color. El nombre es al
+    azar. El resultado se recuerda en el propio fichero, porque una misma subida lo pide al
+    validar y al guardar.
 
     Raises:
         ValidationError: si no es una foto de esos formatos, está dañada o tiene demasiados
@@ -81,7 +83,7 @@ def _rewrite(upload):
         extension, options = FORMATS[photo_format]
         output = BytesIO()
         image.save(output, photo_format, icc_profile=image.info.get("icc_profile"), **options)
-    return SimpleUploadedFile(f"photo{extension}", output.getvalue(), Image.MIME[photo_format])
+    return SimpleUploadedFile(f"{uuid.uuid4().hex}{extension}", output.getvalue(), Image.MIME[photo_format])
 
 
 def validate_photo(photo):
@@ -99,7 +101,7 @@ class PhotoFieldFile(ImageFieldFile):
 
     def save(self, name, content, save=True):
         photo = clean_photo(content)
-        super().save(os.path.splitext(name)[0] + os.path.splitext(photo.name)[1], photo, save)
+        super().save(photo.name, photo, save)  # con su nombre al azar, no con el que llegó
 
 
 class PhotoField(models.ImageField):

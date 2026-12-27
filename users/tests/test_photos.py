@@ -1,10 +1,10 @@
 """
 Fotos de perfil, del portafolio y de las reseñas (users/photos.py).
 
-Las tres se guardan derechas, reducidas y solo con la imagen, y lo que no es una foto
-contesta 400. Aquí se dibujan con datos de teléfono inventados y se guardan en memoria o en
-una carpeta temporal. El comando que limpia las ya guardadas se prueba también contra un
-bucket simulado: ninguna petición sale a la red.
+Las tres se guardan derechas, reducidas, solo con la imagen y con un nombre al azar, y lo
+que no es una foto contesta 400. Aquí se dibujan con datos de teléfono inventados y se
+guardan en memoria o en una carpeta temporal. El comando que limpia las ya guardadas se
+prueba también contra un bucket simulado: ninguna petición sale a la red.
 """
 import io
 import struct
@@ -256,6 +256,22 @@ class PhotoUploadTests(PhotoAssertions, APITestCase):
                     ['La imagen supera el límite de 5 MB.'],
                 )
         self.assertEqual(list(stored_files()), [])
+
+    def test_each_photo_gets_a_random_name(self):
+        folders = {
+            'avatar': 'avatars', 'review': 'reviews',
+            'portfolio': f'portfolio/worker_{self.worker.worker_profile.pk}',
+        }
+        for photo_format, extension in EXTENSIONS.items():
+            for field, folder in folders.items():
+                with self.subTest(format=photo_format, field=field):
+                    photo = f'Cocina de Marta.{extension}', phone_photo(photo_format)
+                    first, _content = self.assertStored(self.upload(field, *photo), field)
+                    second, _content = self.assertStored(self.upload(field, *photo), field)
+
+                    self.assertNotEqual(first, second)
+                    for name in (first, second):
+                        self.assertRegex(name, rf'^{folder}/[0-9a-f]{{32}}\.{extension}$')
 
     def test_the_extension_matches_the_content(self):
         for field in FIELDS:

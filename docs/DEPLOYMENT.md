@@ -111,9 +111,9 @@ ni cambia la URL de ninguna foto. Las fotos se sirven con un día de caché
 verse.
 
 Supabase solo acepta nombres de fichero en ASCII (letras sin tildes ni eñes, cifras y
-unos pocos símbolos) y responde `400 Bad Request` a cualquier otro. Por eso los nombres
-se pasan a ASCII al subirse: `foto_señora.jpg` se guarda como `foto_senora.jpg` (ver
-`core/storage.py`).
+unos pocos símbolos) y responde `400 Bad Request` a cualquier otro. Las fotos que sube la
+gente se guardan con un nombre al azar, que cumple esa regla. A cualquier otro fichero se
+le quitan las tildes del nombre al subirlo (ver `core/storage.py`).
 
 **Con AWS S3:** deja `AWS_S3_ENDPOINT_URL` vacío. El bucket necesita lectura pública de
 los objetos y un usuario IAM con `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject` y

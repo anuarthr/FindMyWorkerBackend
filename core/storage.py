@@ -6,7 +6,8 @@ few symbols (VALID_OBJECT_KEY in src/storage/limits.ts of supabase/storage),
 and it answers 400 Bad Request to any other key, even to the HeadObject that
 Django sends to find a free name. Django keeps accented letters in file names,
 so a photo named "demo_lucía_0.jpg" could not be uploaded. MediaStorage drops
-the accents before the name reaches the bucket.
+the accents before the name reaches the bucket. The photos that people upload
+get a random name in users/photos.py, so this is for any other file.
 """
 import os
 import unicodedata
