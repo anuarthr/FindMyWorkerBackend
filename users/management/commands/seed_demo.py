@@ -438,7 +438,7 @@ class Command(BaseCommand):
         with transaction.atomic():
             user = self._seed_account(data, User.Role.WORKER)
             profile = self._restore_profile(user, data)
-            self._create_portfolio(user, profile, data)
+            self._create_portfolio(profile, data)
             self._create_orders(clients, user, profile, data)
 
     def _restore_profile(self, user: User, data: dict) -> WorkerProfile:
@@ -455,7 +455,7 @@ class Command(BaseCommand):
         })
         return profile
 
-    def _create_portfolio(self, user: User, profile: WorkerProfile, data: dict):
+    def _create_portfolio(self, profile: WorkerProfile, data: dict):
         for portfolio_data in data.get("portfolio", []):
             if not PortfolioItem.objects.filter(worker=profile, title=portfolio_data["title"]).exists():
                 item = PortfolioItem(
@@ -465,11 +465,7 @@ class Command(BaseCommand):
                     is_external_work=True,
                 )
                 img_content = _portfolio_photo(portfolio_data, data["color"])
-                item.image.save(
-                    f"demo_{user.first_name.lower()}_{PortfolioItem.objects.filter(worker=profile).count()}.jpg",
-                    img_content,
-                    save=True,
-                )
+                item.image.save("demo.jpg", img_content, save=True)
 
     def _create_orders(self, clients: dict, user: User, profile: WorkerProfile, data: dict):
         for order_data in data["orders"]:

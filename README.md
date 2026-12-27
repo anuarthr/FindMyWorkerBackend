@@ -386,8 +386,8 @@ curl -X POST http://localhost:8000/api/users/workers/portfolio/ \
   "id": 1,
   "title": "Remodelación de Cocina",
   "description": "Proyecto completo de remodelación con instalación de muebles y acabados",
-  "image": "/media/portfolio/worker_12/remodelacion_cocina.jpg",
-  "image_url": "http://localhost:8000/media/portfolio/worker_12/remodelacion_cocina.jpg",
+  "image": "/media/portfolio/worker_12/178de8eb165247f8a3174b7256ffc89a.jpg",
+  "image_url": "http://localhost:8000/media/portfolio/worker_12/178de8eb165247f8a3174b7256ffc89a.jpg",
   "created_at": "2026-02-10T15:30:00Z"
 }
 ```
@@ -397,6 +397,7 @@ curl -X POST http://localhost:8000/api/users/workers/portfolio/ \
 - ✅ **Compresión automática:** Imágenes >1600px se redimensionan manteniendo aspect ratio
 - ✅ **Optimización de calidad:** JPEG 80%, WebP 80%, PNG optimizado
 - ✅ **Validaciones robustas:** Tamaño máximo 5MB, formatos permitidos (JPG, PNG, WEBP)
+- ✅ **Solo la imagen:** toda foto (perfil, portafolio y reseñas) se guarda derecha, sin EXIF ni XMP y con un nombre al azar
 - ✅ **Storage flexible:** Desarrollo local + producción en Supabase Storage (API compatible con S3)
 - ✅ **Permisos granulares:** Solo WORKER puede crear, lectura pública para todos
 
@@ -413,14 +414,14 @@ curl http://localhost:8000/api/users/workers/12/portfolio/
     "id": 1,
     "title": "Remodelación de Cocina",
     "description": "Proyecto completo de remodelación...",
-    "image_url": "http://localhost:8000/media/portfolio/worker_12/remodelacion_cocina.jpg",
+    "image_url": "http://localhost:8000/media/portfolio/worker_12/178de8eb165247f8a3174b7256ffc89a.jpg",
     "created_at": "2026-02-10T15:30:00Z"
   },
   {
     "id": 2,
     "title": "Instalación Eléctrica Residencial",
     "description": "Cableado completo para casa de 3 pisos...",
-    "image_url": "http://localhost:8000/media/portfolio/worker_12/instalacion_electrica.jpg",
+    "image_url": "http://localhost:8000/media/portfolio/worker_12/f27fd3fcf7334560b6a7275861fd2e3a.jpg",
     "created_at": "2026-02-08T10:15:00Z"
   }
 ]
@@ -481,13 +482,13 @@ python manage.py test users.tests.test_portfolio.PortfolioEndpointTests
 media/
 └── portfolio/
     ├── worker_12/
-    │   ├── remodelacion_cocina.jpg
-    │   └── instalacion_electrica.jpg
+    │   ├── 178de8eb165247f8a3174b7256ffc89a.jpg
+    │   └── f27fd3fcf7334560b6a7275861fd2e3a.jpg
     ├── worker_45/
-    │   └── proyecto_fontaneria.jpg
+    │   └── 3b4bb9afb68a40c2ae5a3b4485bd604d.jpg
     └── worker_78/
-        ├── pintura_exterior.jpg
-        └── carpinteria_muebles.webp
+        ├── de9ffda7fd564509b02e7f6857340876.jpg
+        └── 5de41d76104c443ebb784c50d30b3a08.webp
 ```
 
 ---

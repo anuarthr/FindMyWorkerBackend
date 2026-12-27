@@ -345,7 +345,7 @@ GET /api/users/me/
   "first_name": "Juan",
   "last_name": "Pérez",
   "role": "CLIENT",
-  "avatar": "http://example.com/media/avatars/juan.jpg",
+  "avatar": "http://example.com/media/avatars/b1c0a926ea4d487bb6c28f6466d75ef6.jpg",
   "phone_number": "+52 333 123 4567",
   "address": "Calle Principal 123",
   "city": "Guadalajara",
@@ -406,7 +406,7 @@ PATCH /api/users/me/
 
 - Todos los campos de contacto son opcionales
 - Puedes actualizar solo los campos que necesites con PATCH
-- El avatar se puede subir como archivo multipart/form-data
+- El avatar se puede subir como archivo multipart/form-data: JPG, PNG o WEBP de hasta 5 MB, igual que las fotos del portafolio (ver 4.7)
 
 ---
 
@@ -596,8 +596,8 @@ fetch('http://localhost:8000/api/users/workers/portfolio/', {
   "id": 1,
   "title": "Remodelación de Cocina",
   "description": "Proyecto completo de remodelación con instalación de muebles y acabados",
-  "image": "/media/portfolio/worker_12/remodelacion_cocina.jpg",
-  "image_url": "http://localhost:8000/media/portfolio/worker_12/remodelacion_cocina.jpg",
+  "image": "/media/portfolio/worker_12/178de8eb165247f8a3174b7256ffc89a.jpg",
+  "image_url": "http://localhost:8000/media/portfolio/worker_12/178de8eb165247f8a3174b7256ffc89a.jpg",
   "order": null,
   "is_external_work": true,
   "order_info": null,
@@ -609,7 +609,7 @@ fetch('http://localhost:8000/api/users/workers/portfolio/', {
   "id": 2,
   "title": "Reparación de Tubería",
   "description": "Trabajo completado para cliente de la plataforma",
-  "image_url": "http://localhost:8000/media/portfolio/worker_12/tuberia.jpg",
+  "image_url": "http://localhost:8000/media/portfolio/worker_12/59932ec64b8e4a1d8657c6732766a8e9.jpg",
   "order": 45,
   "is_external_work": false,
   "order_info": {
@@ -627,7 +627,7 @@ fetch('http://localhost:8000/api/users/workers/portfolio/', {
 
 - ✅ Título no vacío (sin solo espacios)
 - ✅ Imagen máximo 5MB
-- ✅ Formatos permitidos: JPG, PNG, WEBP
+- ✅ Formatos permitidos: JPG, PNG, WEBP. Cuenta el contenido del fichero, no solo su extensión
 - ✅ Compresión automática si width > 1600px
 - ✅ Solo rol WORKER puede crear
 - ✅ Orden (si provista) debe estar COMPLETED
@@ -644,12 +644,12 @@ fetch('http://localhost:8000/api/users/workers/portfolio/', {
 
 // 400 - Imagen muy grande
 {
-  "image": ["El archivo no debe exceder 5.0 MB."]
+  "image": ["La imagen supera el límite de 5 MB."]
 }
 
-// 400 - Formato no permitido
+// 400 - Fichero dañado o en otro formato (si la extensión tampoco vale, la lista trae más mensajes)
 {
-  "image": ["Extensión de archivo no permitida: .gif. Use: .jpg, .png o .webp"]
+  "image": ["El archivo no es una foto JPG, PNG o WEBP, o está dañado."]
 }
 
 // 400 - Orden no completada
@@ -686,8 +686,8 @@ GET /api/users/workers/portfolio/
     "id": 1,
     "title": "Remodelación de Cocina",
     "description": "Proyecto completo de remodelación...",
-    "image": "/media/portfolio/worker_12/remodelacion_cocina.jpg",
-    "image_url": "http://localhost:8000/media/portfolio/worker_12/remodelacion_cocina.jpg",
+    "image": "/media/portfolio/worker_12/178de8eb165247f8a3174b7256ffc89a.jpg",
+    "image_url": "http://localhost:8000/media/portfolio/worker_12/178de8eb165247f8a3174b7256ffc89a.jpg",
     "order": null,
     "is_external_work": true,
     "order_info": null,
@@ -697,7 +697,7 @@ GET /api/users/workers/portfolio/
     "id": 2,
     "title": "Instalación Eléctrica Residencial",
     "description": "Cableado completo para casa de 3 pisos...",
-    "image_url": "http://localhost:8000/media/portfolio/worker_12/instalacion_electrica.jpg",
+    "image_url": "http://localhost:8000/media/portfolio/worker_12/f27fd3fcf7334560b6a7275861fd2e3a.jpg",
     "order": 52,
     "is_external_work": false,
     "order_info": {
@@ -770,7 +770,7 @@ PATCH /api/users/workers/portfolio/{id}/
   "id": 1,
   "title": "Remodelación Completa de Cocina Moderna",
   "description": "Proyecto completo de remodelación...",
-  "image_url": "http://localhost:8000/media/portfolio/worker_12/remodelacion_cocina.jpg",
+  "image_url": "http://localhost:8000/media/portfolio/worker_12/178de8eb165247f8a3174b7256ffc89a.jpg",
   "created_at": "2026-02-10T15:30:00Z"
 }
 ```
@@ -913,12 +913,15 @@ function PortfolioUploadModal() {
 
 ### 4.7 Notas de Implementación
 
-**Compresión Automática:**
+**Compresión Automática** (igual en el portafolio, el avatar y las reseñas):
 
 - Imágenes >1600px de ancho se redimensionan automáticamente
 - Mantiene aspect ratio original
 - Calidad: JPEG 80%, WebP 80%, PNG optimizado
-- Conversión RGBA → RGB para compatibilidad
+- Se guarda derecha y solo con la imagen, sin EXIF ni XMP. Conserva el formato, la transparencia y el perfil de color; de una animación queda el primer cuadro
+- El fichero recibe un nombre al azar: el que trae no se guarda
+- Una foto se procesa una vez, al subirla: cambiar el título no la vuelve a guardar ni cambia su URL
+- Con más de 14 megapíxeles responde `400`. A los JPEG de las cámaras no les afecta, porque se leen ya reducidos
 
 **Storage:**
 
@@ -1771,9 +1774,12 @@ POST /api/orders/{order_id}/review/
 }
 ```
 
+Para añadir una foto del trabajo, manda los mismos campos como `multipart/form-data` con `image` (opcional).
+
 **Validaciones:**
 
 - Rating: 1-5
+- Foto: JPG, PNG o WEBP de hasta 5 MB, igual que las del portafolio (ver 4.7)
 - Solo se puede crear una reseña por orden
 - La orden debe estar en estado `COMPLETED`
 

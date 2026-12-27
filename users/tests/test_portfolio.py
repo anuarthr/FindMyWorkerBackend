@@ -525,7 +525,7 @@ class ImageCompressionTests(TestCase):
             image=corrupt_file
         )
         
-        # Debe fallar al intentar guardar (compress_image levantará ValidationError)
+        # Debe fallar al intentar guardar (clean_photo levantará ValidationError)
         with self.assertRaises(ValidationError):
             item.save()
 
