@@ -9,7 +9,7 @@ Cubre:
     - Métricas de usuarios: Validar estructura de user_statistics
     - Métricas de profesiones: Validar estructura de profession_statistics
     - Métricas de transacciones: Validar estructura de transaction_statistics
-    - Rate limiting: Verificar throttling de 10 req/min
+    - Rate limiting: Verificar throttling de 10 req/min, que solo cuenta las del tablero
 """
 
 from django.urls import reverse
@@ -312,3 +312,14 @@ class TestAdminDashboard(APITestCase):
         # La petición 11 debería ser throttled
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+
+    def test_other_requests_do_not_count(self):
+        """El límite del tablero cuenta solo las peticiones al tablero."""
+        self.client.force_authenticate(user=self.admin)
+
+        for i in range(10):
+            response = self.client.get('/api/users/me/')
+            self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)

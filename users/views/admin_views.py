@@ -19,6 +19,7 @@ logger = logging.getLogger(__name__)
 
 class AdminDashboardThrottle(UserRateThrottle):
     """Rate limiting para el endpoint de dashboard: 10 peticiones por minuto."""
+    scope = "admin_dashboard"
     rate = "10/min"
 
 

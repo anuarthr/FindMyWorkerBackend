@@ -1989,8 +1989,6 @@ motivo. El navegador recibe `onopen` y después `onclose`, con el código en `ev
 | Los demás, sin sesión                                       | 100 peticiones            | 1 hora     | dirección IP      |
 
 - Las dos rutas `POST` del agente comparten contador.
-- En `/api/users/admin/dashboard/` cuentan también las demás peticiones de ese usuario durante
-  el último minuto.
 - Las contraseñas equivocadas en la entrada del admin de Django (`/admin/login/`) van al mismo
   contador que las de `POST /api/auth/login/`. Allí el aviso sale en la página.
 - Entrar tiene además el límite general de las peticiones sin sesión, y `/api/health/` no tiene
