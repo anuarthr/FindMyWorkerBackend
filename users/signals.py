@@ -19,7 +19,7 @@ def create_worker_profile(sender, instance, created, **kwargs):
     """
     if created and instance.role == 'WORKER':
         WorkerProfile.objects.create(user=instance)
-        logger.info(f"WorkerProfile creado automáticamente para usuario {instance.email}")
+        logger.info(f"WorkerProfile creado automáticamente para usuario {instance.pk}")
 
 
 @receiver(post_save, sender=User)
@@ -32,7 +32,7 @@ def invalidate_dashboard_cache_on_user_change(sender, instance, created, **kwarg
     """
     DashboardService.invalidate_cache()
     if created:
-        logger.info(f"Dashboard cache invalidated: new user {instance.email} created")
+        logger.info(f"Dashboard cache invalidated: new user {instance.pk} created")
 
 
 @receiver(post_save, sender=WorkerProfile)
@@ -52,7 +52,7 @@ def invalidate_recommendation_cache(sender, instance, **kwargs):
             cache.delete(MODEL_CACHE_KEY)
             cache.delete('recommendation_model_metadata')
             logger.info(
-                f"Cache de recomendación invalidado por actualización de {instance.user.email}"
+                f"Cache de recomendación invalidado por actualización del usuario {instance.user_id}"
             )
         except Exception as e:
             # Redis might not be running, log but don't fail
@@ -75,7 +75,7 @@ def invalidate_dashboard_cache_on_worker_change(sender, instance, **kwargs):
     """
     DashboardService.invalidate_cache()
     if kwargs.get('created', False):
-        logger.info(f"Dashboard cache invalidated: new worker profile for {instance.user.email}")
+        logger.info(f"Dashboard cache invalidated: new worker profile for user {instance.user_id}")
 
 
 @receiver(pre_save, sender=User)

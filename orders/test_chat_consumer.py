@@ -7,14 +7,18 @@ Cubre:
 - Una conexión rechazada no escribe, no entra en el grupo de la orden ni recibe
   datos de ella
 - Quien participa en la orden recibe la confirmación, envía y recibe
+- El registro del servidor nombra cada cuenta por su número, nunca por su correo
 """
+import json
 from contextlib import asynccontextmanager
 from decimal import Decimal
+from unittest.mock import patch
 
 from channels.layers import get_channel_layer
 from channels.routing import URLRouter
 from channels.testing import WebsocketCommunicator
 from django.contrib.auth import get_user_model
+from django.db import DatabaseError
 from django.test import TransactionTestCase, override_settings
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -59,12 +63,13 @@ class ChatConsumerTests(TransactionTestCase):
             )
             for status in ('ACCEPTED', 'COMPLETED', 'CANCELLED')
         )
+        self.missing_order_id = cancelled.id + 1
         # (caso, ruta, código de cierre)
         self.rejections = [
             ('sin token', f'/ws/chat/{self.order.id}/', 4001),
             ('token inválido', f'/ws/chat/{self.order.id}/?token=esto-no-es-un-token', 4001),
             ('persona ajena a la orden', self._path(self.order.id, self.outsider), 4003),
-            ('orden que no existe', self._path(cancelled.id + 1, self.client_user), 4004),
+            ('orden que no existe', self._path(self.missing_order_id, self.client_user), 4004),
             ('orden completada', self._path(completed.id, self.client_user), 4005),
             ('orden cancelada', self._path(cancelled.id, self.worker_user), 4005),
         ]
@@ -158,3 +163,43 @@ class ChatConsumerTests(TransactionTestCase):
         self.assertEqual(message.content, '¿A qué hora llegas?')
         self.assertEqual(message.service_order_id, self.order.id)
         self.assertEqual(message.sender_id, self.client_user.id)
+
+    async def test_the_log_names_each_account_by_its_number(self):
+        """Al rechazar a alguien, al entrar, al escribir y con cada mensaje que falla"""
+        inactive = await User.objects.acreate(email='inactiva@test.com', is_active=False)
+        with self.assertLogs('orders', 'DEBUG') as log:
+            for path in (*(path for _, path, _ in self.rejections), self._path(self.order.id, inactive)):
+                async with self._connection(path) as communicator:
+                    await communicator.connect(TIMEOUT)
+                    await communicator.receive_output(TIMEOUT)  # el cierre
+            async with self._connection(self._path(self.order.id, self.client_user)) as customer:
+                await self._join(customer, 'cliente')
+                for text in (json.dumps({'message': ' '}), json.dumps({'message': 'a' * 5001}), 'no es JSON'):
+                    await customer.send_to(text)
+                    self.assertEqual((await customer.receive_json_from(TIMEOUT))['type'], 'error')
+                with patch.object(Message.objects, 'create', side_effect=DatabaseError('sin base')):
+                    await customer.send_json_to({'message': 'Hola'})
+                    self.assertEqual((await customer.receive_json_from(TIMEOUT))['type'], 'error')
+                await customer.send_json_to({'message': 'Hola'})
+                message = (await customer.receive_json_from(TIMEOUT))['id']
+
+        written = [record.getMessage() for record in log.records]
+        client, outsider, order = self.client_user.pk, self.outsider.pk, self.order.pk
+        for line in (
+            f'Usuario inactivo intentó conectar: {inactive.pk}',
+            'WebSocket scope actualizado con usuario: anónimo',
+            f'Usuario autenticado correctamente: {outsider}',
+            f'WebSocket scope actualizado con usuario: {outsider}',
+            f'Usuario {outsider} sin permisos para orden {order}',
+            f'Usuario {client} intentó conectar a orden inexistente: {self.missing_order_id}',
+            f'Usuario {client} (cliente) conectado a orden {order}',
+            f'Usuario {client} intentó enviar mensaje vacío',
+            f'Usuario {client} intentó enviar mensaje demasiado largo (5001 caracteres)',
+            f'Error de JSON del usuario {client}: Expecting value: line 1 column 1 (char 0)',
+            f'Error al procesar mensaje del usuario {client}: sin base',
+            f'Mensaje #{message} creado por usuario {client} en orden {order}',
+            f'Usuario {client} desconectado de orden {order} (código: 1000)',
+        ):
+            with self.subTest(line):
+                self.assertIn(line, written)
+        self.assertNotIn('@', '\n'.join(written))

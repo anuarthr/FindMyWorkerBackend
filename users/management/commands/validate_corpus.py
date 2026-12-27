@@ -106,7 +106,7 @@ class Command(BaseCommand):
             )
             if detailed:
                 for worker in empty_bio[:5]:
-                    self.stdout.write(f'  - {worker.user.email} ({worker.get_profession_display()})')
+                    self.stdout.write(f'  - usuario {worker.user_id} ({worker.get_profession_display()})')
         else:
             self.stdout.write(self.style.SUCCESS('✓ Todos tienen biografía'))
         
@@ -120,7 +120,7 @@ class Command(BaseCommand):
                 for worker in short_bio[:5]:
                     bio_len = len(worker.bio) if worker.bio else 0
                     self.stdout.write(
-                        f'  - {worker.user.email}: "{worker.bio[:40]}..." ({bio_len} chars)'
+                        f'  - usuario {worker.user_id}: "{worker.bio[:40]}..." ({bio_len} chars)'
                     )
         
         self.stdout.write(
@@ -167,7 +167,7 @@ class Command(BaseCommand):
             )
             if detailed:
                 for worker in no_location[:5]:
-                    self.stdout.write(f'  - {worker.user.email}')
+                    self.stdout.write(f'  - usuario {worker.user_id}')
         else:
             self.stdout.write(self.style.SUCCESS('✓ Todos tienen ubicación'))
         

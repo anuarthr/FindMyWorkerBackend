@@ -6,6 +6,7 @@ Cubre:
 - Corre los pasos en el orden de antes, con opciones que existen en cada comando
 - Sin DJANGO_SUPERUSER_EMAIL no intenta crear el superusuario
 - Un paso que falla, o que llama a sys.exit, deja un WARN y los siguientes corren igual
+- La traza de un fallo va al log sin el correo que traiga
 - Un paso que se pasa de su límite se corta aunque capture Exception, los siguientes
   corren igual y el temporizador queda apagado
 - La salida de un paso de verdad (check_s3, sin base) llega al log del comando
@@ -26,6 +27,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
+from django.db import IntegrityError
 from django.test import SimpleTestCase, TestCase, override_settings
 
 from users.management.commands import boot_tasks
@@ -136,6 +138,16 @@ class BootTasksTests(SimpleTestCase):
         self.assertIn('Traceback', err)
         self.assertIn('RuntimeError: boom', err)
         self.assertIn('WARN: demo seed skipped', out)
+
+    def test_a_traceback_does_not_carry_an_address(self):
+        """La base cita el valor que se repite, y puede ser el correo de alguien"""
+        def repeated():
+            raise IntegrityError('DETAIL:  Key (email)=(ana@example.com) already exists.')
+
+        _calls, _out, err = self._boot(effects={'createsuperuser': repeated})
+
+        self.assertIn('IntegrityError: DETAIL:  Key (email)=([correo]) already exists.', err)
+        self.assertNotIn('ana@', err)
 
     def test_a_step_that_exits_does_not_end_the_others(self):
         """Un sys.exit dentro de un paso no termina el proceso"""

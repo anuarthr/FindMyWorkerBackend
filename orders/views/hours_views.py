@@ -72,7 +72,7 @@ class WorkHoursLogViewSet(viewsets.ModelViewSet):
         # Validate only the worker can log hours
         if order.worker.user != self.request.user:
             logger.warning(
-                f"User {self.request.user.email} attempted to log hours "
+                f"User {self.request.user.pk} attempted to log hours "
                 f"on order {order_id} without being the worker"
             )
             raise PermissionDenied(_("Only the worker can log hours."))
@@ -80,7 +80,7 @@ class WorkHoursLogViewSet(viewsets.ModelViewSet):
         work_log = serializer.save(service_order=order)
         logger.info(
             f"Work log #{work_log.id} created for order {order_id} "
-            f"by {self.request.user.email}: {work_log.hours}h on {work_log.date}"
+            f"by user {self.request.user.pk}: {work_log.hours}h on {work_log.date}"
         )
 
     def _check_worker_can_change(self, work_log):
@@ -126,7 +126,7 @@ class WorkHoursLogViewSet(viewsets.ModelViewSet):
         # Validate only the client can approve
         if order.client != request.user:
             logger.warning(
-                f"User {request.user.email} attempted to approve hours "
+                f"User {request.user.pk} attempted to approve hours "
                 f"on order {order_pk} without being the client"
             )
             return Response(
@@ -150,7 +150,7 @@ class WorkHoursLogViewSet(viewsets.ModelViewSet):
         # leave the revoked hours inside the agreed price.
         order.update_agreed_price()
         logger.info(
-            f"Hours #{work_log.id} {'approved' if approved else 'revoked'} by {request.user.email}. "
+            f"Hours #{work_log.id} {'approved' if approved else 'revoked'} by user {request.user.pk}. "
             f"Order price updated to ${order.agreed_price}"
         )
         
@@ -185,7 +185,7 @@ def order_price_summary(request, pk):
     # Validate permissions
     if order.client != request.user and order.worker.user != request.user:
         logger.warning(
-            f"User {request.user.email} attempted to access price summary "
+            f"User {request.user.pk} attempted to access price summary "
             f"for order {pk} without permissions"
         )
         return Response(

@@ -54,8 +54,8 @@ class ServiceOrderCreateView(generics.CreateAPIView):
         recommendation_log_id = serializer.validated_data.pop('recommendation_log_id', None)
         order = serializer.save(client=self.request.user)
         logger.info(
-            f"Order #{order.id} created by {self.request.user.email} "
-            f"for worker {order.worker.user.email}"
+            f"Order #{order.id} created by user {self.request.user.pk} "
+            f"for worker user {order.worker.user_id}"
         )
         if recommendation_log_id:
             self._record_hire(recommendation_log_id, order)
@@ -104,7 +104,7 @@ class ServiceOrderListView(generics.ListAPIView):
         status_filter = self.request.query_params.get('status')
         if status_filter:
             queryset = queryset.filter(status=status_filter.upper())
-            logger.debug(f"User {user.email} filtered orders by status: {status_filter}")
+            logger.debug(f"User {user.pk} filtered orders by status: {status_filter}")
 
         return queryset.order_by('-created_at')
 
@@ -145,7 +145,7 @@ class ServiceOrderStatusUpdateView(generics.UpdateAPIView):
         new_status = instance.status
         logger.info(
             f"Order #{instance.id} updated from {old_status} to {new_status} "
-            f"by {request.user.email}"
+            f"by user {request.user.pk}"
         )
 
         # Return full serializer with all fields
@@ -171,7 +171,7 @@ def worker_metrics(request):
     # Validate user is a worker
     if request.user.role != 'WORKER':
         logger.warning(
-            f"User {request.user.email} with role {request.user.role} "
+            f"User {request.user.pk} with role {request.user.role} "
             f"attempted to access worker metrics"
         )
         return Response(
@@ -183,7 +183,7 @@ def worker_metrics(request):
     try:
         worker_profile = WorkerProfile.objects.select_related('user').get(user=request.user)
     except WorkerProfile.DoesNotExist:
-        logger.error(f"Worker profile not found for {request.user.email}")
+        logger.error(f"Worker profile not found for user {request.user.pk}")
         return Response(
             {'detail': _('Worker profile not found.')},
             status=status.HTTP_404_NOT_FOUND
@@ -229,7 +229,7 @@ def worker_metrics(request):
         'average_rating': float(worker_profile.average_rating)
     }
     
-    logger.info(f"Metrics generated for worker {request.user.email}")
+    logger.info(f"Metrics generated for worker user {request.user.pk}")
     return Response(metrics_data, status=status.HTTP_200_OK)
 
 
@@ -276,7 +276,7 @@ def completed_orders_without_portfolio(request):
     serializer = CompletedOrderForPortfolioSerializer(orders, many=True)
     
     logger.info(
-        f"Worker {user.email} retrieved {orders.count()} completed orders without portfolio"
+        f"Worker user {user.pk} retrieved {orders.count()} completed orders without portfolio"
     )
     
     return Response(serializer.data, status=status.HTTP_200_OK)

@@ -29,6 +29,8 @@ from typing import Callable
 from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
 
+from core.log_format import without_emails
+
 # Limits in seconds: the ones the first steps had in entrypoint.sh, and those of the steps added later.
 CHECK_S3_SECONDS = 90
 CREATE_SUPERUSER_SECONDS = 60
@@ -183,5 +185,5 @@ class Command(BaseCommand):
             self.stderr.write(f"CommandError: {exc}")
             self.stdout.write(f"WARN: {step.warning}")
         except (Exception, SystemExit):  # noqa: BLE001 - one step must not stop the others
-            self.stderr.write(traceback.format_exc())
+            self.stderr.write(without_emails(traceback.format_exc()))
             self.stdout.write(f"WARN: {step.warning}")

@@ -112,14 +112,14 @@ class AdminDashboardView(APIView):
             serializer = DashboardMetricsSerializer(metrics)
             
             logger.info(
-                f"Dashboard metrics retrieved successfully by admin {request.user.email}"
+                f"Dashboard metrics retrieved successfully by admin user {request.user.pk}"
             )
             
             return Response(serializer.data, status=status.HTTP_200_OK)
             
         except Exception as e:
             logger.error(
-                f"Error generating dashboard metrics for {request.user.email}: {str(e)}",
+                f"Error generating dashboard metrics for user {request.user.pk}: {str(e)}",
                 exc_info=True
             )
             return Response(
