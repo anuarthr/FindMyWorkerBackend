@@ -94,13 +94,26 @@ contenedor, así que el arranque no depende de él.
    se vuelvan a crear en el bucket.
 
 En el plan gratuito de Supabase cada fichero puede pesar hasta 50 MB (consultado el
-2026-12-03); el backend ya limita las fotos del portafolio a 5 MB
-(`users/constants.py`).
+2026-12-03); el backend ya limita cada foto a 5 MB (`users/constants.py`).
+
+Toda foto nueva se guarda derecha y solo con la imagen, sin EXIF ni XMP
+(`users/photos.py`). Para las que ya están en el bucket hay un comando. Como el plan
+gratuito de Render no da terminal, se ejecuta en local con las variables del punto 3:
+
+```bash
+USE_S3=True python manage.py clean_stored_photos            # cuenta las que traen ubicación y no cambia nada
+USE_S3=True python manage.py clean_stored_photos --rewrite  # vuelve a guardar esas, ya limpias
+```
+
+La primera línea que escribe dice sobre qué almacenamiento trabaja. No toca la base de datos
+ni cambia la URL de ninguna foto. Las fotos se sirven con un día de caché
+(`AWS_S3_OBJECT_PARAMETERS`), así que la copia anterior puede tardar hasta un día en dejar de
+verse.
 
 Supabase solo acepta nombres de fichero en ASCII (letras sin tildes ni eñes, cifras y
-unos pocos símbolos) y responde `400 Bad Request` a cualquier otro. Por eso los nombres
-se pasan a ASCII al subirse: `foto_señora.jpg` se guarda como `foto_senora.jpg` (ver
-`core/storage.py`).
+unos pocos símbolos) y responde `400 Bad Request` a cualquier otro. Las fotos que sube la
+gente se guardan con un nombre al azar, que cumple esa regla. A cualquier otro fichero se
+le quitan las tildes del nombre al subirlo (ver `core/storage.py`).
 
 **Con AWS S3:** deja `AWS_S3_ENDPOINT_URL` vacío. El bucket necesita lectura pública de
 los objetos y un usuario IAM con `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject` y

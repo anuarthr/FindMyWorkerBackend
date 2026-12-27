@@ -7,6 +7,8 @@ from decimal import Decimal
 from django.utils import timezone
 from datetime import timedelta
 
+from users.photos import PhotoField
+
 
 class ServiceOrder(models.Model):
     class Status(models.TextChoices):
@@ -346,7 +348,7 @@ class Review(models.Model):
         help_text=_("Mínimo 10 caracteres"),
         verbose_name=_('Comment')
     )
-    image = models.ImageField(
+    image = PhotoField(
         upload_to='reviews/',
         null=True,
         blank=True,
