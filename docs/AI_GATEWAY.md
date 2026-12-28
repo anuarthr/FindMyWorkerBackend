@@ -12,7 +12,7 @@ siguiente. Es la idea de LiteLLM y OmniRoute, hecha dentro de Django porque ning
 dos cabe en el alojamiento gratuito (ver «Por qué no LiteLLM ni OmniRoute en producción»).
 
 ```
-intake/service.py, hiring_agent/gateway.py, knowledge/answers.py
+intake/service.py, hiring_agent/gateway.py, knowledge/answers.py, agreements/answers.py
       |
       v
 ask(ruta, petición, comprobación)          ai_gateway/gateway.py
@@ -87,17 +87,20 @@ Cada función que pregunta a un modelo es una ruta (`routes.py`):
 
 | Ruta | Quién | Modelos | Peticiones en 24 horas |
 |---|---|---|---|
-| `intake` | «Cuéntame qué pasa», una petición por descripción | el titular y los respaldos | las 90 del titular y las 90 de cada respaldo, menos lo que gasten las otras dos |
+| `intake` | «Cuéntame qué pasa», una petición por descripción | el titular y los respaldos | las 90 del titular y las 90 de cada respaldo, menos lo que gasten las demás |
 | `agent` | el agente (`docs/AGENT_API.md`), dos o tres por mensaje | solo el titular, el único medido con él | para cuando el titular lleva 40, de cualquiera de las dos |
 | `knowledge` | la respuesta redactada de la ayuda (`docs/KNOWLEDGE_RAG.md`), una por pregunta nueva | solo `gpt-oss-120b`, el único medido con ella | para cuando ese modelo lleva 40, de cualquiera |
+| `agreements` | «¿qué acordamos?» (`docs/CHAT_AGREEMENTS.md`), una por chat, y otra si hay mensajes nuevos | solo `gpt-oss-120b`, el único medido con ella | para cuando ese modelo lleva 40, de cualquiera |
 
 El libro cuenta las llamadas de cada modelo sin mirar de qué ruta son. Por eso el agente no puede
 gastar más que su parte: «Cuéntame qué pasa» conserva siempre 50 peticiones del titular, y a los
 respaldos el agente no les pregunta. Si «Cuéntame qué pasa» gasta 40 primero, ese día el agente
 contesta con las reglas.
 
-La redacción de la ayuda funciona igual con `gpt-oss-120b`, que es el respaldo de «Cuéntame qué pasa»:
-le deja siempre 50 peticiones del día y, en cada minuto, los tokens de una descripción.
+La redacción de la ayuda y «¿qué acordamos?» funcionan igual con `gpt-oss-120b`, que es el respaldo de
+«Cuéntame qué pasa»: le dejan siempre 50 peticiones del día y, en cada minuto, los tokens de una
+descripción. Sus dos niveles no se suman, porque los dos cuentan las mismas llamadas: si la ayuda gasta 40,
+ese día los chats los leen las reglas.
 
 El minuto del titular sí es de las dos: si el agente llena los 8.000 tokens del titular, «Cuéntame qué pasa»
 pregunta al respaldo. El agente no tiene respaldo, así que espera unos segundos a que vuelva a haber
@@ -116,7 +119,8 @@ puede llamar antes a `wait_for_room()` (`waiting.py`), que vuelve cuando la peti
   otra.
 
 El agente la usa así: cuánto espera y qué gana con eso está en `docs/AGENT_API.md`, «El minuto». La
-redacción de la ayuda espera hasta 20 segundos (`docs/KNOWLEDGE_RAG.md`, «Cuántas respuestas caben»).
+redacción de la ayuda y «¿qué acordamos?» esperan hasta 20 segundos (`docs/KNOWLEDGE_RAG.md`, «Cuántas
+respuestas caben», y `docs/CHAT_AGREEMENTS.md`, «Cuántos chats caben»).
 
 ## Estrategias
 
@@ -168,6 +172,7 @@ petición aún le cabía.
 | `LLM_DAILY_REQUEST_LIMIT`, `LLM_DAILY_TOKEN_QUOTA` | `90`, `200000` | los límites del titular en 24 horas; los de los respaldos están en `catalog.py` |
 | `HIRING_AGENT_DAILY_REQUEST_LIMIT` | `40` | la parte del titular que puede usar el agente; los tokens del día, en la misma proporción |
 | `KNOWLEDGE_DAILY_REQUEST_LIMIT` | `40` | las llamadas a `gpt-oss-120b` en 24 horas con las que se deja de redactar la ayuda |
+| `CHAT_AGREEMENTS_DAILY_REQUEST_LIMIT` | `40` | las llamadas a `gpt-oss-120b` en 24 horas con las que los chats los leen las reglas; con 0, siempre |
 
 `LLM_API_KEY` solo se manda a la dirección de `LLM_BASE_URL`. Un respaldo de otro proveedor
 necesita su propia clave: nunca recibe esta, y sin clave no entra en la ruta.
@@ -280,7 +285,7 @@ Solo lee: no llama a ningún modelo.
 
 | Campo | Qué dice |
 |---|---|
-| `routes[]` | una por función: `intake`, `agent` y `knowledge`. En la del agente, una petición es un paso, no un mensaje: los mensajes están en `AgentTurnLog` |
+| `routes[]` | una por función: `intake`, `agent`, `knowledge` y `agreements`. En la del agente, una petición es un paso, no un mensaje: los mensajes están en `AgentTurnLog` |
 | `routes[].requests` | peticiones del rango: cuántas tuvieron respuesta (`answered`), a la primera (`first_try`) o de un respaldo (`by_fallback`), cuántas fallaron en todos (`failed`) y a cuántas no se pudo preguntar (`turned_away`) |
 | `deployments[].state`, `available_at` | el estado de ahora y, si está parado, cuándo se le podrá volver a preguntar; `no_key` si falta la clave |
 | `deployments[].quota` | lo gastado y el límite, por minuto y en 24 horas, en peticiones y en tokens |

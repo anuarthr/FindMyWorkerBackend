@@ -19,11 +19,12 @@ from .catalog import CATALOG, Deployment, Limits, find
 from .strategies import STRATEGIES
 
 # The features that ask the gateway, in the order of the panel.
-ROUTES = ('intake', 'agent', 'knowledge')
+ROUTES = ('intake', 'agent', 'knowledge', 'agreements')
 
-# The only model whose written answers are measured (docs/KNOWLEDGE_RAG.md). It is also the
-# fallback of the intake, which always has to find room: see knowledge_deployment().
-KNOWLEDGE_MODEL = 'groq:gpt-oss-120b'
+# The only model whose written answers are measured (docs/KNOWLEDGE_RAG.md) and the only one
+# that has read the evaluation chats (docs/CHAT_AGREEMENTS.md). It is also the fallback of the
+# intake, which always has to find room: see _below_the_intake().
+KNOWLEDGE_MODEL = AGREEMENTS_MODEL = 'groq:gpt-oss-120b'
 # What a request of the intake can take from the minute: 1,700 of prompt and 1,024 of answer.
 INTAKE_REQUEST_TOKENS = 2_800
 
@@ -96,23 +97,36 @@ def get_route(name):
 
 
 def _deployments(name):
-    only = {'agent': agent_deployment, 'knowledge': knowledge_deployment}.get(name)
+    only = {
+        'agent': agent_deployment, 'knowledge': knowledge_deployment, 'agreements': agreements_deployment,
+    }.get(name)
     return [only()] if only else configured_deployments()
 
 
 def knowledge_deployment():
+    """The model that writes the answers of the knowledge base."""
+    return _below_the_intake(KNOWLEDGE_MODEL, settings.KNOWLEDGE_DAILY_REQUEST_LIMIT)
+
+
+def agreements_deployment():
+    """The model that reads what was agreed in the chat of an order."""
+    return _below_the_intake(AGREEMENTS_MODEL, settings.CHAT_AGREEMENTS_DAILY_REQUEST_LIMIT)
+
+
+def _below_the_intake(model, requests):
     """
-    The model that writes the answers of the knowledge base, under lower limits than its own.
+    A model under lower limits than its own.
 
     The ledger counts the calls of every feature to a model together, so this is not a
-    share of the quota but a level: once the model has KNOWLEDGE_DAILY_REQUEST_LIMIT
-    calls, whoever made them, the answers stop and the rest of its day is for the intake.
+    share of the quota but a level: once the model has that many calls, whoever made them,
+    the feature stops and the rest of its day is for the intake. Two features at the same
+    level do not add up: between both they leave it the same room.
     """
-    deployment = find(KNOWLEDGE_MODEL)
+    deployment = find(model)
     limits = deployment.limits
     return replace(deployment, limits=replace(
         limits,
-        requests_per_day=min(limits.requests_per_day, settings.KNOWLEDGE_DAILY_REQUEST_LIMIT),
+        requests_per_day=min(limits.requests_per_day, requests),
         tokens_per_minute=limits.tokens_per_minute - INTAKE_REQUEST_TOKENS,
     ))
 
