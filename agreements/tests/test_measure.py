@@ -124,6 +124,8 @@ class RecordedAnswerTests(SimpleTestCase):
         data = claims(
             ('price', {'amounts': [70_000], 'per': 'job', 'messages': [2, 3], 'status': 'agreed'}),
             ('date', {'day': 'el lunes', 'messages': [4], 'status': 'agreed'}),
+            # Lo caído no es un error del modelo: se le pide que lo diga.
+            ('price', {'amounts': [80_000], 'per': 'job', 'messages': [2], 'status': 'dropped'}),
         )
         shown, came = (function({'content': json.dumps(data)}, chat) for function in (as_shown, as_it_came))
         self.assertEqual([(item.status, item.value) for item in shown.items], [('proposed', {'date': '2026-11-16'})])

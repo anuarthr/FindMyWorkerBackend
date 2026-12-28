@@ -171,7 +171,7 @@ def check(data, chat, said=None, known=None):
                 refused.append(Refused(topic, str(why), tuple(line.number for line in cited)))
                 continue
             if item.status == PROPOSED:
-                item = next((other for other in taken if (other.topic, other.value) == (topic, item.value)), item)
+                item = next((other for other in taken if other.value == item.value), item)
             lowered += (status, item.status) == (AGREED, PROPOSED)
             raised += (status, item.status) == (PROPOSED, AGREED)
             items.append(item)

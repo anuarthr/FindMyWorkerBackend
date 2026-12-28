@@ -4,7 +4,8 @@ from datetime import timedelta
 
 from django.test import SimpleTestCase
 
-from agreements.rules import read
+from agreements import messages
+from agreements.rules import answer, read
 from agreements.values import MATERIALS
 
 from .helpers import chat
@@ -225,6 +226,18 @@ class MaterialsTests(SimpleTestCase):
 
     def test_without_materials_leaves_two_ways_open(self):
         self.assertEqual(self.who('t: 90 mil la mano de obra', 'c: Listo'), [])
+
+
+class ShapeTests(SimpleTestCase):
+
+    def test_the_same_shape_that_the_model_is_asked_for(self):
+        conversation = chat('t: Son 80 mil', 'c: Listo. ¿Puede mañana?')
+        said = answer(conversation, messages.read(conversation))
+        self.assertEqual(said, {
+            'price': [{'amounts': [80_000], 'per': 'job', 'said_in': [1], 'accepted_in': [2], 'status': 'agreed'}],
+            'date': [{'day': '2026-11-14', 'said_in': [2], 'accepted_in': [], 'status': 'proposed'}],
+            'time': [], 'materials': [],
+        })
 
 
 class AnyTextTests(SimpleTestCase):
