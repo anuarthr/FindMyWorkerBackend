@@ -152,7 +152,7 @@ La cuota gratuita de Groq es de toda la aplicación, y `gpt-oss-120b` lo compart
 ayuda redactada y el respaldo de «Cuéntame qué pasa».
 
 - **Por minuto, 2 chats seguidos.** De los 8.000 tokens del modelo, esta función puede usar 5.200, y un chat
-  como los inventados aparta 2.304 de mediana y 2.391 como máximo (dev, 2026-12-28): 1.024 son para la
+  como los inventados aparta 2.328 de mediana y 2.416 como máximo (dev, 2026-12-28): 1.024 son para la
   respuesta y lo demás, las instrucciones y el chat. Si solo falta sitio en el minuto, la petición espera
   hasta 20 segundos y después se hace.
 - **Por día, 40 como máximo** (`CHAT_AGREEMENTS_DAILY_REQUEST_LIMIT`). No son 40 suyas: cuentan todas las

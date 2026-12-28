@@ -102,9 +102,9 @@
   "requests_a_day": 40,
   "in_a_minute": 2,
   "reserved": {
-   "median": 2303.5,
-   "most": 2391,
-   "all": 46194
+   "median": 2328.0,
+   "most": 2416,
+   "all": 46688
   }
  }
 }

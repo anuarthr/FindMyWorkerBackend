@@ -144,6 +144,13 @@ class CheckTests(SimpleTestCase):
                 item, = check(claim('date', messages, day='mañana'), conversation).items
                 self.assertEqual(item.value, {'date': expected})
 
+    def test_the_number_of_a_day(self):
+        """Quien copia «14» de «voy el 14» dice un día; quien lo copia de «son 14 puntos», no"""
+        item, = check(claim('date', [1, 2], day='14'), chat('t: Voy el 14', 'c: Listo')).items
+        self.assertEqual((item.status, item.value), ('agreed', {'date': '2026-11-14'}))
+        reading = check(claim('date', [1, 2], day='14'), chat('t: Son 14 puntos', 'c: Listo'))
+        self.assertEqual((reading.items, [refused.rule for refused in reading.refused]), ((), ['value_not_in_messages']))
+
     def test_one_bad_datum_does_not_take_the_others_down(self):
         reading = check(claims(
             ('price', {'amounts': [50_000], 'per': 'job', 'messages': [4, 5], 'status': 'agreed'}),
