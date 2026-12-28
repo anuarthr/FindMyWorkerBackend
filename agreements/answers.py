@@ -124,7 +124,7 @@ def _ask_the_model(chat):
     # There is no other model to ask, and two or three chats fill the minute of the whole app.
     until = timezone.now() + timedelta(seconds=WAIT_SECONDS + route.attempt_timeout)
     wait_for_room(route, reserved_tokens(body), until)
-    reading = ask(route, body, lambda payload: read_answer(payload, chat)).value
+    reading = ask(route, body, lambda payload: read_answer(payload, chat, rules.read(chat))).value
     cache.set(key, asdict(reading), ANSWER_TTL)
     return reading, MODEL
 
@@ -138,10 +138,10 @@ def _switched_off():
 
 
 def _from_the_cache(kept):
-    return Reading(
-        items=tuple(Item(**item) for item in kept['items']), refused=tuple(Refused(**item) for item in kept['refused']),
-        lowered=kept['lowered'],
-    )
+    return Reading(**{
+        **kept, 'items': tuple(Item(**item) for item in kept['items']),
+        'refused': tuple(Refused(**item) for item in kept['refused']),
+    })
 
 
 def _topics(reading, status):

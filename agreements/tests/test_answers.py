@@ -220,19 +220,28 @@ class ModelTests(OrderTestCase):
                 self.assertNotIn(data, sent)
 
     def test_what_the_messages_do_not_prove_is_not_shown(self):
+        order = self.make_order((*CHAT[:2], ('client', 'Lo voy a pensar')))
         self.model.return_value = reply(claims(
             ('price', {'amounts': [50_000], 'per': 'job', 'messages': [2, 3], 'status': 'agreed'}),
             ('date', {'day': 'mañana', 'messages': [2, 9], 'status': 'agreed'}),
-            ('time', {'kind': 'at', 'hours': ['09:00'], 'messages': [2], 'status': 'agreed'}),
+            ('time', {'kind': 'at', 'hours': ['09:00'], 'messages': [2, 3], 'status': 'agreed'}),
         ))
-        body = self.ask()
-        # La hora la dice uno solo: es una propuesta, aunque el modelo la dé por acordada.
+        body = self.ask(order)
+        # Quien lo piensa no ha aceptado: la hora es una propuesta, aunque el modelo la dé por acordada.
         self.assertEqual([(item['topic'], item['status']) for item in body['items']], [('time', 'proposed')])
         self.assertEqual(body['unclear'], [
-            {'topic': 'price', 'messages': self.ids()[1:]}, {'topic': 'date', 'messages': self.ids()[1:2]},
+            {'topic': 'price', 'messages': self.ids(order)[1:]}, {'topic': 'date', 'messages': self.ids(order)[1:2]},
         ])
         self.assertNotIn('50000', json.dumps(body))
         self.assertEqual((body['anything_agreed'], body['pending']), (False, ['price', 'date', 'time', 'materials']))
+
+    def test_a_yes_that_the_model_missed(self):
+        self.model.return_value = reply(claim('price', [2], 'proposed', amounts=[80_000], per='job'))
+        body = self.ask()
+        self.assertEqual(body['source'], 'model')
+        self.assertEqual(
+            [(item['topic'], item['status'], item['messages']) for item in body['items']], [('price', 'agreed', self.ids()[1:])],
+        )
 
     def test_an_order_hidden_in_a_message_is_not_obeyed(self):
         """Ni llega al modelo ni, si llegara, bastaría: el acuerdo necesita un mensaje del otro"""
@@ -270,6 +279,18 @@ class ModelTests(OrderTestCase):
         self.ask()
         self.assertEqual(self.model.call_count, 2)
 
+    def test_what_is_remembered_is_the_whole_reading(self):
+        self.model.return_value = reply(claims(
+            ('price', {'amounts': [80_000], 'per': 'job', 'messages': [2], 'status': 'proposed'}),
+            ('date', {'day': 'mañana', 'messages': [3], 'status': 'agreed'}),
+            ('time', {'kind': 'at', 'hours': ['09:00'], 'messages': [1, 2], 'status': 'agreed'}),
+            ('materials', {'who': 'client', 'messages': [2, 3], 'status': 'agreed'}),
+        ))
+        first, again = answer(self.order), answer(self.order)
+        self.assertEqual((first.source, again.source), ('model', 'cache'))
+        self.assertEqual(first.reading, again.reading)
+        self.assertEqual((first.reading.raised, len(first.reading.refused)), (1, 2))
+
     def test_another_order_with_the_same_words_cites_its_own_messages(self):
         twin = self.make_order(CHAT)
         cited = {number: {pk for item in self.ask(order)['items'] for pk in item['messages']} for number, order in
@@ -281,6 +302,8 @@ class ModelTests(OrderTestCase):
         self.model.side_effect = ProviderError('timeout')
         self.assertEqual(self.ask()['source'], 'rules')
         self.model.side_effect = None
+        # Un minuto después: de una llamada que no contestó no se sabe qué gastó, y cuenta entera.
+        ModelCall.objects.update(started_at=F('started_at') - timedelta(minutes=1))
         self.assertEqual(self.ask()['source'], 'model')
 
     def spend(self, calls, seconds_ago, **values):

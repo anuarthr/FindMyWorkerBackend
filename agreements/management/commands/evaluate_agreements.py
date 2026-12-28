@@ -10,7 +10,8 @@ Measures «¿qué acordamos?» on the invented chats of agreements/eval.
 
 --ask makes one call for each chat without a recorded answer, up to --limit, and saves each
 answer as soon as it arrives: run it again to go on where it stopped. It stops when the
-provider says that only --leave requests are left for the day, or asks for a long wait. It
+provider says that only --leave requests are left for the day, or asks for a long wait. With
+--only d03 d05 it asks about those chats, to try a change without spending a whole round. It
 does not go through the gateway, whose ledger is in the database of the app.
 """
 import json
@@ -24,7 +25,7 @@ from agreements.eval.dataset import SPLITS, load_chats
 from agreements.eval.measure import (
     ANSWERS_FILE, baseline_file, conversation_of, differences, figures, fingerprint, read_json, write_json,
 )
-from agreements.reading import VERSION, request_body
+from agreements.reading import request_body
 from ai_gateway.catalog import find
 from ai_gateway.client import ProviderError, post_chat, usage
 from ai_gateway.routes import AGREEMENTS_MODEL
@@ -44,6 +45,7 @@ class Command(BaseCommand):
         parser.add_argument('--pause', type=float, default=22, help='seconds between calls')
         parser.add_argument('--leave', type=int, default=30, help='requests of the day that are not touched')
         parser.add_argument('--limit', type=int, default=20, help='most calls of this run')
+        parser.add_argument('--only', nargs='+', metavar='CHAT', help='ask only about these chats')
 
     def handle(self, *args, **options):
         if options['ask']:
@@ -61,10 +63,12 @@ class Command(BaseCommand):
             raise CommandError('LLM_API_KEY is empty: --ask needs the key of the provider.')
         deployment = find(AGREEMENTS_MODEL)
         recorded = read_json(ANSWERS_FILE)
-        if recorded.get('version') != VERSION:
-            recorded = {'model': deployment.model, 'version': VERSION, 'items': {}}
+        if recorded.get('model') != deployment.model:
+            recorded = {'model': deployment.model, 'items': {}}
         calls = 0
         for chat in load_chats(options['split']):
+            if options['only'] and chat.id not in options['only']:
+                continue
             body = request_body(conversation_of(chat))
             if recorded['items'].get(chat.id, {}).get('fingerprint') == fingerprint(body):
                 continue

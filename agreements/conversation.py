@@ -25,8 +25,8 @@ from .values import CALENDAR_WORDS
 CLIENT, WORKER = 'client', 'worker'
 
 # With the instructions and the answer, it is what fits in the minute that the gateway leaves
-# to this feature (tests/test_reading.py): some 80 messages of the size of the invented ones.
-MAX_CHAT_CHARS = 9_000
+# to this feature (tests/test_reading.py): some 110 messages of the size of the invented ones.
+MAX_CHAT_CHARS = 7_500
 # A message can have 5,000 characters, and one alone should not push the others out.
 MAX_MESSAGE_CHARS = 1_000
 # «M112 trabajador: ""» and its line break, and the day above the first message of each one.

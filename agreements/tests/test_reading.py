@@ -30,7 +30,18 @@ def claim(topic, messages, status='agreed', **value):
 
 
 def claims(*items):
-    return {topic: [item for name, item in items if name == topic] for topic in TOPICS}
+    """Con varios. Cada uno dice messages, y aquí se reparten en las dos listas que da el modelo"""
+    return {topic: [in_two_lists(item) for name, item in items if name == topic] for topic in TOPICS}
+
+
+def in_two_lists(item):
+    """Lo acordado lo acepta el último mensaje; lo propuesto, ninguno"""
+    if not isinstance(item, dict) or 'messages' not in item:
+        return item
+    messages = item['messages']
+    last = len(messages) - (item['status'] == 'agreed')
+    others = {name: field for name, field in item.items() if name != 'messages'}
+    return {**others, 'said_in': messages[:last], 'accepted_in': messages[last:]}
 
 
 def price(pesos, messages, status='agreed', per='job'):
@@ -63,6 +74,8 @@ class RequestTests(SimpleTestCase):
                 # Lo que exige el modo estricto: todas las claves, y ninguna de más.
                 self.assertEqual(item['required'], list(item['properties']))
                 self.assertFalse(item['additionalProperties'])
+                # Antes de decir en qué quedó, dónde se dijo y dónde lo aceptó el otro.
+                self.assertEqual(item['required'][-3:], ['said_in', 'accepted_in', 'status'])
 
     @override_settings(CHAT_AGREEMENTS_DAILY_REQUEST_LIMIT=40)
     def test_the_longest_chat_fits_in_the_minute(self):
@@ -105,10 +118,10 @@ class CheckTests(SimpleTestCase):
 
     def test_its_figures_are_in_the_messages_it_cites(self):
         for data in (
-            price(75_000, [4, 5]), price(70, [4, 5]),
+            price(75_000, [4, 5]), price(75, [4, 5]), price(7, [4, 5]), price(0, [4, 5]), price(-70, [4, 5]),
             # Está en el chat, pero no en los mensajes citados.
             price(70_000, [2, 3]),
-            claim('price', [2, 4, 5], amounts=[70_000, 80_000], per='job'),
+            claim('price', [2, 4, 5], amounts=[70_000, 80_000], per='job'), claim('price', [4, 5], amounts=[], per='job'),
             claim('date', [4, 5], day='domingo'), claim('date', [4, 5], day='la otra semana'), claim('date', [2, 5], day='sábado'),
             claim('time', [4, 5], kind='at', hours=['09:00']), claim('time', [4, 5], kind='after', hours=['08:00']),
             claim('time', [4, 5], kind='at', hours=['a las 8']), claim('time', [4, 5], kind='at', hours=[]),
@@ -117,6 +130,13 @@ class CheckTests(SimpleTestCase):
         ):
             with self.subTest(data=data):
                 self.assertEqual(self.refused(data), ['value_not_in_messages'])
+
+    def test_an_amount_copied_as_the_chat_writes_it(self):
+        """«En 70 se lo hago» son 70.000, también si el modelo escribe 70"""
+        item, = check(price(70, [4, 5]), chat(*HAGGLED)).items
+        self.assertEqual((item.status, item.value), ('agreed', {'amounts': [70_000], 'per': 'job'}))
+        item, = check(claim('price', [1, 2], amounts=[60, 80_000], per='job'), chat('t: Entre 60 y 80 mil', 'c: Listo')).items
+        self.assertEqual(item.value['amounts'], [60_000, 80_000])
 
     def test_a_value_that_is_turned_down_is_not_said(self):
         written = ('t: ¿Puede a las 8?', 'c: A las 8 no puedo')
@@ -209,6 +229,36 @@ class BothSidesTests(SimpleTestCase):
         self.assertEqual([(item.status, item.side) for item in reading.items], [('agreed', 'worker')])
 
 
+class KnownWordsTests(SimpleTestCase):
+    """Si el modelo no vio un «ok», las reglas sí: lo que las dos leen y el otro aceptó es un acuerdo"""
+
+    WRITTEN = ('t: Voy mañana a las 10', 'c: Ok', 't: Serían 90 mil', 'c: Lo pienso')
+
+    def read(self, data, *written):
+        conversation = chat(*(written or self.WRITTEN))
+        reading = check(data, conversation, known=read(conversation))
+        return [(item.topic, item.status, item.side, item.messages) for item in reading.items], reading.lowered, reading.raised
+
+    def test_a_proposal_that_was_taken(self):
+        for messages, status, raised in (([1], 'proposed', 1), ([1], 'agreed', 0), ([1, 2], 'agreed', 0)):
+            with self.subTest(messages=messages, status=status):
+                self.assertEqual(
+                    self.read(claim('date', messages, status, day='mañana')), ([('date', 'agreed', 'worker', (1, 2))], 0, raised),
+                )
+
+    def test_a_proposal_that_was_not(self):
+        self.assertEqual(self.read(price(90_000, [3], 'proposed')), ([('price', 'proposed', 'worker', (3,))], 0, 0))
+        self.assertEqual(self.read(price(90_000, [3, 4])), ([('price', 'proposed', 'worker', (3, 4))], 1, 0))
+
+    def test_another_value_of_the_same_topic(self):
+        written = ('t: Voy mañana', 'c: Ok', 'c: ¿Y el lunes?')
+        self.assertEqual(self.read(claim('date', [3], 'proposed', day='lunes'), *written)[0], [('date', 'proposed', 'client', (3,))])
+
+    def test_what_the_model_does_not_say_is_not_added(self):
+        """Las reglas solo confirman lo que el modelo leyó"""
+        self.assertEqual(self.read(claims()), ([], 0, 0))
+
+
 class MaterialsTests(SimpleTestCase):
 
     def who(self, who, *written, messages=(1, 2)):
@@ -230,6 +280,15 @@ class MaterialsTests(SimpleTestCase):
 
 class WhatStandsTests(SimpleTestCase):
 
+    def test_what_was_dropped_is_forgotten(self):
+        """El modelo lista también lo que se cayó, y ni se enseña ni cuenta como algo que no se pudo probar"""
+        reading = check(claims(*(
+            ('price', {'amounts': [pesos], 'per': 'job', 'messages': messages, 'status': status})
+            for pesos, messages, status in ((80_000, [2], 'dropped'), (99_000, [42], 'dropped'), (70_000, [4, 5], 'agreed'))
+        )), chat(*HAGGLED))
+        self.assertEqual([item.value['amounts'] for item in reading.items], [[70_000]])
+        self.assertEqual((reading.refused, reading.lowered), ((), 0))
+
     def standing(self, written, *items):
         reading = check(claims(*items), chat(*written))
         self.assertEqual(reading.refused, ())
@@ -245,6 +304,15 @@ class WhatStandsTests(SimpleTestCase):
                 (70_000, [5], 'proposed'),
             )),
         ), [('agreed', [90_000], 'job'), ('proposed', [70_000], 'job')])
+
+    def test_one_yes_is_not_for_two_prices(self):
+        """Quien lista todo el regateo puede dar por aceptados dos precios con el mismo «Listo»"""
+        for messages in ([2, 5], [2, 4, 5]):
+            with self.subTest(messages=messages):
+                self.assertEqual(self.standing(
+                    HAGGLED, ('price', {'amounts': [80_000], 'per': 'job', 'messages': messages, 'status': 'agreed'}),
+                    ('price', {'amounts': [70_000], 'per': 'job', 'messages': [4, 5], 'status': 'agreed'}),
+                ), [('agreed', [70_000], 'job')])
 
     def test_an_offer_answered_with_another_does_not_stand(self):
         self.assertEqual(self.standing(
@@ -281,18 +349,27 @@ class WhatStandsTests(SimpleTestCase):
             with self.subTest(change=change):
                 self.assertEqual(self.two_days(*first, f't: {change}', 'c: Dale'), ['2026-11-19'])
 
+    def test_one_yes_can_be_for_two_visits(self):
+        days = [('date', {'day': day, 'messages': [number, 3], 'status': 'agreed'}) for day, number in (('sábado', 1), ('lunes', 2))]
+        for second, expected in (
+            ('Y el lunes empiezo', [('agreed', '2026-11-14'), ('agreed', '2026-11-16')]), ('Mejor el lunes', [('agreed', '2026-11-16')]),
+        ):
+            with self.subTest(second=second):
+                self.assertEqual(self.standing(('t: Voy el sábado a mirar', f't: {second}', 'c: Listo'), *days), expected)
+
 
 class ShapeTests(SimpleTestCase):
 
     def test_an_answer_with_another_shape_is_thrown_away(self):
-        good = {'amounts': [70_000], 'per': 'job', 'messages': [4, 5], 'status': 'agreed'}
+        good = {'amounts': [70_000], 'per': 'job', 'said_in': [4], 'accepted_in': [5], 'status': 'agreed'}
         for data in (
             None, [], 'sí', {}, {'price': []}, {**claims(), 'date': None}, claims(('price', 'texto')), claims(('price', None)),
             *(claims(('price', {**good, **change})) for change in (
-                {'status': 'maybe'}, {'status': None}, {'messages': None}, {'messages': ['M4']}, {'messages': [True]},
-                {'messages': [[4]]}, {'amounts': []}, {'amounts': 70_000}, {'amounts': ['70 mil']}, {'amounts': [70_000.5]},
-                {'per': 'week'}, {'per': ['job']},
+                *({name: numbers} for name in ('said_in', 'accepted_in') for numbers in (None, 4, 'M4', ['M4'], [True], [[4]])),
+                {'amounts': 70_000}, {'amounts': ['70 mil']}, {'amounts': [70_000.5]},
+                {'per': 'week'}, {'per': ['job']}, {'status': 'maybe'}, {'status': None}, {'status': ['agreed']},
             )),
+            *(claims(('price', {name: field for name, field in good.items() if name != left_out})) for left_out in good),
             claim('date', [4], day=None), claim('date', [4]), claim('time', [4], kind='noon', hours=[]),
             claim('time', [4], kind='at', hours='08:00'), claim('time', [4], kind='at', hours=[8]), claim('time', [4], kind=[], hours=[]),
             claim('materials', [4], who='nobody'), claim('materials', [4], who=['client']),
@@ -307,10 +384,10 @@ class ShapeTests(SimpleTestCase):
         def payload(content):
             return {'choices': [{'message': {'content': content}}]}
 
-        reading = read_answer(payload(json.dumps(price(70_000, [4, 5]))), chat(*HAGGLED))
+        reading = read_answer(payload(json.dumps(price(70_000, [4, 5]))), chat(*HAGGLED), known=None)
         self.assertEqual(reading.items[0].value, {'amounts': [70_000], 'per': 'job'})
         with self.assertRaises(ProviderError) as error:
-            read_answer(payload('{"price": ['), chat(*HAGGLED))
+            read_answer(payload('{"price": ['), chat(*HAGGLED), known=None)
         self.assertEqual(error.exception.reason, 'bad_response')
 
 

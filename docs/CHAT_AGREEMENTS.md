@@ -78,21 +78,29 @@ mensajes de la orden ─> sin órdenes para el modelo ni datos personales ─> �
 | El modelo y su cupo | `ai_gateway/routes.py`, ruta `agreements` |
 | Los chats inventados, las marcas y la medición | `agreements/eval/`, `evaluate_agreements` |
 
-Se leen los 200 mensajes más recientes, y de ellos los que caben en 9.000 caracteres, empezando por el
-último: lo que vale es lo que se aceptó al final. La respuesta dice cuántos leyó y cuántos hay.
+Se leen los 200 mensajes más recientes, y de ellos los que caben en 7.500 caracteres, empezando por el
+último: lo que vale es lo que se aceptó al final. Son unos 110 mensajes como los de los chats inventados. La
+respuesta dice cuántos leyó y cuántos hay.
 
 ### Lo que comprueba el código
 
-Reglas y modelo contestan con la misma forma, y las dos respuestas pasan por aquí. Cada dato:
+Reglas y modelo contestan con la misma forma, y las dos respuestas pasan por aquí. De cada dato dicen en qué
+mensajes está, en cuáles lo acepta el otro y en qué quedó: acordado, propuesto o caído. Lo caído (un precio
+rechazado, un día que se movió) se descarta: el modelo lo lista porque, si se le pide solo lo que sigue en pie,
+se calla propuestas que lo están. Lo demás se comprueba. Cada dato:
 
 - **cita al menos un mensaje, y solo mensajes de ese chat;**
 - **está escrito en lo que cita**: la cifra, en número o en letra («80», «ochenta», «80k»); la hora; o el
   día. El modelo no calcula fechas: copia las palabras («mañana», «el otro viernes») y el código las
-  cuenta desde la fecha del mensaje;
+  cuenta desde la fecha del mensaje. Si copia un precio como lo dice la gente, «90», el código lee 90.000:
+  aquí nada se cobra por debajo de mil pesos;
 - si es un precio por hora, por día, por metro o por unidad, los mensajes lo dicen;
 - **para ser un acuerdo**, cita un mensaje que lo dice y otro posterior de la otra persona que no lo
   rechace («hoy no puedo»), no lo aplace («le aviso») ni conteste con otra cifra u otro día. Si no, sale
-  como propuesto, que es lo que los mensajes sí prueban.
+  como propuesto, que es lo que los mensajes sí prueban;
+- y al revés: **si el modelo lo deja como propuesto y las reglas leyeron ese mismo dato y vieron que el otro
+  lo aceptaba, sale como acordado.** El modelo se salta a veces un «ok». Las reglas solo confirman lo que él
+  leyó: no añaden datos suyos.
 
 Lo que no pasa no se enseña: la API dice sobre qué tema era y en qué mensajes mirar, sin el valor. Los
 demás datos sí salen, porque un precio que no se puede probar no dice nada en contra del día.

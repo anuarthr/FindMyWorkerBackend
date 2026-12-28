@@ -20,7 +20,7 @@ from ai_gateway.tokens import reserved_tokens
 
 from .. import rules
 from ..conversation import Message, prepare
-from ..reading import AGREED, PROPOSED, Item, Reading, check, request_body, shape
+from ..reading import AGREED, DROPPED, PROPOSED, Item, Reading, check, request_body, shape
 from ..values import DATE, TOPICS, days, plain
 from .dataset import DATA_DIR, load_chats
 
@@ -57,23 +57,24 @@ def fingerprint(body):
 # --- Who reads ---------------------------------------------------------------------------------
 
 def readings(split):
-    """{who reads: {chat id: Reading}}, with the model only if every chat of the split is recorded."""
+    """{who reads: {chat id: Reading}}. The model, only of the chats whose answer is recorded."""
     chats = {chat.id: conversation_of(chat) for chat in load_chats(split)}
     found = {RULES: {key: rules.read(chat) for key, chat in chats.items()}}
     recorded = read_json(ANSWERS_FILE).get('items', {})
-    if set(chats) <= set(recorded):
-        for key, chat in chats.items():
-            if recorded[key]['fingerprint'] != fingerprint(request_body(chat)):
-                raise ValueError(f'{key}: the recorded answer is for another request')
-        found[MODEL] = {key: as_shown(recorded[key], chat) for key, chat in chats.items()}
-        found[UNCHECKED] = {key: as_it_came(recorded[key], chat) for key, chat in chats.items()}
+    asked = {key: chat for key, chat in chats.items() if key in recorded}
+    for key, chat in asked.items():
+        if recorded[key]['fingerprint'] != fingerprint(request_body(chat)):
+            raise ValueError(f'{key}: the recorded answer is for another request')
+    if asked:
+        found[MODEL] = {key: as_shown(recorded[key], chat) for key, chat in asked.items()}
+        found[UNCHECKED] = {key: as_it_came(recorded[key], chat) for key, chat in asked.items()}
     return found
 
 
 def as_shown(item, chat):
     """What the app does with a recorded answer: the rules read the chat if it does not have the right shape."""
     try:
-        return check(json.loads(item['content']), chat)
+        return check(json.loads(item['content']), chat, known=rules.read(chat))
     except (ValueError, ProviderError):
         return rules.read(chat)
 
@@ -82,7 +83,8 @@ def as_it_came(item, chat):
     """The same answer without the checks, to tell what they change."""
     try:
         data = json.loads(item['content'])
-        items = [Item(topic, *shape(topic, entry)[:2], '', shape(topic, entry)[2]) for topic in TOPICS for entry in data[topic]]
+        found = [(topic, *shape(topic, entry)) for topic in TOPICS for entry in data[topic]]
+        items = [Item(topic, status, value, '', numbers) for topic, status, value, numbers in found if status != DROPPED]
     except (ValueError, KeyError, TypeError, ProviderError):
         return Reading(())
     return Reading(tuple(
@@ -115,10 +117,12 @@ def figures(split):
 def score(chats, read):
     """
     An agreement is right with the topic and the value that are marked. One with another value
-    counts twice: as made up, and the one that was marked as missed.
+    counts twice: as made up, and the one that was marked as missed. Only the chats that the
+    reader has read count, and the table says how many they are.
     """
+    chats = [chat for chat in chats if chat.id in read]
     whole, topics, kinds = Counter(), {topic: Counter() for topic in TOPICS}, {}
-    refused, lowered, cited, silent, clean = Counter(), 0, 0, Counter(), 0
+    refused, status, cited, silent, clean = Counter(), Counter(), 0, Counter(), 0
     for chat in chats:
         items = read[chat.id].items
         agreed = _compare(chat.agreed, [item for item in items if item.status == AGREED])
@@ -134,15 +138,16 @@ def score(chats, read):
         silent.update({'chats': not chat.agreed, 'right': not chat.agreed and not (agreed['made_up'])})
         clean += not (agreed['made_up'] or agreed['missed'])
         refused.update(each.rule for each in read[chat.id].refused)
-        lowered += read[chat.id].lowered
+        status.update(lowered=read[chat.id].lowered, raised=read[chat.id].raised)
     return {
+        'chats': len(chats),
         'agreed': _three(whole, 'agreed '), 'cited_right': cited,
         'proposed': _three(whole, 'proposed '),
         'chats_all_right': clean,
         'nothing_agreed': {'chats': silent['chats'], 'said_so': silent['right']},
         'by_topic': {topic: _three(counts) for topic, counts in topics.items()},
         'by_kind': {kind: _three(counts) for kind, counts in sorted(kinds.items())},
-        'left_out': dict(sorted(refused.items())), 'lowered': lowered,
+        'left_out': dict(sorted(refused.items())), **status,
     }
 
 
@@ -171,7 +176,7 @@ def differences(split):
     """What each reader says that is not marked, and the other way round, one line for each."""
     chats = load_chats(split)
     for who, read in readings(split).items():
-        for chat in chats:
+        for chat in (chat for chat in chats if chat.id in read):
             for status, marks in ((AGREED, chat.agreed), (PROPOSED, chat.proposed)):
                 compared = _compare(marks, [item for item in read[chat.id].items if item.status == status])
                 for name in ('made_up', 'missed'):

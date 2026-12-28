@@ -61,13 +61,13 @@ class _Topic:
 
     def __init__(self, name):
         self.name = name
-        self.agreed, self.cited = [], []
+        self.agreed, self.cited = [], {}
         self.offer = None
 
     def hear(self, line, said):
         values, asked = self._offered(said)
         if self.name in said.calls_off and not said.offered(DATE) and not said.offered(TIME):
-            self.agreed, self.cited, self.offer = [], [], None
+            self.agreed, self.cited, self.offer = [], {}, None
         theirs = self.offer if self.offer and self.offer.side != line.side else None
         if self.name == PRICE and len(values) > 1:
             # «100 mil es mucho, le doy 80 mil» repeats the price on the table to offer another one...
@@ -95,11 +95,10 @@ class _Topic:
             self.offer = _Offer(values, line.side, [line.number], said.turn, asked, either)
 
     def answer(self):
-        found = [{**_as_model(value), 'messages': self.cited, 'status': AGREED} for value in self.agreed]
+        found = [{**_as_model(value), **self.cited, 'status': AGREED} for value in self.agreed]
         if self.offer:
-            found += [
-                {**_as_model(value), 'messages': self.offer.cited, 'status': PROPOSED} for value in self.offer.values
-            ]
+            cited = {'said_in': self.offer.cited, 'accepted_in': []}
+            found += [{**_as_model(value), **cited, 'status': PROPOSED} for value in self.offer.values]
         return found
 
     def _answer(self, line, said, theirs):
@@ -120,7 +119,7 @@ class _Topic:
             self._agree(theirs.values, theirs, line)
 
     def _agree(self, values, offer, line):
-        self.agreed, self.cited, self.offer = list(values), [*offer.cited, line.number], None
+        self.agreed, self.cited, self.offer = list(values), {'said_in': offer.cited, 'accepted_in': [line.number]}, None
 
     def _offered(self, said):
         """The values that the message puts on the table, and whether it asks."""

@@ -1,6 +1,7 @@
 """La medida cuenta bien, y pedir respuestas al modelo no gasta más de lo que se le dice (sin red ni base)."""
 import json
 import tempfile
+from dataclasses import replace
 from datetime import datetime, timedelta
 from io import StringIO
 from pathlib import Path
@@ -11,10 +12,12 @@ from django.test import SimpleTestCase, override_settings
 
 from agreements.eval.dataset import EvalChat, EvalMessage, Mark, load_chats
 from agreements.eval.measure import (
-    as_it_came, as_shown, conversation_of, fingerprint, personal_data, read_json, score,
+    as_it_came, as_shown, conversation_of, figures, fingerprint, personal_data, read_json, score, write_json,
 )
-from agreements.reading import VERSION, Item, Reading, Refused, request_body
+from agreements.reading import Item, Reading, Refused, request_body
+from ai_gateway.catalog import find
 from ai_gateway.client import ProviderError, Reply
+from ai_gateway.routes import AGREEMENTS_MODEL
 
 from .test_reading import claim, claims, price
 
@@ -79,12 +82,42 @@ class ScoreTests(SimpleTestCase):
         found = self.score(('price', 'agreed', EIGHTY, (1, 2)), chat=silent)
         self.assertEqual(found['nothing_agreed'], {'chats': 1, 'said_so': 0})
 
+    def test_only_the_chats_that_were_read_count(self):
+        """Un chat sin respuesta grabada no es un chat en el que el modelo calló"""
+        found = score([CHAT, replace(CHAT, id='x02')], {CHAT.id: Reading(())})
+        self.assertEqual((found['chats'], found['agreed']['missed']), (1, 1))
+
     def test_what_the_checks_stopped(self):
-        found = self.score(refused=(Refused('time', 'value_not_in_messages', (2,)),) * 2, lowered=1)
-        self.assertEqual((found['left_out'], found['lowered']), ({'value_not_in_messages': 2}, 1))
+        found = self.score(refused=(Refused('time', 'value_not_in_messages', (2,)),) * 2, lowered=1, raised=3)
+        self.assertEqual((found['left_out'], found['lowered'], found['raised']), ({'value_not_in_messages': 2}, 1, 3))
 
 
 class RecordedAnswerTests(SimpleTestCase):
+
+    def figures(self, fingerprint):
+        """La tabla de dev con una sola respuesta grabada, la de su primer chat"""
+        first = load_chats('dev')[0]
+        answer = {
+            'fingerprint': fingerprint(request_body(conversation_of(first))), 'content': json.dumps(claims()),
+            'prompt_tokens': 1_300, 'completion_tokens': 200, 'latency_ms': 900,
+        }
+        with tempfile.TemporaryDirectory() as folder:
+            file = Path(folder) / 'answers.json'
+            write_json(file, {'items': {first.id: answer}})
+            with patch('agreements.eval.measure.ANSWERS_FILE', file):
+                return figures('dev')
+
+    @override_settings(CHAT_AGREEMENTS_DAILY_REQUEST_LIMIT=40)
+    def test_the_model_counts_in_the_chats_that_it_was_asked_about(self):
+        table = self.figures(fingerprint)
+        self.assertEqual({who: read['chats'] for who, read in table['readers'].items()}, {
+            'rules': 20, 'model': 1, 'model without the checks': 1,
+        })
+        self.assertEqual(table['quota']['spent'], {'median': 1_500, 'most': 1_500, 'all': 1_500})
+
+    def test_an_answer_to_another_request_does_not_count(self):
+        with self.assertRaisesRegex(ValueError, 'd01'):
+            self.figures(lambda body: 'otra')
 
     def test_with_the_checks_and_without_them(self):
         chat = conversation_of(CHAT)
@@ -151,9 +184,23 @@ class AskTests(SimpleTestCase):
         self.assertEqual(self.ask(), 17)
         self.assertEqual(self.ask(), 0)
         recorded = read_json(self.file)
-        self.assertEqual((recorded['version'], len(recorded['items'])), (VERSION, 20))
+        self.assertEqual((recorded['model'], len(recorded['items'])), (find(AGREEMENTS_MODEL).model, 20))
         first = load_chats('dev')[0]
         self.assertEqual(recorded['items'][first.id]['fingerprint'], fingerprint(request_body(conversation_of(first))))
+
+    def test_what_was_answered_to_something_else_is_asked_again(self):
+        """Otra petición, o la misma a otro modelo"""
+        self.ask()
+        recorded = read_json(self.file)
+        recorded['items']['d03']['fingerprint'] = 'otra'
+        write_json(self.file, recorded)
+        self.assertEqual(self.ask(), 1)
+        write_json(self.file, {**recorded, 'model': 'otro'})
+        self.assertEqual(self.ask(), 20)
+
+    def test_only_some_chats(self):
+        self.assertEqual(self.ask('--only', 'd05', 'd03'), 2)
+        self.assertEqual(list(read_json(self.file)['items']), ['d03', 'd05'])
 
     def test_the_other_half_only_when_asked(self):
         self.ask('--split=test', '--limit=1')

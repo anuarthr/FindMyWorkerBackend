@@ -191,9 +191,9 @@ class FeatureTests(APITestCase):
         ):
             Message.objects.create(service_order=order, sender=person, content=text)
         answer = says(text=json.dumps({
-            'price': [{'amounts': [80_000], 'per': 'job', 'messages': [2, 3], 'status': 'agreed'}],
-            'date': [{'day': 'mañana', 'messages': [4], 'status': 'agreed'}],
-            'time': [{'kind': 'at', 'hours': [f'{MARK} {NUMBER}'], 'messages': [2, 3], 'status': 'agreed'}],
+            'price': [{'amounts': [80_000], 'per': 'job', 'said_in': [2], 'accepted_in': [3], 'status': 'agreed'}],
+            'date': [{'day': 'mañana', 'said_in': [4], 'accepted_in': [], 'status': 'agreed'}],
+            'time': [{'kind': 'at', 'hours': [f'{MARK} {NUMBER}'], 'said_in': [2], 'accepted_in': [3], 'status': 'agreed'}],
             'materials': [],
         }))
         failed = ProviderError('http_error', f'{MARK} no existe', status=400)

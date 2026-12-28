@@ -53,7 +53,9 @@ esta guía:
 - **Cuota:** los tokens que se apartan y los que se gastan por chat.
 
 Hay tres lectores: `rules`, las reglas; `model`, el modelo como lo enseña la app, con las comprobaciones; y
-`model without the checks`, la misma respuesta sin ellas, para saber qué cambian.
+`model without the checks`, la misma respuesta sin ellas, para saber qué cambian. `lowered` cuenta los acuerdos
+del modelo que el código baja a propuesta, y `raised`, los que sube porque las reglas vieron el sí. De cada
+lector cuentan los chats que ha leído, y la tabla dice cuántos son.
 
 ## Cómo se repite
 
@@ -68,7 +70,8 @@ LLM_API_KEY=<clave> python manage.py evaluate_agreements --ask  # pregunta al mo
   `agreements/tests/test_quality.py` la calcula otra vez en la CI y falla si algo cambia.
 - `--ask` hace una petición por chat sin respuesta grabada, 20 como máximo en cada vuelta, con 22 segundos
   entre una y otra, y para cuando a la cuenta le quedan 30 del día. Gasta la misma cuota gratuita que la app.
-  Las respuestas se guardan como llegan en `data/answers.json`.
+  Las respuestas se guardan como llegan en `data/answers.json`. Con `--only d03 d05` pregunta solo por esos
+  chats: sirve para probar un cambio sin gastar una vuelta entera.
 - Una respuesta grabada solo vale para la petición exacta con la que se hizo. Si cambian las instrucciones,
   el tapado o la forma de escribir el chat, hay que pedir otra.
 - `--split test` se usa una vez, con todo lo demás cerrado.
