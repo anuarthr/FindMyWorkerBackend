@@ -28,7 +28,7 @@ ANSWERS_FILE = DATA_DIR / 'answers.json'
 # The published figures of each split. tests/test_quality.py works them out again.
 BASELINES = Path(__file__).resolve().parent
 
-RULES, MODEL, UNCHECKED = 'rules', 'model', 'model without the checks'
+RULES, MODEL, UNAIDED, UNCHECKED = 'rules', 'model', 'model without the rules', 'model without the checks'
 
 
 def conversation_of(chat):
@@ -67,16 +67,22 @@ def readings(split):
             raise ValueError(f'{key}: the recorded answer is for another request')
     if asked:
         found[MODEL] = {key: as_shown(recorded[key], chat) for key, chat in asked.items()}
+        found[UNAIDED] = {key: as_shown(recorded[key], chat, aided=False) for key, chat in asked.items()}
         found[UNCHECKED] = {key: as_it_came(recorded[key], chat) for key, chat in asked.items()}
     return found
 
 
-def as_shown(item, chat):
-    """What the app does with a recorded answer: the rules read the chat if it does not have the right shape."""
+def as_shown(item, chat, aided=True):
+    """
+    What the app does with a recorded answer: the rules confirm what it left as proposed, and read
+    the chat if it does not have the right shape. aided=False, the same checks without the rules,
+    tells how much of the result is theirs.
+    """
+    known = rules.read(chat) if aided else None
     try:
-        return check(json.loads(item['content']), chat, known=rules.read(chat))
+        return check(json.loads(item['content']), chat, known=known)
     except (ValueError, ProviderError):
-        return rules.read(chat)
+        return known or Reading(())
 
 
 def as_it_came(item, chat):
@@ -136,7 +142,7 @@ def score(chats, read):
                 kinds.setdefault(kind, Counter())[name] += len(found)
         cited += sum(_cites(mark, item, chat) for mark, item in agreed['right'])
         silent.update({'chats': not chat.agreed, 'right': not chat.agreed and not (agreed['made_up'])})
-        clean += not (agreed['made_up'] or agreed['missed'])
+        clean += not any(found[name] for found in (agreed, proposed) for name in ('made_up', 'missed'))
         refused.update(each.rule for each in read[chat.id].refused)
         status.update(lowered=read[chat.id].lowered, raised=read[chat.id].raised)
     return {

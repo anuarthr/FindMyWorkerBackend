@@ -68,6 +68,13 @@ class ScoreTests(SimpleTestCase):
         self.assertEqual((found['agreed']['missed'], found['agreed']['made_up']), (1, 1))
         self.assertEqual((found['proposed']['missed'], found['proposed']['made_up']), (1, 1))
 
+    def test_a_proposal_is_a_mistake_too(self):
+        right = [('price', 'agreed', EIGHTY, (2, 3)), ('date', 'proposed', {'date': '2026-11-16'}, (4,))]
+        extra = ('date', 'proposed', {'date': '2026-11-17'}, (4,))
+        for items, clean in ((right, 1), (right[:1], 0), ([*right, extra], 0)):
+            with self.subTest(items=items):
+                self.assertEqual(self.score(*items)['chats_all_right'], clean)
+
     def test_a_citation_is_right_with_the_marked_messages_and_the_two_people(self):
         for messages, right in (((2, 3), 1), ((1, 2, 3), 0), ((2,), 0), ((3, 4), 0)):
             with self.subTest(messages=messages):
@@ -111,7 +118,7 @@ class RecordedAnswerTests(SimpleTestCase):
     def test_the_model_counts_in_the_chats_that_it_was_asked_about(self):
         table = self.figures(fingerprint)
         self.assertEqual({who: read['chats'] for who, read in table['readers'].items()}, {
-            'rules': 20, 'model': 1, 'model without the checks': 1,
+            'rules': 20, 'model': 1, 'model without the rules': 1, 'model without the checks': 1,
         })
         self.assertEqual(table['quota']['spent'], {'median': 1_500, 'most': 1_500, 'all': 1_500})
 
@@ -133,11 +140,26 @@ class RecordedAnswerTests(SimpleTestCase):
             ('agreed', {'amounts': [70_000], 'per': 'job'}), ('agreed', {'date': '2026-11-16'}),
         ])
 
+    def test_what_the_rules_add(self):
+        """El modelo se saltó el «Listo» del precio, y del día citó a una sola persona"""
+        chat = conversation_of(eval_chat('t: 80 mil. ¿Le sirve el lunes?', 'c: Listo'))
+        answer = {'content': json.dumps(claims(
+            ('price', {'amounts': [80_000], 'per': 'job', 'messages': [1], 'status': 'proposed'}),
+            ('date', {'day': 'el lunes', 'messages': [1], 'status': 'agreed'}),
+        ))}
+        for aided, status, messages in ((True, 'agreed', (1, 2)), (False, 'proposed', (1,))):
+            with self.subTest(aided=aided):
+                items = as_shown(answer, chat, aided=aided).items
+                self.assertEqual([(item.topic, item.status, item.messages) for item in items], [
+                    ('price', status, messages), ('date', status, messages),
+                ])
+
     def test_an_answer_without_the_right_shape_leaves_the_chat_to_the_rules(self):
         chat = conversation_of(CHAT)
         for content in ('', '{"price": [', '{"price": []}', json.dumps(claim('price', [2], amounts='80 mil', per='job'))):
             with self.subTest(content=content):
                 self.assertEqual([item.topic for item in as_shown({'content': content}, chat).items], ['price', 'date'])
+                self.assertEqual(as_shown({'content': content}, chat, aided=False).items, ())
                 self.assertEqual(as_it_came({'content': content}, chat).items, ())
 
 

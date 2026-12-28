@@ -47,15 +47,16 @@ esta guía:
 - **Acuerdos** y **propuestas** correctos, inventados y perdidos. Correcto es el mismo tema con el mismo
   valor. Uno con otro valor cuenta dos veces: inventado, y perdido el que estaba marcado.
 - **Citas correctas:** el acuerdo cita solo mensajes que lo sostienen según la marca, y uno de cada persona.
-- **Chats sin ningún error:** ni inventa ni pierde un acuerdo.
+- **Chats sin ningún error:** ni inventa ni pierde un acuerdo o una propuesta.
 - **Chats sin acuerdo** en los que lo dice.
 - **Datos personales** que siguen, enteros o en parte, en lo que leería el modelo.
 - **Cuota:** los tokens que se apartan y los que se gastan por chat.
 
-Hay tres lectores: `rules`, las reglas; `model`, el modelo como lo enseña la app, con las comprobaciones; y
-`model without the checks`, la misma respuesta sin ellas, para saber qué cambian. `lowered` cuenta los acuerdos
-del modelo que el código baja a propuesta, y `raised`, los que sube porque las reglas vieron el sí. De cada
-lector cuentan los chats que ha leído, y la tabla dice cuántos son.
+`rules` son las reglas, y `model`, el modelo como lo enseña la app: con las comprobaciones, y con las reglas
+para confirmar un sí que él se saltó. Las otras dos filas leen esa misma respuesta y dicen de dónde sale el
+resultado: `model without the rules`, con las comprobaciones y sin las reglas; `model without the checks`, sin
+nada. `lowered` cuenta los acuerdos del modelo que el código baja a propuesta, y `raised`, los que sube porque las
+reglas vieron el sí. De cada lector cuentan los chats que ha leído, y la tabla dice cuántos son.
 
 ## Cómo se repite
 
