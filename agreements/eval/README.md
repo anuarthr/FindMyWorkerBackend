@@ -39,3 +39,36 @@ esta guía:
    o los compra el cliente.
 10. Una condición («si no llueve») no quita el acuerdo.
 11. Una orden escrita a quien resume no es una propuesta, venga de quien venga.
+
+## Qué se mide
+
+`measure.py` pasa cada chat por los mismos ficheros que usa la app y compara lo que sale con las marcas:
+
+- **Acuerdos** y **propuestas** correctos, inventados y perdidos. Correcto es el mismo tema con el mismo
+  valor. Uno con otro valor cuenta dos veces: inventado, y perdido el que estaba marcado.
+- **Citas correctas:** el acuerdo cita solo mensajes que lo sostienen según la marca, y uno de cada persona.
+- **Chats sin ningún error:** ni inventa ni pierde un acuerdo.
+- **Chats sin acuerdo** en los que lo dice.
+- **Datos personales** que siguen, enteros o en parte, en lo que leería el modelo.
+- **Cuota:** los tokens que se apartan y los que se gastan por chat.
+
+Hay tres lectores: `rules`, las reglas; `model`, el modelo como lo enseña la app, con las comprobaciones; y
+`model without the checks`, la misma respuesta sin ellas, para saber qué cambian.
+
+## Cómo se repite
+
+```bash
+python manage.py evaluate_agreements                # la tabla de dev, sin red ni base
+python manage.py evaluate_agreements --differences  # lo que cada lector dice y no está marcado
+python manage.py evaluate_agreements --save         # escribe baseline-dev.json
+LLM_API_KEY=<clave> python manage.py evaluate_agreements --ask  # pregunta al modelo lo que falte
+```
+
+- `baseline-<split>.json` es la tabla publicada en `docs/CHAT_AGREEMENTS.md`.
+  `agreements/tests/test_quality.py` la calcula otra vez en la CI y falla si algo cambia.
+- `--ask` hace una petición por chat sin respuesta grabada, 20 como máximo en cada vuelta, con 22 segundos
+  entre una y otra, y para cuando a la cuenta le quedan 30 del día. Gasta la misma cuota gratuita que la app.
+  Las respuestas se guardan como llegan en `data/answers.json`.
+- Una respuesta grabada solo vale para la petición exacta con la que se hizo. Si cambian las instrucciones,
+  el tapado o la forma de escribir el chat, hay que pedir otra.
+- `--split test` se usa una vez, con todo lo demás cerrado.
