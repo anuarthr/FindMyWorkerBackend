@@ -10,16 +10,22 @@ import json
 
 from django.test import SimpleTestCase, override_settings
 
-from agreements.eval.dataset import SPLITS
-from agreements.eval.measure import baseline_file, figures, read_json
+from agreements.eval.dataset import SPLITS, load_chats
+from agreements.eval.measure import ANSWERS_FILE, baseline_file, figures, read_json
+from ai_gateway.catalog import find
+from ai_gateway.routes import AGREEMENTS_MODEL
 
 
 @override_settings(CHAT_AGREEMENTS_DAILY_REQUEST_LIMIT=40)
 class QualityTests(SimpleTestCase):
 
     def test_the_figures_are_the_published_ones(self):
-        published = {split: read_json(baseline_file(split)) for split in SPLITS if baseline_file(split).exists()}
-        self.assertIn('dev', published)
-        for split, table in published.items():
+        for split in SPLITS:
             with self.subTest(split=split):
-                self.assertEqual(json.loads(json.dumps(figures(split))), table)
+                self.assertEqual(json.loads(json.dumps(figures(split))), read_json(baseline_file(split)))
+
+    def test_the_answers_are_of_the_model_that_the_app_asks(self):
+        recorded = read_json(ANSWERS_FILE)
+        self.assertEqual(recorded['model'], find(AGREEMENTS_MODEL).model)
+        # De test, todas: es la cifra que se publica.
+        self.assertLessEqual({chat.id for chat in load_chats('test')}, set(recorded['items']))
