@@ -75,4 +75,5 @@ LLM_API_KEY=<clave> python manage.py evaluate_agreements --ask  # pregunta al mo
   chats: sirve para probar un cambio sin gastar una vuelta entera.
 - Una respuesta grabada solo vale para la petición exacta con la que se hizo. Si cambian las instrucciones,
   el tapado o la forma de escribir el chat, hay que pedir otra.
-- `--split test` se usa una vez, con todo lo demás cerrado.
+- `--split test` se usa una vez, con todo lo demás cerrado. Se usó el 2026-12-28 y sus fallos ya se han leído: el
+  próximo cambio de las reglas, las comprobaciones o las instrucciones necesita chats nuevos para su cifra final.
