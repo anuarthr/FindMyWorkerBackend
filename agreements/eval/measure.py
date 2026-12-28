@@ -1,5 +1,5 @@
 """
-How well a chat is read, by the rules and by the model, against what a person marked:
+How well a chat is read, by the rules and by the model, against what is marked in it:
 agreements right, made up and missed, whether each one cites its messages, and how much
 personal data is left in what the model reads.
 

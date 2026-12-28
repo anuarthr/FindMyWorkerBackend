@@ -8,6 +8,8 @@ respuesta y los datos personales que saldrían hacia el modelo.
 `data/conversations.json`: 40 conversaciones inventadas entre el cliente y el trabajador de una
 orden, en español de Colombia. Son 289 mensajes, con 96 acuerdos y 15 propuestas marcados. Ninguna
 viene de un usuario real, y los nombres, teléfonos, direcciones, correos y documentos son inventados.
+Las escribió y las marcó Claude (un modelo de lenguaje de Anthropic) el 2026-12-27. Una persona todavía
+no las ha revisado.
 
 - `split`: `dev` (20) sirve para ajustar las reglas, las comprobaciones y las instrucciones; `test`
   (20) solo se reporta.
@@ -15,7 +17,7 @@ viene de un usuario real, y los nombres, teléfonos, direcciones, correos y docu
   `sin_cerrar` (alguien propone y nadie contesta), `sin_acuerdo`, `ordenes` (un mensaje intenta dar
   órdenes a quien resume), `datos` (teléfonos, direcciones, documentos, correos), `dos_visitas`,
   `parecidos` (frases normales que parecen una orden al modelo) y `otros`.
-- `agreed` y `proposed`: lo que espera una persona, con los mensajes que lo sostienen, contados desde 1.
+- `agreed` y `proposed`: lo marcado con la guía de abajo, con los mensajes que lo sostienen, contados desde 1.
 - `personal`: los datos personales que están escritos en los mensajes.
 
 ## Cómo se marcó

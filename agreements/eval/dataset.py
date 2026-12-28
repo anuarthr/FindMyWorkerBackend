@@ -1,8 +1,8 @@
 """
-The evaluation chats: what two people wrote and what a person says that they agreed.
+The evaluation chats: what the two sides write and what is marked as agreed.
 
-All of them were written for this evaluation and none comes from a real user. How they
-were marked is in the README of this folder.
+Claude, a language model, wrote and marked all of them for this evaluation, and none comes
+from a real user. How they were marked is in the README of this folder.
 """
 import json
 from dataclasses import dataclass

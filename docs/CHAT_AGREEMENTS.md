@@ -33,11 +33,13 @@ trabajador, no de lo que se diga en el chat: el resumen ayuda a recordar y no ob
 
 ## Resultados
 
-40 chats inventados en español de Colombia, 289 mensajes, con 96 acuerdos y 15 propuestas marcados antes de
-escribir las reglas y las instrucciones del modelo. La mitad (dev) sirve para ajustar. La otra (test) es solo para
-la cifra final: se leyó una vez, el 2026-12-28, con las reglas, las comprobaciones y las instrucciones ya cerradas.
+40 chats en español de Colombia, 289 mensajes, con 96 acuerdos y 15 propuestas. **Los inventó y los marcó Claude (un
+modelo de lenguaje de Anthropic) el 2026-12-27, no personas**, y una persona todavía no los ha revisado. Se marcaron
+antes de escribir las reglas y las instrucciones del modelo. La mitad (dev) sirve para ajustar. La otra (test) es
+solo para la cifra final: se leyó una vez, el 2026-12-28, con las reglas, las comprobaciones y las instrucciones ya
+cerradas.
 
-**La cifra final: test, 20 chats, 145 mensajes, 49 acuerdos y 8 propuestas (2026-12-28).**
+**La cifra final: test, 20 chats inventados por Claude, 145 mensajes, 49 acuerdos y 8 propuestas (2026-12-28).**
 
 | Quién lee | Acuerdos correctos, de 49 | Inventados | Perdidos | Citas correctas | Propuestas correctas, de 8 | Propuestas de más | Chats sin ningún error, de 20 |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -115,8 +117,8 @@ anteriores no están en el repositorio, así que la CI no repite sus cifras.
 ### Lo que estas cifras no demuestran
 
 - **Que el modelo gane a las reglas.** Con la misma ventaja harían falta unos 50 chats para poder asegurarlo.
-- **Cómo leerá un chat de verdad.** Los chats, las marcas, las reglas y las instrucciones los escribió la misma mano,
-  y un chat real trae más faltas, audios, fotos y temas mezclados.
+- **Cómo leerá un chat de verdad.** Los chats, las marcas, las reglas y las instrucciones los escribió Claude, así
+  que las cifras dicen si se coincide con esas marcas. Un chat real trae más faltas, audios, fotos y temas mezclados.
 - **Que conteste siempre lo mismo.** Cada chat se preguntó una vez, y el modelo puede cambiar de respuesta.
 
 ## Qué cuenta como acuerdo
