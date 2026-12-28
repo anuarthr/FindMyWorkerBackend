@@ -71,6 +71,14 @@ Los 2 acuerdos inventados y los 3 perdidos del modelo en test, como lo enseña l
 - «Un millón cien... bueno, qué le vamos a hacer, hágalo»: el código lee 1.000.000 en esa repetición, cree que
   contesta con otro precio y deja el acuerdo en propuesta.
 
+Las reglas, que son las que leen si nadie enciende el modelo, inventan 4:
+
+- Los $400.000 y los materiales de ese mismo «Bueno, entonces lo dejo para enero».
+- $1.000.000 en vez de $1.100.000, por esa misma repetición.
+- Una hora, «en la noche», de «Ahora en la noche se las mando»: hablaba de unas fotos.
+
+De los 7 que pierden, 4 salen como propuestas: ven lo que se dijo y no el sí, como en «a las 7», «Bien».
+
 Los inventados citan sus mensajes, y al leerlos se ve el error: para eso está la cita. No se han corregido, porque
 ajustar con test lo deja sin valor. Quien cambie las reglas, las comprobaciones o las instrucciones necesita chats
 nuevos para la siguiente cifra final.
