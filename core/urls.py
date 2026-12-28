@@ -43,6 +43,7 @@ urlpatterns = [
     path('api/users/', include('users.urls')),
     path('api/workers/me/', ManageWorkerProfileView.as_view(), name='worker_profile'),
     path('api/orders/', include('orders.urls')),
+    path('api/orders/', include('agreements.urls')),
     # «Cuéntame qué pasa» (IA-02): a description in, a structured request out
     path('api/intake/', include('intake.urls')),
     # El agente de contratación (IA-04): conversa y propone, y nunca crea una orden

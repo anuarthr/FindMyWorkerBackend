@@ -36,7 +36,7 @@ HTTP_STATUS = 'http.response.status_code'
 ERROR = 'error.type'
 
 # The whole answer.
-FEATURE = 'findmyworker.feature'  # what was used: intake, agent or knowledge
+FEATURE = 'findmyworker.feature'  # what was used: intake, agent, knowledge or agreements
 SOURCE = 'findmyworker.source'  # who answered: model, cache, rules, guard or search
 OUTCOME = 'findmyworker.outcome'
 REASON = 'findmyworker.reason'  # why the model did not answer
@@ -79,6 +79,16 @@ CITED = 'findmyworker.knowledge.cited'  # the ones the answer rests on
 ENOUGH = 'findmyworker.knowledge.enough'  # the search alone would have shown them
 MODE = 'findmyworker.knowledge.mode'  # words or hybrid
 
+# agreements. What a chat says is not here: only about which topics, and how much of it was read.
+MESSAGES_READ = 'findmyworker.agreements.messages_read'
+MESSAGES_TOTAL = 'findmyworker.agreements.messages_total'
+MASKED = 'findmyworker.agreements.masked'  # pieces of personal data hidden before anyone reads them
+STRIPPED = 'findmyworker.agreements.messages_stripped'  # messages with orders for the model
+AGREED = 'findmyworker.agreements.agreed'  # price, date, time, materials
+PROPOSED = 'findmyworker.agreements.proposed'
+LEFT_OUT = 'findmyworker.agreements.left_out'  # which rule broke each item that is not shown
+LOWERED = 'findmyworker.agreements.lowered'  # items said to be agreed that only one of them says
+
 MAX_CODE = 80
 MAX_ITEMS = 10
 
@@ -112,10 +122,12 @@ KINDS = {
     ), _code),
     **dict.fromkeys((
         MAX_TOKENS, TEMPERATURE, INPUT_TOKENS, OUTPUT_TOKENS, REASONING_TOKENS, TOP_K, HTTP_STATUS, ATTEMPT,
-        REDACTIONS, BLOCKED, TURN, MINIMUM, CLEARED, NOTED,
+        REDACTIONS, BLOCKED, TURN, MINIMUM, CLEARED, NOTED, MESSAGES_READ, MESSAGES_TOTAL, MASKED, STRIPPED, LOWERED,
     ), _number),
     **dict.fromkeys((AGENT_ROOT, IN_SCOPE, ASKS, NOTICE, ENOUGH), _flag),
-    **dict.fromkeys((FINISH_REASONS, STATES, TRADES, MEETS, PASSAGES, CITED), _several(_code)),
+    **dict.fromkeys((
+        FINISH_REASONS, STATES, TRADES, MEETS, PASSAGES, CITED, AGREED, PROPOSED, LEFT_OUT,
+    ), _several(_code)),
     WORKERS: _several(_number),
     REASONS_KEPT: _several(_flag),
 }
