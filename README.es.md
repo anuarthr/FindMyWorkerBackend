@@ -53,19 +53,20 @@ Todo lo que se puede medir sin llamar a un modelo se volvió a medir el 2026-12-
 | **[Servidor MCP](docs/MCP_SERVER.md)**<br>Cinco herramientas para un asistente de IA: buscar, leer un perfil o sus reseñas, seguir una orden y pedir un servicio, cuando la persona lo confirma | **15 tareas de prueba** pasan en CI, cada una con su llamada ya escrita | Que un modelo elegiría esas llamadas. Solo se ha probado con el cliente del SDK oficial, no con un asistente de escritorio |
 
 ```mermaid
-flowchart LR
+%%{init: {"flowchart": {"rankSpacing": 28, "nodeSpacing": 40, "wrappingWidth": 420}}}%%
+flowchart TB
     web["Web"] --> api["API (Django)"]
-    desk["Asistente de IA"] --> mcp["Servidor MCP"] --> api
+    mcp["Servidor MCP, para asistentes de IA"] --> api
+    api --> ai["Cuéntame qué pasa · Asistente para contratar<br/>Ayuda con fuentes · ¿Qué acordamos?"]
     api --> search["Búsqueda"]
-    api --> ai["Cuéntame qué pasa<br/>Asistente para contratar<br/>Ayuda con fuentes<br/>¿Qué acordamos?"]
-    ai -->|"las herramientas del asistente"| search
+    api --- db[("PostgreSQL: PostGIS, pgvector, conversaciones,<br/>llamadas a modelos y trazas")]
     ai --> filters["Filtros"] --> gateway["Pasarela de modelos"]
-    gateway --> models["gpt-oss-20b y<br/>gpt-oss-120b, en Groq"]
-    models --> checks["Comprobaciones del código:<br/>personas, cifras, citas"]
-    checks -->|"lo que pasa"| answer["Respuesta"]
-    gateway -.->|"ningún modelo puede contestar"| rules["Reglas o<br/>pasajes literales"]
-    rules --> answer
-    api --- db[("PostgreSQL: PostGIS, pgvector,<br/>conversaciones, llamadas a modelos, trazas")]
+    ai -->|"las herramientas del asistente"| search
+    gateway -.->|"ningún modelo puede contestar"| rules["Reglas o pasajes literales"]
+    gateway --> models["gpt-oss-20b y gpt-oss-120b, en Groq"]
+    models --> checks["Comprobaciones del código:<br/>personas, cifras y citas"]
+    rules --> answer["Respuesta"]
+    checks -->|"lo que las supera"| answer
 ```
 
 - **El código comprueba lo que puede de lo que escribe un modelo, antes de que alguien lo vea**: que los trabajadores salieron de una búsqueda, que las cifras cuadran con los datos y que las reseñas, los mensajes o los pasajes existen. El significado no lo comprueba: el error de la primera imagen pasó. Lo que falla se deja fuera, vuelve al modelo o deja paso a las reglas, según la función.

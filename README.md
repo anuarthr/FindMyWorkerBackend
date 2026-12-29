@@ -53,19 +53,20 @@ Everything that can be measured without calling a model was measured again on 20
 | **[MCP server](docs/MCP_SERVER.md)**<br>Five tools for an AI assistant: search, read a profile or its reviews, follow an order and ask for a service, once the person confirms | **15 test tasks** pass in CI, each with its call already written | That a model would choose those calls. It has only been tried with the client of the official SDK, not with a desktop assistant |
 
 ```mermaid
-flowchart LR
+%%{init: {"flowchart": {"rankSpacing": 28, "nodeSpacing": 40, "wrappingWidth": 420}}}%%
+flowchart TB
     web["Web app"] --> api["API (Django)"]
-    desk["AI assistant"] --> mcp["MCP server"] --> api
+    mcp["MCP server, for AI assistants"] --> api
+    api --> ai["Tell me what's wrong · Hiring assistant<br/>Help with sources · What did we agree on?"]
     api --> search["Search"]
-    api --> ai["Tell me what's wrong<br/>Hiring assistant<br/>Help with sources<br/>What did we agree on?"]
-    ai -->|"the assistant's tools"| search
+    api --- db[("PostgreSQL: PostGIS, pgvector, conversations,<br/>model calls and traces")]
     ai --> filters["Filters"] --> gateway["Model gateway"]
-    gateway --> models["gpt-oss-20b and<br/>gpt-oss-120b, on Groq"]
-    models --> checks["Checks in the code:<br/>people, figures, quotes"]
-    checks -->|"what passes"| answer["Answer"]
-    gateway -.->|"no model can answer"| rules["Rules or<br/>literal passages"]
-    rules --> answer
-    api --- db[("PostgreSQL: PostGIS, pgvector,<br/>conversations, model calls, traces")]
+    ai -->|"the assistant's tools"| search
+    gateway -.->|"no model can answer"| rules["Rules or literal passages"]
+    gateway --> models["gpt-oss-20b and gpt-oss-120b, on Groq"]
+    models --> checks["Checks in the code:<br/>people, figures and quotes"]
+    rules --> answer["Answer"]
+    checks -->|"what passes them"| answer
 ```
 
 - **The code checks what it can of what a model writes, before anyone sees it**: that the workers came out of a search, that the figures match the data, and that the reviews, messages or passages exist. It does not check the meaning: the mistake in the first picture got through. What fails is left out, goes back to the model or gives way to the rules, depending on the feature.
