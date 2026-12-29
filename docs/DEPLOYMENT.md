@@ -203,10 +203,10 @@ variables de entorno manualmente.
 ```bash
 # Crear superusuario (en un plan con Shell; en el gratuito lo hace el arranque, ver Notas)
 python manage.py createsuperuser
-
-# (Opcional) Cargar datos de prueba y entrenar el modelo
-python manage.py train_recommendation_model
 ```
+
+Los datos de ejemplo y el índice de búsqueda no necesitan ningún paso: el arranque siembra los primeros
+y entrena el segundo (ver Notas).
 
 ### Sesiones y mantenimiento
 

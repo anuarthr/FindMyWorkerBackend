@@ -200,7 +200,7 @@ worker.explanation = " - ".join(explanation_parts) or "Recomendado por filtros"
 
 ### Decisión
 
-El endpoint `/api/users/recommendation-health/` usa status `"ready"` en lugar de `"healthy"` cuando el modelo está entrenado y funcional.
+El endpoint `/api/users/workers/recommendation-health/` usa status `"ready"` en lugar de `"healthy"` cuando el modelo está entrenado y funcional.
 
 ### Mapeo
 
@@ -260,3 +260,32 @@ if not model_trained:
 - `docs/FRONTEND_API_SPEC.md` - Sección 1 (Health endpoint)
 
 ---
+
+## Códigos del proyecto
+
+Los comentarios y los documentos nombran algunas partes del proyecto con un código. `HU` son las historias de usuario del principio e `IA`, lo que vino después con IA. Los dos números que faltan, IA-07 e IA-09, son ideas que no se han hecho.
+
+| Código | Qué es | Dónde se explica |
+|---|---|---|
+| HU1 | Explorar trabajadores con filtros | [FRONTEND_API_SPEC.md](FRONTEND_API_SPEC.md#31-listar-trabajadores) |
+| HU2 | Búsqueda semántica | [RECOMMENDATION_ARCHITECTURE.md](RECOMMENDATION_ARCHITECTURE.md) |
+| HU2.1 | Que la web entienda las respuestas de esa búsqueda | TD-001, TD-002 y TD-003, en este documento |
+| HU3 | Mapa de trabajadores (GeoDjango) | [FRONTEND_API_SPEC.md](FRONTEND_API_SPEC.md#31-listar-trabajadores) |
+| HU4 | Portafolio visual | [FRONTEND_API_SPEC.md](FRONTEND_API_SPEC.md#4-portafolio-visual) |
+| HU5 | Contratación con pago simulado | [FRONTEND_API_SPEC.md](FRONTEND_API_SPEC.md#6-órdenes-de-servicio) |
+| HU6 | Chat en tiempo real | [FRONTEND_API_SPEC.md](FRONTEND_API_SPEC.md#10-websockets) |
+| HU7 | Reseñas y calificación | [FRONTEND_API_SPEC.md](FRONTEND_API_SPEC.md#9-reseñas) |
+| HU8 | Tablero de administración | `users/views/admin_views.py` |
+| IA-01 | Evaluación de la búsqueda | [users/search_eval/README.md](../users/search_eval/README.md) |
+| IA-02 | «Cuéntame qué pasa» | [PROBLEM_INTAKE.md](PROBLEM_INTAKE.md) |
+| IA-03 | Servidor MCP | [MCP_SERVER.md](MCP_SERVER.md) |
+| IA-04 | Asistente para contratar | [HIRING_AGENT.md](HIRING_AGENT.md) y [AGENT_API.md](AGENT_API.md) |
+| IA-05 | «¿Qué acordamos?» | [CHAT_AGREEMENTS.md](CHAT_AGREEMENTS.md) |
+| IA-06 | Reseñas por aspectos | [orders/review_aspects/README.md](../orders/review_aspects/README.md) |
+| IA-08 | Clasificador de oficios | [intake/classifier/README.md](../intake/classifier/README.md) |
+| IA-10 | Filtros de datos personales y de órdenes dirigidas al modelo | [PROBLEM_INTAKE.md](PROBLEM_INTAKE.md#privacidad) |
+| IA-11 | Panel de calidad de la IA | [PROBLEM_INTAKE.md](PROBLEM_INTAKE.md#panel-de-calidad-ia-11) |
+| IA-12 | Pasarela de modelos | [AI_GATEWAY.md](AI_GATEWAY.md) |
+| IA-13 | Preguntas con fuentes (RAG) | [KNOWLEDGE_RAG.md](KNOWLEDGE_RAG.md) |
+| IA-14 | Memoria del agente | [AGENT_MEMORY.md](AGENT_MEMORY.md) |
+| IA-15 | Trazas de la IA | [AI_TRACES.md](AI_TRACES.md) |

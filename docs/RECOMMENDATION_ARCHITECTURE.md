@@ -10,16 +10,16 @@
 
 ## 📋 Tabla de Contenidos
 
-1. [Resumen Ejecutivo](#resumen-ejecutivo)
-2. [🌍 Soporte Multiidioma](#soporte-multiidioma)
-3. [Decisiones Arquitectónicas](#decisiones-arquitectónicas)
-4. [Fundamentos Teóricos](#fundamentos-teóricos)
-5. [Implementación Técnica](#implementación-técnica)
-6. [Estrategias de Ranking](#estrategias-de-ranking)
-7. [Evaluación y Métricas](#evaluación-y-métricas)
-8. [Optimizaciones de Performance](#optimizaciones-de-performance)
-9. [Trabajo Futuro](#trabajo-futuro)
-10. [Referencias](#referencias)
+- [1. Resumen Ejecutivo](#1-resumen-ejecutivo)
+- [2. Soporte Multiidioma](#2--soporte-multiidioma)
+- [3. Decisiones Arquitectónicas](#3-decisiones-arquitectónicas)
+- [3. Fundamentos Teóricos](#3-fundamentos-teóricos)
+- [4. Implementación Técnica](#4-implementación-técnica)
+- [5. Estrategias de Ranking](#5-estrategias-de-ranking)
+- [6. Evaluación y Métricas](#6-evaluación-y-métricas)
+- [7. Optimizaciones de Performance](#7-optimizaciones-de-performance)
+- [8. Trabajo Futuro](#8-trabajo-futuro)
+- [9. Referencias](#9-referencias)
 
 ---
 
@@ -72,8 +72,6 @@ GET /api/users/workers/recommend/?query=plumber+urgente+leak
 **Inglés:**
 - `plumber` → plumbing, pipes, drainage, waterworks
 - `urgent` → emergency, asap, immediate, quick
-
-📚 **Ver documentación completa:** [MULTILANGUAGE_AI_SEARCH.md](./MULTILANGUAGE_AI_SEARCH.md)
 
 ---
 
@@ -526,6 +524,12 @@ THROTTLE_RATES = {
 ```
 
 **Justificación:** Prevenir abuso sin impactar usuarios legítimos.
+
+### 7.4 Operación
+
+- **El índice se entrena solo**: el servidor lo hace al arrancar (`core/asgi.py`), y guardar el perfil de un trabajador lo borra (`users/signals.py`), así que la búsqueda siguiente lo vuelve a entrenar. No hace falta programarlo.
+- **`python manage.py train_recommendation_model`** solo sirve con `USE_REDIS=True`, y con `--force` si ya hay un índice guardado. Sin Redis, cada proceso tiene su propia memoria: lo que entrena el comando se pierde al terminar.
+- **`python manage.py validate_corpus --detailed`** dice cuántos trabajadores tienen la biografía vacía o con menos de 50 caracteres, y muestra los cinco primeros de cada grupo. Con `--fix-empty` escribe una básica en el perfil de quien no tiene ninguna. Sin Redis, la búsqueda no la ve hasta que el servidor vuelve a entrenar el índice: al arrancar, cuando alguien guarda un perfil de trabajador o a las 24 horas.
 
 ---
 
