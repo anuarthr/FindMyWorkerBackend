@@ -8,6 +8,7 @@ Cubre:
 - El cliente no edita ni borra horas del trabajador
 - Revocar una aprobación baja el precio
 - Con la orden cerrada, aprobar horas responde 400 (antes respondía 500)
+- Las horas de una orden solo las ven y las registran sus participantes
 - La fecha de las horas se valida con la fecha local de Bogotá
 """
 from datetime import timedelta
@@ -184,6 +185,49 @@ class WorkHoursIntegrityTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         log.refresh_from_db()
         self.assertFalse(log.approved_by_client)
+
+    # --- quién entra --------------------------------------------------------------
+
+    def test_only_the_participants_reach_the_hours_of_an_order(self):
+        self._accept()
+        log = self._log(2)
+        other_client = User.objects.create_user(
+            email='otra@test.com', password='password123', role='CLIENT'
+        )
+        other_worker = User.objects.create_user(
+            email='otro@test.com', password='password123', role='WORKER'
+        )
+        list_url = f'/api/orders/{self.order.id}/work-hours/'
+        body = {'service_order': self.order.id, 'date': self.today.isoformat(), 'hours': '4'}
+
+        for user in (self.client_user, self.worker_user):
+            with self.subTest(participant=user.role):
+                self.client.force_authenticate(user=user)
+                self.assertContains(self.client.get(list_url), f'"id":{log.id},')
+                self.assertContains(self.client.get(self._hours_url(log)), f'"id":{log.id},')
+
+        for user in (other_client, other_worker):
+            self.client.force_authenticate(user=user)
+            for name, response in {
+                'list': self.client.get(list_url),
+                'detail': self.client.get(self._hours_url(log)),
+                'create': self.client.post(list_url, body, format='json'),
+                'approve': self.client.post(
+                    self._hours_url(log, 'approve/'), {'approved': True}, format='json'
+                ),
+            }.items():
+                with self.subTest(outsider=user.role, request=name):
+                    self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+        self.client.force_authenticate(user=None)
+        self.assertEqual(self.client.get(list_url).status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_the_hours_of_an_order_that_does_not_exist(self):
+        self.client.force_authenticate(user=self.client_user)
+
+        response = self.client.get(f'/api/orders/{self.order.id + 1}/work-hours/')
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
     # --- fecha local ------------------------------------------------------------
 

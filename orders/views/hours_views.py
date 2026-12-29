@@ -49,6 +49,22 @@ class WorkHoursLogViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated, IsOrderParticipant]
     serializer_class = WorkHoursLogSerializer
 
+    def initial(self, request, *args, **kwargs):
+        """
+        Checks the order in the URL, whatever the action: IsOrderParticipant
+        looks at one record at a time.
+        """
+        super().initial(request, *args, **kwargs)
+        order = get_object_or_404(
+            ServiceOrder.objects.select_related('worker'), pk=self.kwargs['order_pk']
+        )
+        if request.user.pk not in (order.client_id, order.worker.user_id):
+            logger.warning(
+                f"User {request.user.pk} attempted to access the hours "
+                f"of order {order.pk} without permissions"
+            )
+            raise PermissionDenied(IsOrderParticipant.message)
+
     def get_queryset(self):
         """Get work hours logs for a specific order."""
         order_id = self.kwargs.get('order_pk')

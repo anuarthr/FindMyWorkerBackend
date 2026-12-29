@@ -34,6 +34,10 @@ class OrderLogTests(APITestCase):
                 (self.profile, 'PENDING'), (self.profile, 'ACCEPTED'), (other_profile, 'ACCEPTED'),
             )
         )
+        # El otro trabajador también contrata: aquí es el cliente.
+        self.hired_order = ServiceOrder.objects.create(
+            client=other_profile.user, worker=self.profile, description='Pintar el patio', status='ACCEPTED'
+        )
         self.hours = WorkHoursLog.objects.create(
             service_order=self.order, date=timezone.localdate() - timedelta(days=1), hours=Decimal('3')
         )
@@ -62,8 +66,11 @@ class OrderLogTests(APITestCase):
              f'updated from PENDING to ACCEPTED by user {WORKER}'),
             (WORKER, 'post', f'{order}/work-hours/', {'service_order': self.order.pk, **today}, 201,
              f'created for order {self.order.pk} by user {WORKER}: 2'),
-            (OTHER_WORKER, 'post', f'{order}/work-hours/', {'service_order': self.other_order.pk, **today}, 403,
-             f'User {OTHER_WORKER} attempted to log hours on order {self.order.pk}'),
+            (OTHER_WORKER, 'post', f'/api/orders/{self.hired_order.pk}/work-hours/',
+             {'service_order': self.other_order.pk, **today}, 403,
+             f'User {OTHER_WORKER} attempted to log hours on order {self.hired_order.pk}'),
+            (OTHER_WORKER, 'get', f'{order}/work-hours/', None, 403,
+             f'User {OTHER_WORKER} attempted to access the hours of order {self.order.pk}'),
             (WORKER, 'post', approval, {'approved': True}, 403,
              f'User {WORKER} attempted to approve hours on order {self.order.pk}'),
             (CLIENT, 'post', approval, {'approved': True}, 200,
