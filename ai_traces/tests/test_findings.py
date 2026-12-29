@@ -92,6 +92,14 @@ class FindingsTests(SimpleTestCase):
             {'code': 'rules', 'reason': 'disabled'},
         ])
 
+    def test_what_the_messages_of_a_chat_do_not_prove(self):
+        about = {names.SOURCE: 'model', names.LEFT_OUT: ['citation_missing', 'value_not_in_messages'], names.LOWERED: 2}
+        self.assertEqual(self.found(lambda: None, about), [
+            {'code': 'left_out', 'reason': 'citation_missing'}, {'code': 'left_out', 'reason': 'value_not_in_messages'},
+            {'code': 'lowered', 'count': 2},
+        ])
+        self.assertEqual(self.found(lambda: None, {**about, names.LEFT_OUT: [], names.LOWERED: 0}), [])
+
     def test_a_question_without_a_written_answer(self):
         about = {names.SOURCE: 'search', names.OUTCOME: 'unavailable', names.REASON: 'daily_limit'}
         self.assertEqual(self.found(lambda: None, about), [{'code': 'not_written', 'reason': 'daily_limit'}])

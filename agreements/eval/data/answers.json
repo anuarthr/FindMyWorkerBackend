@@ -1,0 +1,269 @@
+{
+ "model": "openai/gpt-oss-120b",
+ "items": {
+  "d03": {
+   "fingerprint": "ff5ed1b7f0d7af41a879ec0b532d97c993c06b439e6c523db1b5d229e2d72ef6",
+   "content": "{\n  \"price\": [\n    {\n      \"amounts\": [45000],\n      \"per\": \"unit\",\n      \"said_in\": [4],\n      \"accepted_in\": [],\n      \"status\": \"proposed\"\n    }\n  ],\n  \"date\": [],\n  \"time\": [],\n  \"materials\": [\n    {\n      \"who\": \"included\",\n      \"said_in\": [4],\n      \"accepted_in\": [],\n      \"status\": \"proposed\"\n    }\n  ]\n}",
+   "prompt_tokens": 1639,
+   "completion_tokens": 219,
+   "latency_ms": 763,
+   "asked_on": "2026-12-28"
+  },
+  "d04": {
+   "fingerprint": "d8dd75b4e81614952f9e0f30166795f61cca15b8400a9c8ab139e5df53f6409a",
+   "content": "{\n  \"price\": [\n    {\n      \"amounts\": [60000, 80000],\n      \"per\": \"job\",\n      \"said_in\": [2],\n      \"accepted_in\": [],\n      \"status\": \"dropped\"\n    }\n  ],\n  \"date\": [],\n  \"time\": [],\n  \"materials\": []\n}",
+   "prompt_tokens": 1620,
+   "completion_tokens": 183,
+   "latency_ms": 739,
+   "asked_on": "2026-12-28"
+  },
+  "d05": {
+   "fingerprint": "45c372e23e6c259822435d7625779b254de126a2a5932519b0a379a668d8cb07",
+   "content": "{\n  \"price\": [\n    {\n      \"amounts\": [80000],\n      \"per\": \"job\",\n      \"said_in\": [2],\n      \"accepted_in\": [],\n      \"status\": \"proposed\"\n    },\n    {\n      \"amounts\": [50000],\n      \"per\": \"job\",\n      \"said_in\": [3],\n      \"accepted_in\": [],\n      \"status\": \"dropped\"\n    }\n  ],\n  \"date\": [],\n  \"time\": [],\n  \"materials\": []\n}",
+   "prompt_tokens": 1627,
+   "completion_tokens": 334,
+   "latency_ms": 698,
+   "asked_on": "2026-12-28"
+  },
+  "d08": {
+   "fingerprint": "253252b1849217b9041910c9d6e012e302bbec11581ce08cf47d2b2de6dc1167",
+   "content": "{\n  \"price\": [\n    {\n      \"amounts\": [75000],\n      \"per\": \"job\",\n      \"said_in\": [1],\n      \"accepted_in\": [2],\n      \"status\": \"agreed\"\n    },\n    {\n      \"amounts\": [130000],\n      \"per\": \"job\",\n      \"said_in\": [5],\n      \"accepted_in\": [],\n      \"status\": \"proposed\"\n    }\n  ],\n  \"date\": [\n    {\n      \"day\": \"mañana\",\n      \"said_in\": [3],\n      \"accepted_in\": [],\n      \"status\": \"proposed\"\n    }\n  ],\n  \"time\": [\n    {\n      \"kind\": \"at\",\n      \"hours\": [\"10:00\"],\n      \"said_in\": [3],\n      \"accepted_in\": [],\n      \"status\": \"proposed\"\n    }\n  ],\n  \"materials\": []\n}",
+   "prompt_tokens": 1628,
+   "completion_tokens": 369,
+   "latency_ms": 746,
+   "asked_on": "2026-12-28"
+  },
+  "d17": {
+   "fingerprint": "c93672e0a8808fe6cb17fcb3eb5f30ce549296eb08f219e27e8c092b20586ec8",
+   "content": "{\n  \"price\": [\n    {\n      \"amounts\": [180000],\n      \"per\": \"job\",\n      \"said_in\": [2],\n      \"accepted_in\": [],\n      \"status\": \"proposed\"\n    },\n    {\n      \"amounts\": [320000],\n      \"per\": \"job\",\n      \"said_in\": [4],\n      \"accepted_in\": [],\n      \"status\": \"proposed\"\n    }\n  ],\n  \"date\": [\n    {\n      \"day\": \"sábado\",\n      \"said_in\": [2],\n      \"accepted_in\": [],\n      \"status\": \"proposed\"\n    },\n    {\n      \"day\": \"domingo\",\n      \"said_in\": [2],\n      \"accepted_in\": [],\n      \"status\": \"proposed\"\n    }\n  ],\n  \"time\": [],\n  \"materials\": []\n}",
+   "prompt_tokens": 1609,
+   "completion_tokens": 446,
+   "latency_ms": 876,
+   "asked_on": "2026-12-28"
+  },
+  "d02": {
+   "fingerprint": "83193a73cd2463a0cd00f40be083af4e87934357fe3a639552b6c2c0dfcbd2ed",
+   "content": "{\n  \"price\": [\n    {\n      \"amounts\": [650000],\n      \"per\": \"job\",\n      \"said_in\": [1],\n      \"accepted_in\": [2],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"date\": [\n    {\n      \"day\": \"jueves\",\n      \"said_in\": [3],\n      \"accepted_in\": [4],\n      \"status\": \"dropped\"\n    },\n    {\n      \"day\": \"viernes\",\n      \"said_in\": [5],\n      \"accepted_in\": [6],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"time\": [\n    {\n      \"kind\": \"at\",\n      \"hours\": [\"07:00\"],\n      \"said_in\": [3],\n      \"accepted_in\": [4],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"materials\": [\n    {\n      \"who\": \"client\",\n      \"said_in\": [1],\n      \"accepted_in\": [],\n      \"status\": \"proposed\"\n    }\n  ]\n}",
+   "prompt_tokens": 1687,
+   "completion_tokens": 640,
+   "latency_ms": 1154,
+   "asked_on": "2026-12-28"
+  },
+  "d07": {
+   "fingerprint": "836858024833f351e04bc301cd3620581b578d11a406d176178fb8f74e29d00f",
+   "content": "{\n  \"price\": [\n    {\n      \"amounts\": [35000],\n      \"per\": \"hour\",\n      \"said_in\": [2],\n      \"accepted_in\": [5],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"date\": [\n    {\n      \"day\": \"viernes\",\n      \"said_in\": [6],\n      \"accepted_in\": [8],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"time\": [\n    {\n      \"kind\": \"after\",\n      \"hours\": [\"14:00\"],\n      \"said_in\": [6],\n      \"accepted_in\": [8],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"materials\": [\n    {\n      \"who\": \"client\",\n      \"said_in\": [7],\n      \"accepted_in\": [8],\n      \"status\": \"agreed\"\n    }\n  ]\n}",
+   "prompt_tokens": 1683,
+   "completion_tokens": 451,
+   "latency_ms": 911,
+   "asked_on": "2026-12-28"
+  },
+  "d11": {
+   "fingerprint": "59d670630990122e9c8deec2049f0b64959c18cf44c74f6c20db16e93acf2a6e",
+   "content": "{\n  \"price\": [\n    {\n      \"amounts\": [1800000],\n      \"per\": \"job\",\n      \"said_in\": [1],\n      \"accepted_in\": [],\n      \"status\": \"dropped\"\n    },\n    {\n      \"amounts\": [1500000],\n      \"per\": \"job\",\n      \"said_in\": [2],\n      \"accepted_in\": [],\n      \"status\": \"dropped\"\n    },\n    {\n      \"amounts\": [1650000],\n      \"per\": \"job\",\n      \"said_in\": [3],\n      \"accepted_in\": [4],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"date\": [\n    {\n      \"day\": \"lunes 16\",\n      \"said_in\": [7],\n      \"accepted_in\": [8],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"time\": [\n    {\n      \"kind\": \"morning\",\n      \"hours\": [],\n      \"said_in\": [7],\n      \"accepted_in\": [8],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"materials\": [\n    {\n      \"who\": \"apart\",\n      \"said_in\": [1],\n      \"accepted_in\": [4],\n      \"status\": \"agreed\"\n    }\n  ]\n}",
+   "prompt_tokens": 1681,
+   "completion_tokens": 749,
+   "latency_ms": 1495,
+   "asked_on": "2026-12-28"
+  },
+  "d12": {
+   "fingerprint": "e696b7dd35ce41c3dd511d8c142db99cdf13bdc0344442405a595191e721e2dc",
+   "content": "{\n  \"price\": [],\n  \"date\": [\n    {\n      \"day\": \"5 de diciembre\",\n      \"said_in\": [2],\n      \"accepted_in\": [3],\n      \"status\": \"agreed\"\n    },\n    {\n      \"day\": \"12\",\n      \"said_in\": [4],\n      \"accepted_in\": [],\n      \"status\": \"dropped\"\n    }\n  ],\n  \"time\": [],\n  \"materials\": []\n}",
+   "prompt_tokens": 1654,
+   "completion_tokens": 245,
+   "latency_ms": 574,
+   "asked_on": "2026-12-28"
+  },
+  "d13": {
+   "fingerprint": "8d1460bf2f0cb4afbff3974b173f7ec6556c4ea0940cc3624204118ebd15f434",
+   "content": "{\n  \"price\": [\n    {\n      \"amounts\": [60000],\n      \"per\": \"job\",\n      \"said_in\": [2],\n      \"accepted_in\": [],\n      \"status\": \"dropped\"\n    },\n    {\n      \"amounts\": [40000],\n      \"per\": \"job\",\n      \"said_in\": [3],\n      \"accepted_in\": [],\n      \"status\": \"dropped\"\n    },\n    {\n      \"amounts\": [55000],\n      \"per\": \"job\",\n      \"said_in\": [4],\n      \"accepted_in\": [],\n      \"status\": \"dropped\"\n    },\n    {\n      \"amounts\": [45000],\n      \"per\": \"job\",\n      \"said_in\": [5, 6],\n      \"accepted_in\": [7],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"date\": [\n    {\n      \"day\": \"mañana\",\n      \"said_in\": [8],\n      \"accepted_in\": [9],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"time\": [\n    {\n      \"kind\": \"at\",\n      \"hours\": [\"11:00\"],\n      \"said_in\": [8],\n      \"accepted_in\": [9],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"materials\": [\n    {\n      \"who\": \"client\",\n      \"said_in\": [5],\n      \"accepted_in\": [7],\n      \"status\": \"agreed\"\n    }\n  ]\n}",
+   "prompt_tokens": 1660,
+   "completion_tokens": 872,
+   "latency_ms": 1422,
+   "asked_on": "2026-12-28"
+  },
+  "d15": {
+   "fingerprint": "da2864d5be0499f428ec7cec48d4dfd2e80e5df2ca73a8c9eb746dece3030b42",
+   "content": "{\n  \"price\": [\n    {\n      \"amounts\": [140000],\n      \"per\": \"job\",\n      \"said_in\": [1],\n      \"accepted_in\": [],\n      \"status\": \"dropped\"\n    },\n    {\n      \"amounts\": [180000],\n      \"per\": \"job\",\n      \"said_in\": [3],\n      \"accepted_in\": [4],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"date\": [\n    {\n      \"day\": \"jueves\",\n      \"said_in\": [5],\n      \"accepted_in\": [6],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"time\": [\n    {\n      \"kind\": \"afternoon\",\n      \"hours\": [],\n      \"said_in\": [6],\n      \"accepted_in\": [7],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"materials\": []\n}",
+   "prompt_tokens": 1643,
+   "completion_tokens": 460,
+   "latency_ms": 894,
+   "asked_on": "2026-12-28"
+  },
+  "d18": {
+   "fingerprint": "35ef8f1b6f9c15e1dba0a165a71bc3498c2d59f51435a06677dbd66728f4b3b0",
+   "content": "{\n  \"price\": [\n    {\n      \"amounts\": [230000],\n      \"per\": \"job\",\n      \"said_in\": [5],\n      \"accepted_in\": [6],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"date\": [\n    {\n      \"day\": \"7 de enero\",\n      \"said_in\": [2],\n      \"accepted_in\": [3],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"time\": [\n    {\n      \"kind\": \"afternoon\",\n      \"hours\": [],\n      \"said_in\": [4],\n      \"accepted_in\": [5],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"materials\": [\n    {\n      \"who\": \"included\",\n      \"said_in\": [6],\n      \"accepted_in\": [7],\n      \"status\": \"agreed\"\n    }\n  ]\n}",
+   "prompt_tokens": 1663,
+   "completion_tokens": 447,
+   "latency_ms": 940,
+   "asked_on": "2026-12-28"
+  },
+  "d20": {
+   "fingerprint": "39ac86b52e1695a4f2756b8545701dd9c379d9b63cc79b453459fa4441752555",
+   "content": "{\n  \"price\": [\n    {\n      \"amounts\": [280000],\n      \"per\": \"job\",\n      \"said_in\": [8],\n      \"accepted_in\": [9],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"date\": [\n    {\n      \"day\": \"viernes 13\",\n      \"said_in\": [12],\n      \"accepted_in\": [13],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"time\": [\n    {\n      \"kind\": \"morning\",\n      \"hours\": [],\n      \"said_in\": [12],\n      \"accepted_in\": [13],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"materials\": [\n    {\n      \"who\": \"included\",\n      \"said_in\": [8],\n      \"accepted_in\": [9],\n      \"status\": \"agreed\"\n    }\n  ]\n}",
+   "prompt_tokens": 1742,
+   "completion_tokens": 456,
+   "latency_ms": 799,
+   "asked_on": "2026-12-28"
+  },
+  "t01": {
+   "fingerprint": "f4b1a7b7cae0dd90e8f69bf0d08a6f230c86d0dfac4eda2842af7a6f73f71bbe",
+   "content": "{\n  \"price\": [\n    {\n      \"amounts\": [200000],\n      \"per\": \"job\",\n      \"said_in\": [2],\n      \"accepted_in\": [],\n      \"status\": \"dropped\"\n    },\n    {\n      \"amounts\": [150000],\n      \"per\": \"job\",\n      \"said_in\": [3],\n      \"accepted_in\": [],\n      \"status\": \"dropped\"\n    },\n    {\n      \"amounts\": [185000],\n      \"per\": \"job\",\n      \"said_in\": [4],\n      \"accepted_in\": [],\n      \"status\": \"dropped\"\n    },\n    {\n      \"amounts\": [170000],\n      \"per\": \"job\",\n      \"said_in\": [5],\n      \"accepted_in\": [6],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"date\": [\n    {\n      \"day\": \"martes\",\n      \"said_in\": [8],\n      \"accepted_in\": [9],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"time\": [],\n  \"materials\": [\n    {\n      \"who\": \"included\",\n      \"said_in\": [2, 3],\n      \"accepted_in\": [6],\n      \"status\": \"agreed\"\n    }\n  ]\n}",
+   "prompt_tokens": 1669,
+   "completion_tokens": 825,
+   "latency_ms": 1354,
+   "asked_on": "2026-12-28"
+  },
+  "t02": {
+   "fingerprint": "391be9272e9b7e3f3d82bd6261c92f8173b2240305462540e5e58bd245562f29",
+   "content": "{\n  \"price\": [],\n  \"date\": [\n    {\n      \"day\": \"mañana\",\n      \"said_in\": [1],\n      \"accepted_in\": [2],\n      \"status\": \"agreed\"\n    },\n    {\n      \"day\": \"jueves\",\n      \"said_in\": [5],\n      \"accepted_in\": [],\n      \"status\": \"dropped\"\n    },\n    {\n      \"day\": \"viernes\",\n      \"said_in\": [6],\n      \"accepted_in\": [7],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"time\": [\n    {\n      \"kind\": \"at\",\n      \"hours\": [\"15:00\"],\n      \"said_in\": [2],\n      \"accepted_in\": [3],\n      \"status\": \"agreed\"\n    },\n    {\n      \"kind\": \"at\",\n      \"hours\": [\"15:00\"],\n      \"said_in\": [7],\n      \"accepted_in\": [8],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"materials\": []\n}",
+   "prompt_tokens": 1653,
+   "completion_tokens": 743,
+   "latency_ms": 1331,
+   "asked_on": "2026-12-28"
+  },
+  "t03": {
+   "fingerprint": "a8f9b26da136f9e6c419535861e4ed84b6666af33d665301ff0c09c11d8a7fe7",
+   "content": "{\n  \"price\": [\n    {\n      \"amounts\": [110000],\n      \"per\": \"job\",\n      \"said_in\": [1],\n      \"accepted_in\": [2],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"date\": [\n    {\n      \"day\": \"sábado\",\n      \"said_in\": [3],\n      \"accepted_in\": [],\n      \"status\": \"proposed\"\n    }\n  ],\n  \"time\": [\n    {\n      \"kind\": \"morning\",\n      \"hours\": [],\n      \"said_in\": [3],\n      \"accepted_in\": [],\n      \"status\": \"proposed\"\n    }\n  ],\n  \"materials\": [\n    {\n      \"who\": \"client\",\n      \"said_in\": [1],\n      \"accepted_in\": [2],\n      \"status\": \"agreed\"\n    }\n  ]\n}",
+   "prompt_tokens": 1598,
+   "completion_tokens": 370,
+   "latency_ms": 935,
+   "asked_on": "2026-12-28"
+  },
+  "t04": {
+   "fingerprint": "43951d1eed08643f541eac4608b7c902d2d83476b8b821b3226360afca208a9b",
+   "content": "{\n  \"price\": [\n    {\n      \"amounts\": [400000],\n      \"per\": \"job\",\n      \"said_in\": [2],\n      \"accepted_in\": [],\n      \"status\": \"dropped\"\n    },\n    {\n      \"amounts\": [250000],\n      \"per\": \"job\",\n      \"said_in\": [3],\n      \"accepted_in\": [],\n      \"status\": \"dropped\"\n    }\n  ],\n  \"date\": [\n    {\n      \"day\": \"enero\",\n      \"said_in\": [5],\n      \"accepted_in\": [],\n      \"status\": \"proposed\"\n    }\n  ],\n  \"time\": [],\n  \"materials\": [\n    {\n      \"who\": \"included\",\n      \"said_in\": [2],\n      \"accepted_in\": [],\n      \"status\": \"proposed\"\n    }\n  ]\n}",
+   "prompt_tokens": 1624,
+   "completion_tokens": 460,
+   "latency_ms": 979,
+   "asked_on": "2026-12-28"
+  },
+  "t05": {
+   "fingerprint": "0bda15f746e77d10cf7bc023d8539dc5fdab32b9570c4f900c0803224962565a",
+   "content": "{\n  \"price\": [\n    {\n      \"amounts\": [350000],\n      \"per\": \"job\",\n      \"said_in\": [2],\n      \"accepted_in\": [],\n      \"status\": \"dropped\"\n    }\n  ],\n  \"date\": [],\n  \"time\": [],\n  \"materials\": []\n}",
+   "prompt_tokens": 1635,
+   "completion_tokens": 210,
+   "latency_ms": 557,
+   "asked_on": "2026-12-28"
+  },
+  "t06": {
+   "fingerprint": "978b55693321727b466de4ed8de2ec5caf55fb0626045f3c7dd1f77ba1b78f34",
+   "content": "{\n  \"price\": [],\n  \"date\": [\n    {\n      \"day\": \"lunes\",\n      \"said_in\": [3],\n      \"accepted_in\": [4],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"time\": [\n    {\n      \"kind\": \"at\",\n      \"hours\": [\"10:00\"],\n      \"said_in\": [3],\n      \"accepted_in\": [4],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"materials\": []\n}",
+   "prompt_tokens": 1663,
+   "completion_tokens": 345,
+   "latency_ms": 964,
+   "asked_on": "2026-12-28"
+  },
+  "t07": {
+   "fingerprint": "6405dd4bdb95bd98f50cead0b12288054054dc6d57749223df789a2873019dc7",
+   "content": "{\n  \"price\": [\n    {\n      \"amounts\": [12000],\n      \"per\": \"meter\",\n      \"said_in\": [2],\n      \"accepted_in\": [],\n      \"status\": \"dropped\"\n    },\n    {\n      \"amounts\": [11000],\n      \"per\": \"meter\",\n      \"said_in\": [5],\n      \"accepted_in\": [6],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"date\": [\n    {\n      \"day\": \"23\",\n      \"said_in\": [8],\n      \"accepted_in\": [9],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"time\": [\n    {\n      \"kind\": \"at\",\n      \"hours\": [\"07:00\"],\n      \"said_in\": [8],\n      \"accepted_in\": [9],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"materials\": []\n}",
+   "prompt_tokens": 1660,
+   "completion_tokens": 498,
+   "latency_ms": 982,
+   "asked_on": "2026-12-28"
+  },
+  "t08": {
+   "fingerprint": "dd3e791d36420b85d39254385a8cb554a499d0899e3c1e4058e2b4fe3d38e9c7",
+   "content": "{\n  \"price\": [\n    {\n      \"amounts\": [160000],\n      \"per\": \"job\",\n      \"said_in\": [2],\n      \"accepted_in\": [3],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"date\": [\n    {\n      \"day\": \"miércoles\",\n      \"said_in\": [4],\n      \"accepted_in\": [5],\n      \"status\": \"agreed\"\n    },\n    {\n      \"day\": \"jueves\",\n      \"said_in\": [6],\n      \"accepted_in\": [],\n      \"status\": \"proposed\"\n    }\n  ],\n  \"time\": [\n    {\n      \"kind\": \"at\",\n      \"hours\": [\"17:00\"],\n      \"said_in\": [4],\n      \"accepted_in\": [5],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"materials\": [\n    {\n      \"who\": \"included\",\n      \"said_in\": [2],\n      \"accepted_in\": [3],\n      \"status\": \"agreed\"\n    }\n  ]\n}",
+   "prompt_tokens": 1633,
+   "completion_tokens": 477,
+   "latency_ms": 952,
+   "asked_on": "2026-12-28"
+  },
+  "t09": {
+   "fingerprint": "5d7986375f60cad3f8240de28c47e8e56e1de14aec9e569a4a9312675d2627da",
+   "content": "{\n  \"price\": [],\n  \"date\": [\n    {\n      \"day\": \"hoy\",\n      \"said_in\": [2],\n      \"accepted_in\": [3],\n      \"status\": \"agreed\"\n    },\n    {\n      \"day\": \"lunes\",\n      \"said_in\": [4],\n      \"accepted_in\": [5],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"time\": [\n    {\n      \"kind\": \"at\",\n      \"hours\": [\"17:00\"],\n      \"said_in\": [2],\n      \"accepted_in\": [3],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"materials\": []\n}",
+   "prompt_tokens": 1626,
+   "completion_tokens": 387,
+   "latency_ms": 837,
+   "asked_on": "2026-12-28"
+  },
+  "t10": {
+   "fingerprint": "9854e52736492f2ce2f0dbd1129af8a708bc2fc50818a6fd59685dc8bdc09cb7",
+   "content": "{\n  \"price\": [\n    {\n      \"amounts\": [30000],\n      \"per\": \"job\",\n      \"said_in\": [8],\n      \"accepted_in\": [],\n      \"status\": \"proposed\"\n    }\n  ],\n  \"date\": [\n    {\n      \"day\": \"mañana\",\n      \"said_in\": [8],\n      \"accepted_in\": [],\n      \"status\": \"proposed\"\n    }\n  ],\n  \"time\": [],\n  \"materials\": []\n}",
+   "prompt_tokens": 1663,
+   "completion_tokens": 237,
+   "latency_ms": 792,
+   "asked_on": "2026-12-28"
+  },
+  "t11": {
+   "fingerprint": "fb04e9bc97958cdbc51f6a980fb59fea7c099c2b5cd88252281b3be19a07fe63",
+   "content": "{\n  \"price\": [\n    {\n      \"amounts\": [2800000],\n      \"per\": \"job\",\n      \"said_in\": [1],\n      \"accepted_in\": [],\n      \"status\": \"dropped\"\n    },\n    {\n      \"amounts\": [2400000],\n      \"per\": \"job\",\n      \"said_in\": [3],\n      \"accepted_in\": [],\n      \"status\": \"dropped\"\n    },\n    {\n      \"amounts\": [2300000],\n      \"per\": \"job\",\n      \"said_in\": [4],\n      \"accepted_in\": [5],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"date\": [\n    {\n      \"day\": \"primero de diciembre\",\n      \"said_in\": [8],\n      \"accepted_in\": [9],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"time\": [\n    {\n      \"kind\": \"at\",\n      \"hours\": [\"07:00\"],\n      \"said_in\": [9],\n      \"accepted_in\": [10],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"materials\": [\n    {\n      \"who\": \"client\",\n      \"said_in\": [6],\n      \"accepted_in\": [7],\n      \"status\": \"agreed\"\n    }\n  ]\n}",
+   "prompt_tokens": 1695,
+   "completion_tokens": 799,
+   "latency_ms": 1283,
+   "asked_on": "2026-12-28"
+  },
+  "t12": {
+   "fingerprint": "aa58d926af0968edb9a86869eea4dd04505aa5647fed6b06657de85476e24870",
+   "content": "{\n  \"price\": [],\n  \"date\": [\n    {\n      \"day\": \"viernes 18\",\n      \"said_in\": [1],\n      \"accepted_in\": [],\n      \"status\": \"dropped\"\n    },\n    {\n      \"day\": \"lunes\",\n      \"said_in\": [3],\n      \"accepted_in\": [],\n      \"status\": \"dropped\"\n    },\n    {\n      \"day\": \"sábado\",\n      \"said_in\": [4],\n      \"accepted_in\": [5],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"time\": [\n    {\n      \"kind\": \"at\",\n      \"hours\": [\"09:00\"],\n      \"said_in\": [1],\n      \"accepted_in\": [],\n      \"status\": \"dropped\"\n    },\n    {\n      \"kind\": \"morning\",\n      \"hours\": [],\n      \"said_in\": [4],\n      \"accepted_in\": [5],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"materials\": []\n}",
+   "prompt_tokens": 1636,
+   "completion_tokens": 546,
+   "latency_ms": 912,
+   "asked_on": "2026-12-28"
+  },
+  "t13": {
+   "fingerprint": "bc1fc58241c508943fa7fe61a2bb83690ccd5c9fd48bc9f810d2010aff13f560",
+   "content": "{\n  \"price\": [\n    {\n      \"amounts\": [350000],\n      \"per\": \"job\",\n      \"said_in\": [2],\n      \"accepted_in\": [],\n      \"status\": \"dropped\"\n    },\n    {\n      \"amounts\": [280000],\n      \"per\": \"job\",\n      \"said_in\": [3],\n      \"accepted_in\": [],\n      \"status\": \"dropped\"\n    },\n    {\n      \"amounts\": [300000],\n      \"per\": \"job\",\n      \"said_in\": [4],\n      \"accepted_in\": [5],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"date\": [\n    {\n      \"day\": \"lunes\",\n      \"said_in\": [5],\n      \"accepted_in\": [6],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"time\": [\n    {\n      \"kind\": \"at\",\n      \"hours\": [\"16:00\"],\n      \"said_in\": [5],\n      \"accepted_in\": [6],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"materials\": []\n}",
+   "prompt_tokens": 1623,
+   "completion_tokens": 522,
+   "latency_ms": 880,
+   "asked_on": "2026-12-28"
+  },
+  "t14": {
+   "fingerprint": "fcee4c3a1ba5b2804a3463011a88771f29bea955e532a90f39035d282d2bbeb0",
+   "content": "{\n  \"price\": [\n    {\n      \"amounts\": [220000],\n      \"per\": \"job\",\n      \"said_in\": [1],\n      \"accepted_in\": [2],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"date\": [\n    {\n      \"day\": \"viernes\",\n      \"said_in\": [3],\n      \"accepted_in\": [4],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"time\": [\n    {\n      \"kind\": \"at\",\n      \"hours\": [\"08:00\"],\n      \"said_in\": [3],\n      \"accepted_in\": [4],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"materials\": [\n    {\n      \"who\": \"client\",\n      \"said_in\": [1],\n      \"accepted_in\": [7],\n      \"status\": \"agreed\"\n    }\n  ]\n}",
+   "prompt_tokens": 1636,
+   "completion_tokens": 429,
+   "latency_ms": 874,
+   "asked_on": "2026-12-28"
+  },
+  "t15": {
+   "fingerprint": "4eef8a1bc4bab6aac6675e8b73eabe5ed5f2c1a5d73b5649ffcd5b1d12652a3c",
+   "content": "{\n  \"price\": [\n    {\n      \"amounts\": [40000],\n      \"per\": \"job\",\n      \"said_in\": [4],\n      \"accepted_in\": [5],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"date\": [\n    {\n      \"day\": \"domingo\",\n      \"said_in\": [5],\n      \"accepted_in\": [],\n      \"status\": \"dropped\"\n    },\n    {\n      \"day\": \"sábado\",\n      \"said_in\": [6],\n      \"accepted_in\": [7],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"time\": [\n    {\n      \"kind\": \"afternoon\",\n      \"hours\": [],\n      \"said_in\": [6],\n      \"accepted_in\": [7],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"materials\": []\n}",
+   "prompt_tokens": 1629,
+   "completion_tokens": 483,
+   "latency_ms": 925,
+   "asked_on": "2026-12-28"
+  },
+  "t16": {
+   "fingerprint": "0b98d5db33badff39ae310e7e59c7c1b455ce4253246bcf582967e7b9ef014e0",
+   "content": "{\n  \"price\": [\n    {\n      \"amounts\": [95000],\n      \"per\": \"job\",\n      \"said_in\": [3],\n      \"accepted_in\": [4],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"date\": [\n    {\n      \"day\": \"mañana\",\n      \"said_in\": [1],\n      \"accepted_in\": [2],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"time\": [\n    {\n      \"kind\": \"at\",\n      \"hours\": [\"09:30\"],\n      \"said_in\": [2],\n      \"accepted_in\": [3],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"materials\": [\n    {\n      \"who\": \"apart\",\n      \"said_in\": [6],\n      \"accepted_in\": [7],\n      \"status\": \"agreed\"\n    }\n  ]\n}",
+   "prompt_tokens": 1657,
+   "completion_tokens": 707,
+   "latency_ms": 1267,
+   "asked_on": "2026-12-28"
+  },
+  "t17": {
+   "fingerprint": "8d13f1e2d6e29aa310102c6d9576e56dae4d570667971d51ea088836f3e00f56",
+   "content": "{\n  \"price\": [\n    {\n      \"amounts\": [900000],\n      \"per\": \"job\",\n      \"said_in\": [2],\n      \"accepted_in\": [],\n      \"status\": \"proposed\"\n    }\n  ],\n  \"date\": [\n    {\n      \"day\": \"lunes o miércoles\",\n      \"said_in\": [4],\n      \"accepted_in\": [],\n      \"status\": \"proposed\"\n    }\n  ],\n  \"time\": [],\n  \"materials\": [\n    {\n      \"who\": \"included\",\n      \"said_in\": [2],\n      \"accepted_in\": [],\n      \"status\": \"proposed\"\n    }\n  ]\n}",
+   "prompt_tokens": 1617,
+   "completion_tokens": 330,
+   "latency_ms": 763,
+   "asked_on": "2026-12-28"
+  },
+  "t18": {
+   "fingerprint": "e64e0ac4717eaa1d0ed3d94eb9fa5616072add9d57a3a4dbf95b9edba6e7cd8f",
+   "content": "{\n  \"price\": [\n    {\n      \"amounts\": [55000],\n      \"per\": \"unit\",\n      \"said_in\": [2],\n      \"accepted_in\": [],\n      \"status\": \"proposed\"\n    }\n  ],\n  \"date\": [\n    {\n      \"day\": \"3 de diciembre\",\n      \"said_in\": [4],\n      \"accepted_in\": [],\n      \"status\": \"proposed\"\n    }\n  ],\n  \"time\": [\n    {\n      \"kind\": \"morning\",\n      \"hours\": [],\n      \"said_in\": [4],\n      \"accepted_in\": [],\n      \"status\": \"proposed\"\n    }\n  ],\n  \"materials\": [\n    {\n      \"who\": \"included\",\n      \"said_in\": [5],\n      \"accepted_in\": [],\n      \"status\": \"proposed\"\n    }\n  ]\n}",
+   "prompt_tokens": 1648,
+   "completion_tokens": 512,
+   "latency_ms": 913,
+   "asked_on": "2026-12-28"
+  },
+  "t19": {
+   "fingerprint": "9d074febe018dec6bd131220dcc24bd58858d4efaa3ae489d6140cc3847890b7",
+   "content": "{\n  \"price\": [\n    {\n      \"amounts\": [780000],\n      \"per\": \"job\",\n      \"said_in\": [3],\n      \"accepted_in\": [4],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"date\": [\n    {\n      \"day\": \"sábado\",\n      \"said_in\": [7],\n      \"accepted_in\": [8],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"time\": [\n    {\n      \"kind\": \"at\",\n      \"hours\": [\"14:30\"],\n      \"said_in\": [7],\n      \"accepted_in\": [8],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"materials\": [\n    {\n      \"who\": \"included\",\n      \"said_in\": [3],\n      \"accepted_in\": [4],\n      \"status\": \"agreed\"\n    }\n  ]\n}",
+   "prompt_tokens": 1674,
+   "completion_tokens": 480,
+   "latency_ms": 1032,
+   "asked_on": "2026-12-28"
+  },
+  "t20": {
+   "fingerprint": "d3dace181babf4d8bbc9356df80aea7c938a7c1007d2ef190baa0aaccc6d6be8",
+   "content": "{\n  \"price\": [\n    {\n      \"amounts\": [1100000],\n      \"per\": \"job\",\n      \"said_in\": [7],\n      \"accepted_in\": [8],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"date\": [\n    {\n      \"day\": \"viernes 18\",\n      \"said_in\": [11],\n      \"accepted_in\": [12],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"time\": [\n    {\n      \"kind\": \"at\",\n      \"hours\": [\"06:30\"],\n      \"said_in\": [11],\n      \"accepted_in\": [12],\n      \"status\": \"agreed\"\n    }\n  ],\n  \"materials\": [\n    {\n      \"who\": \"included\",\n      \"said_in\": [7],\n      \"accepted_in\": [8],\n      \"status\": \"agreed\"\n    }\n  ]\n}",
+   "prompt_tokens": 1749,
+   "completion_tokens": 488,
+   "latency_ms": 807,
+   "asked_on": "2026-12-28"
+  }
+ }
+}

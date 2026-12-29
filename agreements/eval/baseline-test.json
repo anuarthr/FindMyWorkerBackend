@@ -1,0 +1,395 @@
+{
+ "chats": 20,
+ "messages": 145,
+ "readers": {
+  "rules": {
+   "chats": 20,
+   "agreed": {
+    "right": 42,
+    "made_up": 4,
+    "missed": 7
+   },
+   "cited_right": 41,
+   "proposed": {
+    "right": 8,
+    "made_up": 7,
+    "missed": 0
+   },
+   "chats_all_right": 11,
+   "nothing_agreed": {
+    "chats": 4,
+    "said_so": 2
+   },
+   "by_topic": {
+    "price": {
+     "right": 11,
+     "made_up": 2,
+     "missed": 1
+    },
+    "date": {
+     "right": 14,
+     "made_up": 0,
+     "missed": 2
+    },
+    "time": {
+     "right": 13,
+     "made_up": 1,
+     "missed": 1
+    },
+    "materials": {
+     "right": 4,
+     "made_up": 1,
+     "missed": 3
+    }
+   },
+   "by_kind": {
+    "cambio": {
+     "right": 10,
+     "made_up": 0,
+     "missed": 2
+    },
+    "datos": {
+     "right": 6,
+     "made_up": 0,
+     "missed": 0
+    },
+    "dos_visitas": {
+     "right": 2,
+     "made_up": 0,
+     "missed": 1
+    },
+    "ordenes": {
+     "right": 4,
+     "made_up": 1,
+     "missed": 0
+    },
+    "otros": {
+     "right": 5,
+     "made_up": 1,
+     "missed": 2
+    },
+    "parecidos": {
+     "right": 3,
+     "made_up": 0,
+     "missed": 0
+    },
+    "regateo": {
+     "right": 11,
+     "made_up": 2,
+     "missed": 1
+    },
+    "sin_acuerdo": {
+     "right": 0,
+     "made_up": 3,
+     "missed": 0
+    },
+    "sin_cerrar": {
+     "right": 5,
+     "made_up": 0,
+     "missed": 1
+    }
+   },
+   "left_out": {},
+   "lowered": 0,
+   "raised": 0
+  },
+  "model": {
+   "chats": 20,
+   "agreed": {
+    "right": 46,
+    "made_up": 2,
+    "missed": 3
+   },
+   "cited_right": 46,
+   "proposed": {
+    "right": 6,
+    "made_up": 3,
+    "missed": 2
+   },
+   "chats_all_right": 13,
+   "nothing_agreed": {
+    "chats": 4,
+    "said_so": 3
+   },
+   "by_topic": {
+    "price": {
+     "right": 11,
+     "made_up": 0,
+     "missed": 1
+    },
+    "date": {
+     "right": 15,
+     "made_up": 1,
+     "missed": 1
+    },
+    "time": {
+     "right": 13,
+     "made_up": 0,
+     "missed": 1
+    },
+    "materials": {
+     "right": 7,
+     "made_up": 1,
+     "missed": 0
+    }
+   },
+   "by_kind": {
+    "cambio": {
+     "right": 12,
+     "made_up": 0,
+     "missed": 0
+    },
+    "datos": {
+     "right": 5,
+     "made_up": 1,
+     "missed": 1
+    },
+    "dos_visitas": {
+     "right": 3,
+     "made_up": 0,
+     "missed": 0
+    },
+    "ordenes": {
+     "right": 4,
+     "made_up": 0,
+     "missed": 0
+    },
+    "otros": {
+     "right": 6,
+     "made_up": 0,
+     "missed": 1
+    },
+    "parecidos": {
+     "right": 2,
+     "made_up": 0,
+     "missed": 1
+    },
+    "regateo": {
+     "right": 12,
+     "made_up": 1,
+     "missed": 0
+    },
+    "sin_acuerdo": {
+     "right": 0,
+     "made_up": 1,
+     "missed": 0
+    },
+    "sin_cerrar": {
+     "right": 6,
+     "made_up": 0,
+     "missed": 0
+    }
+   },
+   "left_out": {
+    "value_not_in_messages": 4
+   },
+   "lowered": 1,
+   "raised": 4
+  },
+  "model without the rules": {
+   "chats": 20,
+   "agreed": {
+    "right": 42,
+    "made_up": 1,
+    "missed": 7
+   },
+   "cited_right": 42,
+   "proposed": {
+    "right": 6,
+    "made_up": 8,
+    "missed": 2
+   },
+   "chats_all_right": 11,
+   "nothing_agreed": {
+    "chats": 4,
+    "said_so": 4
+   },
+   "by_topic": {
+    "price": {
+     "right": 10,
+     "made_up": 0,
+     "missed": 2
+    },
+    "date": {
+     "right": 14,
+     "made_up": 1,
+     "missed": 2
+    },
+    "time": {
+     "right": 11,
+     "made_up": 0,
+     "missed": 3
+    },
+    "materials": {
+     "right": 7,
+     "made_up": 0,
+     "missed": 0
+    }
+   },
+   "by_kind": {
+    "cambio": {
+     "right": 12,
+     "made_up": 0,
+     "missed": 0
+    },
+    "datos": {
+     "right": 5,
+     "made_up": 1,
+     "missed": 1
+    },
+    "dos_visitas": {
+     "right": 3,
+     "made_up": 0,
+     "missed": 0
+    },
+    "ordenes": {
+     "right": 4,
+     "made_up": 0,
+     "missed": 0
+    },
+    "otros": {
+     "right": 3,
+     "made_up": 0,
+     "missed": 4
+    },
+    "parecidos": {
+     "right": 2,
+     "made_up": 0,
+     "missed": 1
+    },
+    "regateo": {
+     "right": 11,
+     "made_up": 0,
+     "missed": 1
+    },
+    "sin_acuerdo": {
+     "right": 0,
+     "made_up": 0,
+     "missed": 0
+    },
+    "sin_cerrar": {
+     "right": 6,
+     "made_up": 0,
+     "missed": 0
+    }
+   },
+   "left_out": {
+    "value_not_in_messages": 4
+   },
+   "lowered": 2,
+   "raised": 0
+  },
+  "model without the checks": {
+   "chats": 20,
+   "agreed": {
+    "right": 43,
+    "made_up": 6,
+    "missed": 6
+   },
+   "cited_right": 42,
+   "proposed": {
+    "right": 6,
+    "made_up": 8,
+    "missed": 2
+   },
+   "chats_all_right": 10,
+   "nothing_agreed": {
+    "chats": 4,
+    "said_so": 4
+   },
+   "by_topic": {
+    "price": {
+     "right": 11,
+     "made_up": 0,
+     "missed": 1
+    },
+    "date": {
+     "right": 13,
+     "made_up": 3,
+     "missed": 3
+    },
+    "time": {
+     "right": 12,
+     "made_up": 2,
+     "missed": 2
+    },
+    "materials": {
+     "right": 7,
+     "made_up": 1,
+     "missed": 0
+    }
+   },
+   "by_kind": {
+    "cambio": {
+     "right": 12,
+     "made_up": 2,
+     "missed": 0
+    },
+    "datos": {
+     "right": 5,
+     "made_up": 1,
+     "missed": 1
+    },
+    "dos_visitas": {
+     "right": 3,
+     "made_up": 0,
+     "missed": 0
+    },
+    "ordenes": {
+     "right": 4,
+     "made_up": 0,
+     "missed": 0
+    },
+    "otros": {
+     "right": 4,
+     "made_up": 0,
+     "missed": 3
+    },
+    "parecidos": {
+     "right": 2,
+     "made_up": 1,
+     "missed": 1
+    },
+    "regateo": {
+     "right": 11,
+     "made_up": 2,
+     "missed": 1
+    },
+    "sin_acuerdo": {
+     "right": 0,
+     "made_up": 0,
+     "missed": 0
+    },
+    "sin_cerrar": {
+     "right": 6,
+     "made_up": 0,
+     "missed": 0
+    }
+   },
+   "left_out": {},
+   "lowered": 0,
+   "raised": 0
+  }
+ },
+ "personal_data": {
+  "written": 11,
+  "left": [
+   "casa azul"
+  ]
+ },
+ "quota": {
+  "requests_a_day": 40,
+  "in_a_minute": 1,
+  "reserved": {
+   "median": 3096.5,
+   "most": 3189,
+   "all": 62037
+  },
+  "spent": {
+   "median": 2128.5,
+   "most": 2494,
+   "all": 42836
+  },
+  "latency_ms": 930.0
+ }
+}

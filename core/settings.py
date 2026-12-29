@@ -49,6 +49,7 @@ INSTALLED_APPS = [
     'intake',
     'hiring_agent',
     'knowledge',
+    'agreements',
     'corsheaders',
     'channels',
     'rest_framework',
@@ -579,6 +580,17 @@ KNOWLEDGE_ANSWERS = config('KNOWLEDGE_ANSWERS', default=False, cast=bool)
 # horas, las haya hecho quien las haya hecho, se deja de redactar: de sus 90, al menos 50
 # quedan siempre para la otra función.
 KNOWLEDGE_DAILY_REQUEST_LIMIT = config('KNOWLEDGE_DAILY_REQUEST_LIMIT', default=40, cast=int)
+
+# ============================================================================
+# «¿QUÉ ACORDAMOS?» (IA-05): lo que dice el chat de una orden, con el mensaje de cada dato.
+# Ver docs/CHAT_AGREEMENTS.md.
+# ============================================================================
+# Apagado por defecto: contestan unas reglas, sin salir del servidor. Encendido, el texto del
+# chat va a gpt-oss-120b en Groq con los datos personales tapados, con LLM_API_KEY.
+CHAT_AGREEMENTS = config('CHAT_AGREEMENTS', default=False, cast=bool)
+# El mismo modelo y el mismo nivel que KNOWLEDGE_DAILY_REQUEST_LIMIT: cuando lleva estas llamadas
+# en 24 horas, de cualquiera, contestan las reglas y el resto queda para «Cuéntame qué pasa».
+CHAT_AGREEMENTS_DAILY_REQUEST_LIMIT = config('CHAT_AGREEMENTS_DAILY_REQUEST_LIMIT', default=40, cast=int)
 
 # Configuración de logging para producción y debugging
 LOGGING = {

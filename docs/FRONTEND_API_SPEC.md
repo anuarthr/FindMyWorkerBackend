@@ -4,7 +4,7 @@ Esta es la documentación completa de la API REST para su uso en el frontend. In
 
 **Base URL:** `http://localhost:8000` (desarrollo) | `https://api.findmyworker.com` (producción)
 
-**Última actualización:** 2026-12-24 (sección 12)
+**Última actualización:** 2026-12-28 (secciones 8.3 y 12)
 
 ---
 
@@ -1756,6 +1756,74 @@ No hay endpoint REST para enviar: los mensajes se envían por el WebSocket del c
 
 ---
 
+### 8.3 ¿Qué acordamos? (IA-05)
+
+```http
+GET /api/orders/{order_id}/agreements/
+POST /api/orders/{order_id}/agreements/
+```
+
+**Headers:** `Authorization: Bearer {token}`
+
+Solo para el cliente y el trabajador de la orden, como sus mensajes (403 para el resto, 404 si la
+orden no existe). Cómo funciona y qué acierta: [CHAT_AGREEMENTS.md](CHAT_AGREEMENTS.md).
+
+`GET` dice si el chat lo lee un modelo de inteligencia artificial, `{"uses_model": false}`, y no gasta
+cuota. Si es `true`, el texto sale del servidor con los datos personales que se reconocen tapados:
+la web lo dice antes de pedirlo.
+
+`POST`, sin cuerpo, lee los 200 mensajes más recientes. No cambia ni la orden ni el chat.
+
+**Response (200 OK):**
+
+```json
+{
+  "anything_agreed": true,
+  "message": "",
+  "source": "rules",
+  "items": [
+    {
+      "topic": "price",
+      "status": "agreed",
+      "value": { "amounts": [90000], "per": "job" },
+      "proposed_by": "worker",
+      "messages": [812, 815]
+    },
+    {
+      "topic": "date",
+      "status": "proposed",
+      "value": { "date": "2026-11-14" },
+      "proposed_by": "client",
+      "messages": [818]
+    }
+  ],
+  "pending": ["date", "time", "materials"],
+  "unclear": [],
+  "messages_read": 8,
+  "messages_total": 8,
+  "notice": "Lo leyó un programa que busca frases conocidas y puede equivocarse: comprueba cada dato en su mensaje. No cambia la orden, y su precio sale de las horas aprobadas."
+}
+```
+
+- `items`: cada dato, con los ids de los mensajes de los que sale (los mismos de 8.1). `agreed` tiene
+  siempre un mensaje de cada persona; `proposed` es lo que alguien propuso y nadie ha aceptado.
+  `proposed_by` es `client` o `worker`.
+- `anything_agreed` y `message`: si no hay nada acordado, `message` lo dice con una frase.
+- `source`: `model` si lo leyó el modelo, `rules` si lo leyeron las reglas.
+- `pending`: los temas sin acuerdo, o con una propuesta posterior sin contestar.
+- `unclear`: `[{"topic": "time", "messages": [820]}]`. Algo que se leyó sobre ese tema y que los mensajes no
+  prueban: se dice dónde mirar, y no el valor.
+- `messages_read` puede ser menor que `messages_total`: en un chat largo se leen los últimos.
+
+| `topic`     | `value`                                                                                                                                                                                    |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `price`     | `amounts`, en pesos: una cifra, o dos si es un rango. `per`: `job` (todo el trabajo), `hour`, `day`, `meter` o `unit`                                                                      |
+| `date`      | `date`. Puede haber dos acordadas: un día para mirar y otro para empezar                                                                                                                   |
+| `time`      | `kind` y `hours`: `at`, `after` y `before` con una hora (`["08:00"]`), `between` con dos, y `morning`, `afternoon` y `evening` sin ninguna                                                 |
+| `materials` | `who`: `included` (los pone el trabajador y van en el precio), `apart` (los pone el trabajador y se pagan aparte) o `client` (los pone el cliente)                                         |
+
+---
+
 ## 9. Reseñas
 
 ### 9.1 Crear Reseña
@@ -1981,6 +2049,7 @@ motivo. El navegador recibe `onopen` y después `onclose`, con el código en `ev
 | `GET /api/users/workers/recommendation-analytics/`          | 30 peticiones             | 1 minuto   | usuario           |
 | `GET /api/users/workers/recommendation-health/`             | 10 peticiones             | 1 minuto   | usuario           |
 | `POST /api/orders/{order_id}/review/`                       | 10 peticiones             | 1 hora     | usuario           |
+| `POST /api/orders/{pk}/agreements/`                         | 5 peticiones              | 1 minuto   | usuario           |
 | `POST /api/intake/`                                         | 10 peticiones             | 1 minuto   | usuario           |
 | `GET /api/intake/`                                          | sin límite                |            |                   |
 | `POST /api/agent/conversations/`                            | 10 peticiones             | 1 minuto   | usuario           |

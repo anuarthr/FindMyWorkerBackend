@@ -115,7 +115,7 @@ def _tokens(text):
             tokens.append(_digits(raw[index]))
             index += 1
         elif raw[index] in WORDS or raw[index] in THOUSAND:
-            number, index = _in_words(raw, index)
+            number, index = in_words(raw, index)
             tokens.append(number)
         else:
             tokens.append(raw[index])
@@ -132,7 +132,7 @@ def _digits(written):
     return int(number) if number.is_integer() else number
 
 
-def _in_words(raw, index):
+def in_words(raw, index):
     """«ciento ochenta y cinco», «dos mil»: the number that starts at index, and where it ends."""
     total, group, last = 0, 0, None
     while index < len(raw):

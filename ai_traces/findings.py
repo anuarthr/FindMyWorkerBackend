@@ -10,12 +10,14 @@ nothing_found     a search without results.
 rules             the rules answered, and why.
 not_written       the help wrote no answer, and why: the person saw what the search found, if it was enough.
 reasons_replaced  reasons the model gave and the data did not back.
+left_out          something read in a chat that its messages do not prove, and the rule it breaks: nobody saw it.
+lowered           agreements that only one of the two had written: they were shown as proposals.
 stopped           the agent ended without an answer.
 broke             an exception: its class and the step it came from.
 """
 from .attributes import (
-    ERROR, OPERATION, OUTCOME, PASSAGES, REASON, REASONS_KEPT, REQUEST_MODEL, ROUTE, SOURCE, STATES, STOPPED, TOOL,
-    TOOL_OUTCOME, WORKERS,
+    ERROR, LEFT_OUT, LOWERED, OPERATION, OUTCOME, PASSAGES, REASON, REASONS_KEPT, REQUEST_MODEL, ROUTE, SOURCE,
+    STATES, STOPPED, TOOL, TOOL_OUTCOME, WORKERS,
 )
 
 
@@ -28,6 +30,9 @@ def findings(spans):
         found.append({'code': 'rules', 'reason': about.get(REASON, '')})
     elif False in about.get(REASONS_KEPT, ()):  # the rules give no reasons of their own
         found.append({'code': 'reasons_replaced', 'count': about[REASONS_KEPT].count(False)})
+    found.extend({'code': 'left_out', 'reason': rule} for rule in about.get(LEFT_OUT, ()))
+    if about.get(LOWERED):
+        found.append({'code': 'lowered', 'count': about[LOWERED]})
     if about.get(OUTCOME) == 'unavailable':
         found.append({'code': 'not_written', 'reason': about.get(REASON, '')})
     if STOPPED in about:

@@ -275,6 +275,18 @@ KNOWLEDGE_ANSWERS=True
 # Opcional: KNOWLEDGE_DAILY_REQUEST_LIMIT=40
 ```
 
+«¿Qué acordamos?» (IA-05) funciona sin variables nuevas: los chats los leen unas reglas, sin salir del
+servidor. Para que los lea un modelo, con la misma clave (ver `docs/CHAT_AGREEMENTS.md`, «Encender el
+modelo»):
+
+```
+CHAT_AGREEMENTS=True
+# Opcional: CHAT_AGREEMENTS_DAILY_REQUEST_LIMIT=40   # con 0, siempre las reglas
+```
+
+Encendido, el texto del chat sale hacia Groq con los datos personales que se reconocen tapados. Decídelo
+antes de ponerlo en producción.
+
 «Cuéntame qué pasa» (IA-02) funciona sin variables nuevas: con `LLM_PROVIDER=simulated`
 (el valor por defecto) contestan las respuestas grabadas y las reglas, sin red. Para el
 modelo real, en el panel de Render (ver `docs/PROBLEM_INTAKE.md`):

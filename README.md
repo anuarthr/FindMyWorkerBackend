@@ -106,6 +106,12 @@ POST /api/orders/{id}/work-hours/
 POST /api/orders/{id}/work-hours/{log_id}/approve/
 ```
 
+### ¿Qué acordamos? (IA-05)
+```
+POST   /api/orders/{id}/agreements/   # Lo que acordó el chat de la orden: precio, día, hora y materiales, cada dato con su mensaje
+GET    /api/orders/{id}/agreements/   # Si lo lee un modelo (apagado por defecto) o las reglas: {"uses_model": true | false}
+```
+
 ### Sistema de Recomendación (HU2)
 ```
 POST   /api/users/workers/recommend/                  # Búsqueda semántica
@@ -515,6 +521,8 @@ Para detalles de arquitectura, decisiones técnicas y fundamentos teóricos:
 📖 [TECHNICAL_DECISIONS.md](docs/TECHNICAL_DECISIONS.md) - Decisiones técnicas y patrones aplicados
 
 📖 [KNOWLEDGE_RAG.md](docs/KNOWLEDGE_RAG.md) - Preguntas contestadas con fuentes reales: búsqueda por palabras y por vectores en PostgreSQL, respuesta redactada con citas que el código comprueba, y lo que miden
+
+📖 [CHAT_AGREEMENTS.md](docs/CHAT_AGREEMENTS.md) - «¿Qué acordamos?»: lo que acuerdan el cliente y el trabajador en su chat, con el mensaje de cada dato, lo que comprueba el código y lo que mide
 
 📖 [MCP_SERVER.md](docs/MCP_SERVER.md) - Servidor MCP: buscar trabajadores y pedir servicios desde un asistente de IA
 

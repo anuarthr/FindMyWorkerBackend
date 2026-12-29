@@ -96,6 +96,18 @@ class RouteTests(SimpleTestCase):
         with self.settings(LLM_API_KEY=''):
             self.assertEqual(get_route('knowledge').deployments, ())
 
+    @override_settings(CHAT_AGREEMENTS_DAILY_REQUEST_LIMIT=40)
+    def test_the_agreements_of_a_chat_stop_before_the_intake_does(self):
+        """El mismo modelo que la ayuda, hasta su propio nivel"""
+        deployment, = get_route('agreements').deployments
+        self.assertEqual(deployment.id, 'groq:gpt-oss-120b')
+        self.assertEqual((deployment.limits.requests_per_day, deployment.limits.tokens_per_minute), (40, 5_200))
+        for change, requests in (({'CHAT_AGREEMENTS_DAILY_REQUEST_LIMIT': 500}, 90), ({'KNOWLEDGE_DAILY_REQUEST_LIMIT': 5}, 40)):
+            with self.subTest(change=change), self.settings(**change):
+                self.assertEqual(get_route('agreements').deployments[0].limits.requests_per_day, requests)
+        with self.settings(LLM_API_KEY=''):
+            self.assertEqual(get_route('agreements').deployments, ())
+
     def test_a_wrong_name_says_what_to_write(self):
         with self.settings(LLM_FALLBACKS=['groq:gpt-oss-12b']), self.assertRaisesMessage(ImproperlyConfigured, 'groq:gpt-oss-120b'):
             get_route('intake')

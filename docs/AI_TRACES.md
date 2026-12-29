@@ -30,7 +30,7 @@ GET /api/admin/ai-traces/<id>/: los pasos y lo que destaca     ai_traces/finding
 | `ai_traces/findings.py` | lo que destaca en una traza, en códigos |
 | `ai_gateway/tracing.py` | lo que deja cada llamada a un modelo |
 | `hiring_agent/tracing.py` | lo que deja cada turno del agente y cada herramienta |
-| `intake/views.py`, `knowledge/answers.py` | lo que dejan las otras dos funciones |
+| `intake/views.py`, `knowledge/answers.py`, `agreements/answers.py` | lo que dejan las otras funciones |
 | `hiring_agent/eval/traced.py` | la comprobación de que la traza explica los fallos |
 
 ## Qué se guarda y qué no
@@ -50,7 +50,8 @@ una búsqueda, porque el modelo puede tomar por uno la cédula que alguien escri
 Lo que sí queda es lo que hace falta para entender un fallo: el modelo, los tokens, el motivo
 del error, el oficio y la zona que buscó el agente, los números de los trabajadores que
 encontró y propuso, por qué el código le devolvió una propuesta, y qué pasajes encontró y citó
-la ayuda.
+la ayuda. Del chat de una orden, cuántos mensajes se leyeron y sobre qué temas hubo acuerdo
+(`price`, `date`...), sin el precio, el día ni la hora.
 
 **No es anónimo para quien tenga acceso a la base.** El número de la conversación está en la
 traza y lleva a la cuenta. Borrar la conversación no borra la traza, que se queda hasta
@@ -69,6 +70,7 @@ cumplir sus 14 días, y la cuenta todavía se puede encontrar por la hora en `Ag
 | «Cuéntame qué pasa» (`POST /api/intake/`) | `invoke_workflow problem_intake` | la pasarela y cada intento con un modelo |
 | El agente (`POST /api/agent/conversations/<id>/messages/`) | `invoke_agent hiring_agent` | la espera por la cuota del minuto, la pasarela, cada intento, cada herramienta, y las reglas cuando terminan ellas |
 | La ayuda con respuesta redactada (`POST /api/knowledge/answer/`) | `invoke_workflow knowledge_answer` | la búsqueda de los pasajes (`retrieval`), la espera, la pasarela y cada intento |
+| «¿Qué acordamos?» (`POST /api/orders/<id>/agreements/`) | `invoke_workflow chat_agreements` | la espera, la pasarela y cada intento; sin pasos si leyeron las reglas sin preguntar a nadie |
 
 La distinción es del estándar: `invoke_agent` cuando el modelo decide los pasos con sus
 herramientas, `invoke_workflow` cuando los decide el código.
@@ -110,6 +112,8 @@ para que leyera otra vez las reseñas. Eso mismo dice `findings`:
 | `rules` | contestaron las reglas | `reason` |
 | `not_written` | la ayuda no redactó una respuesta; la persona vio los pasajes, si alcanzaban | `reason` |
 | `reasons_replaced` | razones que escribió el modelo y no salían de los datos | `count` |
+| `left_out` | algo que se leyó en un chat y sus mensajes no prueban: no se enseñó, y la persona vio en qué mensajes mirar | `reason` |
+| `lowered` | acuerdos de un chat que solo había escrito una de las dos personas: salieron como propuestas | `count` |
 | `stopped` | el agente terminó sin respuesta | `reason` |
 | `broke` | una excepción | `reason` (su clase) y `step` (dónde) |
 
@@ -137,6 +141,14 @@ el registro de la pasarela ese intento sigue siendo `invalid_output`.
 | `has_link` | un enlace |
 | `invalid_output` | una respuesta con otra forma |
 
+El motivo de `left_out` es la comprobación que no pasó (`agreements/reading.py`):
+
+| Motivo | Qué dijo quien leyó el chat |
+|---|---|
+| `citation_missing`, `unknown_message` | un dato que no cita ningún mensaje, o que cita uno que no está |
+| `value_not_in_messages` | una cifra, un día o una hora que no están en los mensajes que cita |
+| `unit_not_in_messages` | un precio por hora, por día, por metro o por unidad que sus mensajes no dicen |
+
 ## La API
 
 Solo para administradores (`is_staff`), solo lectura, 60 peticiones por minuto.
@@ -157,9 +169,9 @@ respuestas, de diez en diez. Los filtros son opcionales.
 
 | Campo | Valores |
 |---|---|
-| `feature` | `intake`, `agent` o `knowledge` |
+| `feature` | `intake`, `agent`, `knowledge` o `agreements` |
 | `source` | quién contestó: `model`, `cache` (una respuesta del modelo ya guardada), `rules`, `guard` (solo había órdenes para el asistente) o `search` (la ayuda no preguntó a nadie, o la respuesta no sirvió, y solo hay lo que dio la búsqueda). Vacío si se rompió antes |
-| `outcome` | `request` u `out_of_scope` («Cuéntame qué pasa»); `proposal`, `message` o `stopped` (el agente); `written`, `not_in_sources` o `unavailable` (la ayuda); `error` si salió una excepción |
+| `outcome` | `request` u `out_of_scope` («Cuéntame qué pasa»); `proposal`, `message` o `stopped` (el agente); `written`, `not_in_sources` o `unavailable` (la ayuda); `agreed`, `proposed` o `nothing` (lo más que encontró en el chat); `error` si salió una excepción |
 | `reason` | por qué no contestó el modelo, o la clase de la excepción |
 
 `GET /api/admin/ai-traces/<id>/`: lo mismo, más `findings` y `spans`, los pasos en el orden
