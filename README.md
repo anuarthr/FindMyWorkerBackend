@@ -1,545 +1,139 @@
-# FindMyWorker Backend
+# FindMyWorker: backend
 
-Sistema de recomendación inteligente basado en IA para conectar clientes con trabajadores freelance mediante búsqueda semántica.
+[Leer en español](README.es.md) · [Live demo](https://find-my-worker-frontend.vercel.app) · [Web app repository](https://github.com/anuarthr/FindMyWorkerFrontend)
 
-## Características
+FindMyWorker connects people in Santa Marta, Colombia, with plumbers, electricians, painters and other tradespeople. A client describes the problem, finds someone, agrees on the job by chat, approves the hours worked and leaves a review. It is a portfolio project: the people in the demo are invented and the payment is simulated.
 
-- 🔐 Autenticación JWT
-- 📦 Gestión de órdenes de servicio
-- ⏱️ Registro de horas trabajadas
-- 💬 Chat en tiempo real (WebSocket)
-- 📍 Búsqueda de trabajadores por ubicación
-- 🤖 Sistema de recomendación con TF-IDF
-- 🎯 Búsqueda semántica en lenguaje natural
-- 📊 Analytics y métricas de recomendación
-- 📸 Portafolio visual de evidencias con compresión automática
+This repository holds the API and all the AI: an agent with tools, answers with sources (RAG), a gateway that picks the model and keeps to its quota, conversation memory, traces with OpenTelemetry, an MCP server and evaluations that run in CI. Every AI feature also works without a language model, and has a set of test cases and a measured result.
 
-## Tecnologías
+<p align="center">
+  <img src="docs/images/agent.en.png" width="620" alt="The hiring assistant proposes three plumbers and shows, for each one, what the reviews say about their punctuality">
+</p>
 
-- Django 6.0 + Django REST Framework
-- Django Channels 4.0.0 (WebSocket)
-- PostgreSQL + PostGIS y pgvector
-- Redis 4.6.0 + django-redis 5.2.0
-- scikit-learn 1.4.0+ (Machine Learning)
-- NLTK 3.8.1+ (NLP español)
-- joblib 1.3.2+ (Model caching)
-- Pillow 12.0.0+ (Image processing)
-- boto3 + django-storages (bucket compatible con S3: Supabase Storage en producción)
+*Someone asks for a punctual plumber. The assistant puts the best rated one (4.9) last, because a review says that plumber arrived two hours late. It also makes a mistake: it says it found nothing about Marta's punctuality, and a review says «Se demoró un poco en llegar» (took a while to arrive). Local run with invented people: it replays what `gpt-oss-20b` answered on 2026-12-22 to a scenario used to tune its instructions. Prices are in Colombian pesos.*
 
-## Instalación
+## Try the demo
+
+Open the [demo](https://find-my-worker-frontend.vercel.app) now and keep reading: the free server sleeps when nobody uses it, and can take a couple of minutes to wake up. Then press **Open the demo** and tap a sample account: there is nothing to sign up for or type. The app is in Spanish and English; the sample data, in Spanish.
+
+| Sample account | What to open |
+|---|---|
+| Client | **Describe the problem** opens the search, which starts with **Tell me what's wrong**. **Search with the assistant** opens the assistant of the picture, if the server has it switched on. **Help** is in the account menu. In the chat of an order in progress, **What did we agree on?** (the sample chats only have a proposal, not accepted yet) |
+| Plumber, electrician or painter | The other side: profile, portfolio, orders and hours |
+| Administrator | **AI quality**, **Model gateway** and **AI traces**: who answered each request, how long it took, how many tokens it spent and what failed |
+
+## What the AI does, and how well
+
+The *rules* are word lists and conditions in the code: what answers when there is no language model. NDCG@5 grades the order of the first five results, from 0 to 1.
+
+| Feature | Measured | What that does not prove |
+|---|---|---|
+| **[Search](docs/RECOMMENDATION_ARCHITECTURE.md)**<br>Write what you need, and it ranks workers by words (TF-IDF), trade, rating and distance | NDCG@5 of **0.861** on 40 test queries. With TF-IDF alone, 0.755 | That real clients would agree: the queries, the 46 workers and the rule that grades them came from the same hand. Distance is not measured |
+| **[Tell me what's wrong](docs/PROBLEM_INTAKE.md)**<br>Turns a description into a trade, an urgency and the words to search | `gpt-oss-20b` got the trade right in **23 of 23** test descriptions and the urgency in 22. Rules, without a model: 19 and 15 | That it finds better people: with the search the app uses, the text as written does about as well. And it is a single run, recorded on 2026-12-15 |
+| **[Hiring assistant](docs/HIRING_AGENT.md)**<br>An agent, with its own loop and no framework, that searches, reads reviews and proposes up to three people, with the review behind each verdict. It cannot hire, pay or cancel | `gpt-oss-20b` completed **16 of 16** scenarios; rules, 13. It read the reviews right in 6 of 8 cases; rules, 7 | How it does with new requests: its instructions (`a6`) were tuned on those same scenarios, and it is a single live run, on 2026-12-22. On 8 kept apart, an earlier version completed 7 and the rules 5 (6 with today's code) |
+| **[Help with sources](docs/KNOWLEDGE_RAG.md)** (RAG)<br>Answers with linked passages from the app's help and from Colombian consumer law, or says it found nothing. It searches by words and, with a provider of vectors, by meaning too (pgvector). A model can write the answer, citing a passage in every sentence | By words, on 30 test questions: the first five passages bring **65%** of the useful ones. It says it found nothing for 7 of the 10 without an answer, and also for 7 of the 20 with one. Written by `gpt-oss-120b`, on 30 others: **14 of 20** right, and it says so for 10 of the 10 without an answer | How the written answers do with new questions: those 30 were used to tune them. They were graded by Claude, a language model, and by no person: of the 14, only 10 are fully backed by what they cite |
+| **[What did we agree on?](docs/CHAT_AGREEMENTS.md)**<br>Reads the chat of an order and lists the price, day, time and materials agreed, each with the messages that prove it | 20 test chats with 49 agreements. Rules, the default: **42 right** and 4 made up. `gpt-oss-120b`, with the help of the rules and the checks of the code: 46 right and 2 made up | That the model reads better than the rules: without their help it also gets 42 right, and a difference like this comes up by chance about 3 times in 10 |
+
+Everything that can be measured without calling a model was measured again on 2026-12-28 at commit [`7bce16b`](https://github.com/anuarthr/FindMyWorkerBackend/commit/7bce16b7d98c5695a1e93216ca636b4bf5ca8ffa), with the recorded answers of each model. The live runs were not repeated and keep their own date.
+
+<p align="center">
+  <img src="docs/images/agreements.en.png" width="680" alt="On the left, what the client and the plumber agreed in the chat. On the right, the two messages that prove the price">
+</p>
+
+*"What did we agree on?" with an invented chat, one of those used to tune the rules. They read it, without a model, and each detail opens the messages that prove it.*
+
+## Under the hood
+
+| Piece | Measured | What that does not prove |
+|---|---|---|
+| **[Model gateway](docs/AI_GATEWAY.md)**<br>Every call the app makes to a language model goes through it. It counts the quota before asking, pauses a model that keeps failing, tries the next one and keeps errors, latency and tokens for a panel | Simulated days of 240 requests: a model answers **75%** of them with a second model as backup, and 38% without it | What real traffic would do: this one is invented and has the whole quota to itself. Only "Tell me what's wrong" has a second model, from the same provider; the others go straight to the rules or, in the help, to the passages |
+| **[Agent memory](docs/AGENT_MEMORY.md)**<br>The conversation lives in PostgreSQL, and each message starts from what fits in 2,500 tokens | After 51 turns, a call takes about **2,450 tokens** instead of 10,000, and keeps 34 of 37 facts | That the model answers as well with less: on the 8 conversations used to tune the notes, in a single live run with earlier instructions (2026-12-23), it got 3 right with the notes in place of the old turns and 5 with everything |
+| **[Traces](docs/AI_TRACES.md)**<br>The steps of each answer with OpenTelemetry, kept for 14 days in the app's own database, without any text | In 24 scenarios answered by the rules, the trace alone shows the same **5 failures** as the evaluation | Why a model chose a step: the trace says which one, with what data and what came next |
+| **[Filters](docs/PROBLEM_INTAKE.md#privacidad)**<br>They mask the phones, emails, links, addresses and ID numbers they recognize before a text goes to a model. Except in the help, they also take out sentences that give the model orders (prompt injection) | None of **21 attacks** on "Tell me what's wrong" got what it asked for (`gpt-oss-20b`, a single live run, 2026-12-16) | That they stop new attacks, or attacks on the other features: these were written along with the filter, which missed 3 that the instructions stopped. Some ways of writing a phone or an address get through, and names are only masked in the chat |
+| **[MCP server](docs/MCP_SERVER.md)**<br>Five tools for an AI assistant: search, read a profile or its reviews, follow an order and ask for a service, once the person confirms | **15 test tasks** pass in CI, each with its call already written | That a model would choose those calls. It has only been tried with the client of the official SDK, not with a desktop assistant |
+
+```mermaid
+flowchart LR
+    web["Web app"] --> api["API (Django)"]
+    desk["AI assistant"] --> mcp["MCP server"] --> api
+    api --> search["Search"]
+    api --> ai["Tell me what's wrong<br/>Hiring assistant<br/>Help with sources<br/>What did we agree on?"]
+    ai -->|"the assistant's tools"| search
+    ai --> filters["Filters"] --> gateway["Model gateway"]
+    gateway --> models["gpt-oss-20b and<br/>gpt-oss-120b, on Groq"]
+    models --> checks["Checks in the code:<br/>people, figures, quotes"]
+    checks -->|"what passes"| answer["Answer"]
+    gateway -.->|"no model can answer"| rules["Rules or<br/>literal passages"]
+    rules --> answer
+    api --- db[("PostgreSQL: PostGIS, pgvector,<br/>conversations, model calls, traces")]
+```
+
+- **The code checks what it can of what a model writes, before anyone sees it**: that the workers came out of a search, that the figures match the data, and that the reviews, messages or passages exist. It does not check the meaning: the mistake in the first picture got through. What fails is left out, goes back to the model or gives way to the rules, depending on the feature.
+- **By default no model is called.** `LLM_PROVIDER=simulated` replays recorded answers for the examples and leaves the rest to the rules. With `LLM_PROVIDER=openai` (the format of the API: the models run on Groq) and a key, "Tell me what's wrong" asks a model. The assistant, the written answers and the model that reads the chat are three separate switches, off by default ([.env.example](.env.example)).
+
+## Measured, and left out
+
+| Idea | Result | Why it stayed out |
+|---|---|---|
+| [Embeddings in the search](users/search_eval/README.md) | NDCG@5 of 0.865 with them and 0.861 without | The difference could be down to chance, and the model does not fit in the 512 MB of the free server |
+| [A trained trade classifier](intake/classifier/README.md) | Macro F1 of 0.892 on 63 test texts; word lists, 0.819 | With so few texts, the difference could be down to chance too |
+| [A trained reader of reviews](orders/review_aspects/README.md) | Macro F1 of 0.713 on 204 test reviews; word lists, 0.726 | It does not beat the lists, which the assistant uses as a second opinion |
+
+Macro F1 is the average of the F1 of each class, which combines precision and recall, from 0 to 1.
+
+## How far to trust these figures
+
+- In the first table, each set of cases is split in two: one part to tune and the other only to report. When a figure comes from the tuning part, the table says so.
+- CI measures again on every pull request with the recorded answers, and fails if a result drops. Another test compares the measured figures of this page with those. The live runs are not recorded in the repository, so CI cannot repeat them.
+- **All the cases are invented and the sets are small.** Most were written and labelled by Claude, a language model, with no human review. They tell whether a change helps or hurts, not how it would go with real clients.
+
+## Run it
+
+On Linux or WSL, with Docker and Python 3.12 or 3.13. GeoDjango needs system libraries; on Ubuntu, `sudo apt-get install python3-venv binutils gdal-bin libgeos-dev libproj-dev`.
 
 ```bash
-# Clonar repositorio
 git clone https://github.com/anuarthr/FindMyWorkerBackend.git
 cd FindMyWorkerBackend
-
-# Crear entorno virtual
-python -m venv venv
-venv\Scripts\activate  # Windows
-# source venv/bin/activate  # Linux/Mac
-
-# Instalar dependencias
+python3 -m venv venv && source venv/bin/activate
 pip install -r requirements.txt
 
-# Configurar base de datos PostgreSQL con PostGIS y pgvector (docker compose trae las dos)
+cp .env.example .env                         # enough for a local copy
+docker volume create backend_postgres_data   # docker-compose.yml expects it
+docker compose up -d db                      # PostgreSQL; give it a few seconds
 
-# Ejecutar migraciones
 python manage.py migrate
-
-# Configurar NLP (descargar recursos NLTK español)
-python manage.py setup_nlp
-
-# Validar corpus de trabajadores (opcional)
-python manage.py validate_corpus --detailed
-
-# Entrenar modelo de recomendación
-python manage.py train_recommendation_model
-
-# Crear superusuario
-python manage.py createsuperuser
-
-# Iniciar Redis
-
-# Ejecutar servidor
-python manage.py runserver
+python manage.py seed_demo                   # the people, orders and reviews of the demo
+python manage.py load_knowledge              # the sources of the help
+daphne -p 8000 core.asgi:application         # the API and the WebSocket of the chat
 ```
 
-## Configuración
-
-Crear archivo `.env`:
-
-```env
-SECRET_KEY=tu-secret-key
-DEBUG=True
-ALLOWED_HOSTS=localhost,127.0.0.1
-
-DB_NAME=findmyworker
-DB_USER=postgres
-DB_PASSWORD=tu-password
-DB_HOST=localhost
-DB_PORT=5432
-
-REDIS_HOST=127.0.0.1
-REDIS_PORT=6379
-
-CORS_ORIGINS=http://localhost:5173
-```
-
-## API Endpoints
-
-### Autenticación
-```
-POST /api/auth/register/
-POST /api/auth/login/
-POST /api/auth/refresh/
-GET  /api/users/me/
-```
-
-### Órdenes
-```
-GET    /api/orders/
-POST   /api/orders/
-GET    /api/orders/{id}/
-PATCH  /api/orders/{id}/status/
-
-POST /api/orders/{id}/work-hours/
-POST /api/orders/{id}/work-hours/{log_id}/approve/
-```
-
-### ¿Qué acordamos? (IA-05)
-```
-POST   /api/orders/{id}/agreements/   # Lo que acordó el chat de la orden: precio, día, hora y materiales, cada dato con su mensaje
-GET    /api/orders/{id}/agreements/   # Si lo lee un modelo (apagado por defecto) o las reglas: {"uses_model": true | false}
-```
-
-### Sistema de Recomendación (HU2)
-```
-POST   /api/users/workers/recommend/                  # Búsqueda semántica
-POST   /api/users/workers/recommend/{log_id}/click/   # Clic en un resultado
-GET    /api/users/workers/recommendation-analytics/   # Métricas (admin)
-GET    /api/users/workers/recommendation-health/      # Health check
-```
-
-### Cuéntame qué pasa (IA-02)
-```
-POST   /api/intake/   # Descripción en lenguaje natural -> oficio, urgencia y palabras para buscar
-GET    /api/intake/   # Ejemplos para el formulario
-```
-
-### El agente (IA-04, apagado por defecto)
-```
-GET    /api/agent/                               # Si está encendido
-POST   /api/agent/conversations/                 # Empezar una conversación
-POST   /api/agent/conversations/{id}/messages/   # Mensaje -> pregunta, respuesta o propuesta de hasta tres trabajadores
-GET    /api/agent/conversations/{id}/            # Leerla, con los trabajadores como están hoy
-DELETE /api/agent/conversations/{id}/            # Borrarla
-```
-
-### Pasarela de modelos (IA-12)
-```
-GET    /api/admin/ai-gateway/   # Estado, cuota, errores y latencia de cada modelo (solo administradores)
-```
-
-### Trazas de la IA (IA-15)
-```
-GET    /api/admin/ai-traces/        # Las últimas respuestas de la IA: quién contestó, cuánto tardó y cuántos tokens (solo administradores)
-GET    /api/admin/ai-traces/{id}/   # Una respuesta paso a paso, y lo que destaca en ella
-```
-
-### Portafolio Visual (HU4)
-```
-POST   /api/users/workers/portfolio/                  # Crear item de portfolio
-GET    /api/users/workers/portfolio/                  # Listar portfolio propio
-GET    /api/users/workers/{id}/portfolio/             # Portfolio público
-PATCH  /api/users/workers/portfolio/{id}/             # Actualizar item
-DELETE /api/users/workers/portfolio/{id}/             # Eliminar item
-```
-
-### Preguntas con fuentes (IA-13)
-```
-POST   /api/knowledge/   # Pregunta -> pasajes literales con su enlace, o «No lo encuentro en las fuentes»
-POST   /api/knowledge/answer/   # Lo mismo, redactado por un modelo con citas que el código comprueba (apagado por defecto)
-GET    /api/knowledge/answer/   # Si esa redacción está encendida: {"available": true | false}
-```
-
-Busca en textos sobre cómo funciona FindMyWorker y en artículos de la Ley 1480 de 2011 (Estatuto del Consumidor), copiados en `knowledge/corpus/`. Es información general y no asesoría legal. Las normas se pueden reproducir según el artículo 41 de la [Ley 23 de 1982](https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=3431): «Es permitido a todos reproducir la Constitución, leyes, decretos, ordenanzas, acuerdos, reglamentos, demás actos administrativos y decisiones judiciales, bajo la obligación de conformarse puntualmente con la edición oficial, siempre y cuando no esté prohibido.»
-
-### WebSocket
-```
-ws://localhost:8000/ws/chat/{order_id}/?token=<jwt_token>
-```
-
----
-
-## 🤖 Sistema de Recomendación - Quick Start
-
-### 1. Búsqueda Semántica
-
-**Request:**
-```bash
-curl -X POST http://localhost:8000/api/users/workers/recommend/ \
-  -H "Content-Type: application/json" \
-  -H "Authorization: Bearer <token>" \
-  -d '{
-    "query": "Necesito plomero urgente para reparar fuga de agua",
-    "strategy": "hybrid",
-    "top_n": 5,
-    "min_rating": 4.0,
-    "latitude": 4.7110,
-    "longitude": -74.0721,
-    "max_distance_km": 15
-  }'
-```
-
-**Response:**
-```json
-{
-  "query": "Necesito plomero urgente para reparar fuga de agua",
-  "spelling_corrections": {},
-  "processed_query": "necesito plomero urgente reparar fuga agua fontanero goteo",
-  "strategy_used": "hybrid",
-  "recommendations": [
-    {
-      "id": 12,
-      "user": {
-        "first_name": "Juan",
-        "last_name": "Pérez"
-      },
-      "profession": "Plomero",
-      "bio": "Plomero con 10 años de experiencia. Especializado en reparaciones urgentes de fugas...",
-      "rating": 4.8,
-      "completed_orders": 156,
-      "latitude": "4.6980",
-      "longitude": "-74.0820",
-      "score": 0.87,
-      "relevance_percentage": 87,
-      "distance_km": 2.4,
-      "explanation": {
-        "matched_keywords": ["plomero", "urgente", "fuga", "reparaciones"],
-        "score_breakdown": {
-          "tfidf_score": 0.92,
-          "rating_normalized": 0.96,
-          "proximity_normalized": 0.85,
-          "final_score": 0.87
-        }
-      }
-    }
-  ],
-  "total_results": 5,
-  "performance_ms": 45,
-  "log_id": 1234
-}
-```
-
-### 2. Estrategias Disponibles
-
-| Estrategia | Descripción | Cuándo usar |
-|------------|-------------|-------------|
-| **tfidf** | ML puro basado en similitud semántica | Query descriptiva y detallada |
-| **fallback** | Geo-proximidad + rating (sin ML) | Query genérica o corpus pequeño |
-| **hybrid** | 50% TF-IDF + 30% rating + 20% proximidad | Balancear relevancia + calidad + cercanía (recomendado) |
-
-### 3. Analytics Dashboard
+It needs neither Redis nor any key. The [web app](https://github.com/anuarthr/FindMyWorkerFrontend) expects the API at `http://localhost:8000`.
 
 ```bash
-curl -X GET http://localhost:8000/api/users/workers/recommendation-analytics/ \
-  -H "Authorization: Bearer <admin_token>"
+pip install -r requirements-mcp.txt          # only for the MCP server and its tests
+python manage.py test                        # the whole suite
+
+# Measure again, without a key, a network or a database
+python manage.py evaluate_search_vectors --split test
+python manage.py evaluate_intake --mode recorded --model openai/gpt-oss-20b
+python manage.py evaluate_agent --mode rules
+python manage.py evaluate_agent_memory
+python manage.py evaluate_answers
+python manage.py evaluate_agreements --split test
+python manage.py simulate_gateway
 ```
 
-**Response:**
-```json
-{
-  "total_searches": 1523,
-  "unique_users": 342,
-  "avg_results_per_search": 4.2,
-  "cache_hit_rate": 0.78,
-  "avg_response_time_ms": 52,
-  "click_through_rate": 0.34,
-  "mean_reciprocal_rank": 0.68,
-  "a_b_test_results": {
-    "tfidf": {"searches": 507, "ctr": 0.29, "mrr": 0.65},
-    "fallback": {"searches": 498, "ctr": 0.31, "mrr": 0.63},
-    "hybrid": {"searches": 518, "ctr": 0.42, "mrr": 0.75}
-  },
-  "corpus_health": {
-    "total_workers": 156,
-    "workers_with_bio": 142,
-    "coverage_percentage": 0.91
-  }
-}
-```
+Built with Django 6, Django REST Framework, Channels, PostgreSQL (PostGIS and pgvector), scikit-learn, OpenTelemetry and the MCP SDK. It runs on Render, with the database and the photos on Supabase and the web app on Vercel.
 
-### 4. Health Check
+## Documentation
 
-```bash
-curl http://localhost:8000/api/users/workers/recommendation-health/
-```
+It is in Spanish. Besides the documents linked above:
 
-**Response:**
-```json
-{
-  "status": "ready",
-  "model_trained": true,
-  "corpus_size": 156,
-  "cache_status": "connected",
-  "model_last_trained": "2026-01-26T10:30:00Z",
-  "avg_response_time_ms": 48
-}
-```
+- [FRONTEND_API_SPEC.md](docs/FRONTEND_API_SPEC.md): the API, starting with the [list of routes](docs/FRONTEND_API_SPEC.md#rutas)
+- [AGENT_API.md](docs/AGENT_API.md): the assistant inside the app, with its quota, its times and what it keeps
+- [DEPLOYMENT.md](docs/DEPLOYMENT.md): production, step by step
+- [TECHNICAL_DECISIONS.md](docs/TECHNICAL_DECISIONS.md): decisions, and what the codes in the comments stand for (HU2, IA-04)
 
-> Estados: `ready` (listo), `not_trained`, `degraded`, `unhealthy`. Ver `docs/TECHNICAL_DECISIONS.md` TD-003.
+## Author
 
-### 5. Management Commands
-
-```bash
-# Descargar recursos NLP (stopwords español, tokenizers)
-python manage.py setup_nlp
-
-# Validar calidad del corpus
-python manage.py validate_corpus --detailed
-
-# Entrenar modelo TF-IDF (ejecutar después de agregar/actualizar trabajadores)
-python manage.py train_recommendation_model
-
-# Ver ayuda de cada comando
-python manage.py <command> --help
-```
-
-### 6. Métricas y Monitoreo
-
-**Métricas clave:**
-- **CTR (Click-Through Rate):** % de búsquedas que generan clic en un trabajador
-- **MRR (Mean Reciprocal Rank):** Posición promedio del trabajador clickeado (1/posición)
-- **Cache Hit Rate:** % de queries servidas desde Redis cache
-- **Response Time:** Latencia promedio de búsquedas
-
-**Logs automáticos:**
-Cada búsqueda se registra en `RecommendationLog` con:
-- Query original + procesada
-- Estrategia utilizada
-- Resultados devueltos
-- Performance (ms)
-- User engagement (clicks, conversiones)
-
-### 7. Producción - Reentrenamiento Automático
-
-Agregar cronjob para reentrenar modelo diariamente:
-
-```bash
-# Editar crontab
-crontab -e
-
-# Agregar línea (reentrenar a las 2 AM)
-0 2 * * * cd /path/to/project && /path/to/venv/bin/python manage.py train_recommendation_model
-```
-
-### 8. Testing
-
-```bash
-# Unit tests (motor de recomendación)
-python manage.py test users.tests.test_recommendation_engine
-
-# Integration tests (API endpoints)
-python manage.py test users.tests.test_recommendation_api
-
-# Todos los tests
-python manage.py test users.tests
-```
-
-### 9. Troubleshooting
-
-**Error: "NLTK stopwords not found"**
-```bash
-python manage.py setup_nlp
-```
-
-**Error: "No trained model found"**
-```bash
-# Entrenar modelo inicial
-python manage.py train_recommendation_model
-
-# Verificar cache
-redis-cli -n 1 GET ':1:recommendation_model_data'
-```
-
-**Resultados irrelevantes:**
-```bash
-# Validar corpus
-python manage.py validate_corpus --detailed
-
-# Si hay bios vacías, usar --fix-empty
-python manage.py validate_corpus --fix-empty
-```
-
----
-
-## � Portafolio Visual - Quick Start
-
-### 1. Subir Foto de Proyecto
-
-**Request:**
-```bash
-curl -X POST http://localhost:8000/api/users/workers/portfolio/ \
-  -H "Authorization: Bearer <worker_token>" \
-  -F "title=Remodelación de Cocina" \
-  -F "description=Proyecto completo de remodelación con instalación de muebles y acabados" \
-  -F "image=@foto_proyecto.jpg"
-```
-
-**Response:**
-```json
-{
-  "id": 1,
-  "title": "Remodelación de Cocina",
-  "description": "Proyecto completo de remodelación con instalación de muebles y acabados",
-  "image": "/media/portfolio/worker_12/178de8eb165247f8a3174b7256ffc89a.jpg",
-  "image_url": "http://localhost:8000/media/portfolio/worker_12/178de8eb165247f8a3174b7256ffc89a.jpg",
-  "created_at": "2026-02-10T15:30:00Z"
-}
-```
-
-### 2. Características del Sistema
-
-- ✅ **Compresión automática:** Imágenes >1600px se redimensionan manteniendo aspect ratio
-- ✅ **Optimización de calidad:** JPEG 80%, WebP 80%, PNG optimizado
-- ✅ **Validaciones robustas:** Tamaño máximo 5MB, formatos permitidos (JPG, PNG, WEBP)
-- ✅ **Solo la imagen:** toda foto (perfil, portafolio y reseñas) se guarda derecha, sin EXIF ni XMP y con un nombre al azar
-- ✅ **Storage flexible:** Desarrollo local + producción en Supabase Storage (API compatible con S3)
-- ✅ **Permisos granulares:** Solo WORKER puede crear, lectura pública para todos
-
-### 3. Ver Portfolio Público
-
-```bash
-curl http://localhost:8000/api/users/workers/12/portfolio/
-```
-
-**Response:**
-```json
-[
-  {
-    "id": 1,
-    "title": "Remodelación de Cocina",
-    "description": "Proyecto completo de remodelación...",
-    "image_url": "http://localhost:8000/media/portfolio/worker_12/178de8eb165247f8a3174b7256ffc89a.jpg",
-    "created_at": "2026-02-10T15:30:00Z"
-  },
-  {
-    "id": 2,
-    "title": "Instalación Eléctrica Residencial",
-    "description": "Cableado completo para casa de 3 pisos...",
-    "image_url": "http://localhost:8000/media/portfolio/worker_12/f27fd3fcf7334560b6a7275861fd2e3a.jpg",
-    "created_at": "2026-02-08T10:15:00Z"
-  }
-]
-```
-
-### 4. Actualizar/Eliminar Items
-
-**Actualizar:**
-```bash
-curl -X PATCH http://localhost:8000/api/users/workers/portfolio/1/ \
-  -H "Authorization: Bearer <worker_token>" \
-  -F "title=Remodelación Completa de Cocina Moderna"
-```
-
-**Eliminar:**
-```bash
-curl -X DELETE http://localhost:8000/api/users/workers/portfolio/1/ \
-  -H "Authorization: Bearer <worker_token>"
-```
-
-### 5. Configuración de Storage
-
-**Desarrollo (local):**
-```python
-# settings.py
-USE_S3 = False
-MEDIA_ROOT = BASE_DIR / 'media'
-MEDIA_URL = '/media/'
-```
-
-**Producción (Supabase Storage, con su API compatible con S3; ver `docs/DEPLOYMENT.md`, sección 3):**
-```env
-USE_S3=True
-AWS_ACCESS_KEY_ID=supabase-s3-access-key-id
-AWS_SECRET_ACCESS_KEY=supabase-s3-secret-access-key
-AWS_STORAGE_BUCKET_NAME=findmyworker
-AWS_S3_REGION_NAME=us-east-2
-AWS_S3_ENDPOINT_URL=https://<project-ref>.storage.supabase.co/storage/v1/s3
-```
-
-Los estáticos del admin los sirve WhiteNoise desde el contenedor en los dos casos.
-
-### 6. Testing
-
-```bash
-# Tests completos de portfolio (24 tests)
-python manage.py test users.tests.test_portfolio -v 2
-
-# Tests específicos
-python manage.py test users.tests.test_portfolio.ImageValidatorTests
-python manage.py test users.tests.test_portfolio.PortfolioPermissionsTests
-python manage.py test users.tests.test_portfolio.PortfolioEndpointTests
-```
-
-### 7. Estructura de Almacenamiento
-
-```
-media/
-└── portfolio/
-    ├── worker_12/
-    │   ├── 178de8eb165247f8a3174b7256ffc89a.jpg
-    │   └── f27fd3fcf7334560b6a7275861fd2e3a.jpg
-    ├── worker_45/
-    │   └── 3b4bb9afb68a40c2ae5a3b4485bd604d.jpg
-    └── worker_78/
-        ├── de9ffda7fd564509b02e7f6857340876.jpg
-        └── 5de41d76104c443ebb784c50d30b3a08.webp
-```
-
----
-## ✅ Historias de Usuario Implementadas
-
-- [x] **HU1:** Exploración Avanzada de Trabajadores
-- [x] **HU2:** Búsqueda Semántica Inteligente (IA TF-IDF)
-- [x] **HU3:** Mapa Interactivo de Talentos (GeoDjango)
-- [x] **HU4:** Portafolio Visual de Evidencias
-- [x] **HU5:** Flujo de Contratación con Pagos
-- [x] **HU6:** Chat en Tiempo Real (WebSockets)
-- [x] **HU7:** Sistema de Reputación
-- [x] **HU8:** Tablero de Control Administrativo
-
----
-## �📚 Documentación Técnica
-
-Para detalles de arquitectura, decisiones técnicas y fundamentos teóricos:
-
-📖 [RECOMMENDATION_ARCHITECTURE.md](docs/RECOMMENDATION_ARCHITECTURE.md) - Sistema de recomendación inteligente
-
-📖 [FRONTEND_API_SPEC.md](docs/FRONTEND_API_SPEC.md) - Especificación completa de API para frontend
-
-📖 [TECHNICAL_DECISIONS.md](docs/TECHNICAL_DECISIONS.md) - Decisiones técnicas y patrones aplicados
-
-📖 [KNOWLEDGE_RAG.md](docs/KNOWLEDGE_RAG.md) - Preguntas contestadas con fuentes reales: búsqueda por palabras y por vectores en PostgreSQL, respuesta redactada con citas que el código comprueba, y lo que miden
-
-📖 [CHAT_AGREEMENTS.md](docs/CHAT_AGREEMENTS.md) - «¿Qué acordamos?»: lo que acuerdan el cliente y el trabajador en su chat, con el mensaje de cada dato, lo que comprueba el código y lo que mide
-
-📖 [MCP_SERVER.md](docs/MCP_SERVER.md) - Servidor MCP: buscar trabajadores y pedir servicios desde un asistente de IA
-
-📖 [PROBLEM_INTAKE.md](docs/PROBLEM_INTAKE.md) - «Cuéntame qué pasa»: un modelo de lenguaje convierte la descripción del cliente en una solicitud
-
-📖 [AI_GATEWAY.md](docs/AI_GATEWAY.md) - Pasarela de modelos: rutas, respaldo, cuotas, contador de tokens y panel
-
-📖 [HIRING_AGENT.md](docs/HIRING_AGENT.md) - Agente que busca, compara y propone a quién contratar, sin contratar por su cuenta: reglas, escenarios y cifras
-
-📖 [AGENT_API.md](docs/AGENT_API.md) - El agente en la API: endpoints, quién contesta, reparto de la cuota, tiempos y qué se guarda
-
-📖 [AGENT_MEMORY.md](docs/AGENT_MEMORY.md) - Memoria de la conversación con el agente: qué se guarda, qué lee el modelo en cada llamada y cuánto pesa
-
-📖 [AI_TRACES.md](docs/AI_TRACES.md) - Trazas de la IA con OpenTelemetry: cada respuesta paso a paso, sin guardar ningún texto, y si alcanza para explicar los fallos del agente
-
----
-
-## 👥 Contribuidores
-
-- Anuarth Rincon - [@anuarthr](https://github.com/anuarthr)
+Anuarth Rincon, [@anuarthr](https://github.com/anuarthr)
