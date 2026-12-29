@@ -199,9 +199,14 @@ class ChatConsumer(WebsocketConsumer):
                 f"Error al procesar mensaje del usuario {self.user.pk}: {str(e)}",
                 exc_info=True
             )
+            # Pudo guardarse y fallar después, al repartirlo: escribirlo otra vez sin mirar
+            # lo duplicaría.
             self.send(text_data=json.dumps({
                 'type': 'error',
-                'message': f'Error al procesar mensaje: {str(e)}'
+                'message': (
+                    'No pudimos enviar tu mensaje. '
+                    'Recarga la página y, si no aparece, escríbelo otra vez.'
+                )
             }))
     
     def chat_message(self, event):

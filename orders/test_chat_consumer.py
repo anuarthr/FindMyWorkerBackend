@@ -7,6 +7,7 @@ Cubre:
 - Una conexión rechazada no escribe, no entra en el grupo de la orden ni recibe
   datos de ella
 - Quien participa en la orden recibe la confirmación, envía y recibe
+- Si un mensaje falla, quien lo escribió lee qué hacer, y la causa queda en el registro
 - El registro del servidor nombra cada cuenta por su número, nunca por su correo
 """
 import json
@@ -14,7 +15,7 @@ from contextlib import asynccontextmanager
 from decimal import Decimal
 from unittest.mock import patch
 
-from channels.layers import get_channel_layer
+from channels.layers import InMemoryChannelLayer, get_channel_layer
 from channels.routing import URLRouter
 from channels.testing import WebsocketCommunicator
 from django.contrib.auth import get_user_model
@@ -163,6 +164,29 @@ class ChatConsumerTests(TransactionTestCase):
         self.assertEqual(message.content, '¿A qué hora llegas?')
         self.assertEqual(message.service_order_id, self.order.id)
         self.assertEqual(message.sender_id, self.client_user.id)
+
+    async def test_a_message_that_fails_answers_what_to_do_and_the_chat_goes_on(self):
+        """Falle al guardarlo o, ya guardado, al repartirlo"""
+        failures = (
+            ('sin base', 0, patch.object(Message.objects, 'create', side_effect=DatabaseError('sin base'))),
+            ('sin reparto', 1, patch.object(InMemoryChannelLayer, 'group_send', side_effect=OSError('sin reparto'))),
+        )
+        async with self._connection(self._path(self.order.id, self.client_user)) as customer:
+            await self._join(customer, 'cliente')
+            for cause, saved, failure in failures:
+                with self.subTest(cause):
+                    with failure, self.assertLogs('orders.consumers', 'ERROR') as log:
+                        await customer.send_json_to({'message': cause})
+                        self.assertEqual(await customer.receive_json_from(TIMEOUT), {
+                            'type': 'error',
+                            'message': 'No pudimos enviar tu mensaje. '
+                                       'Recarga la página y, si no aparece, escríbelo otra vez.',
+                        })
+                    self.assertEqual(str(log.records[0].exc_info[1]), cause)
+                    self.assertEqual(await Message.objects.filter(content=cause).acount(), saved)
+
+            await customer.send_json_to({'message': '¿A qué hora llegas?'})
+            self.assertEqual((await customer.receive_json_from(TIMEOUT))['content'], '¿A qué hora llegas?')
 
     async def test_the_log_names_each_account_by_its_number(self):
         """Al rechazar a alguien, al entrar, al escribir y con cada mensaje que falla"""
