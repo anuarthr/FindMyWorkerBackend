@@ -1,4 +1,11 @@
 {
+ "about": "Qué trae la búsqueda en las fuentes y cuándo calla, medido con PostgreSQL en cada mitad de las preguntas (docs/KNOWLEDGE_RAG.md). differences es cuánto cambia el NDCG@5 de la primera búsqueda sobre la segunda: media e intervalo del 95 %, y si el intervalo contiene el 0 no se distinguen. knowledge/tests/test_quality.py falla si una cifra se mueve.",
+ "measured_on": "2026-12-23",
+ "vectors_model": "intfloat/multilingual-e5-small",
+ "questions": {
+  "answerable": 20,
+  "unanswerable": 10
+ },
  "dev": {
   "systems": {
    "words": {
@@ -25,6 +32,23 @@
    "vectors": {
     "answered": 0.85,
     "abstained": 0.8
+   }
+  },
+  "differences": {
+   "vectors - words": {
+    "mean": -0.006,
+    "low": -0.133,
+    "high": 0.123
+   },
+   "hybrid - words": {
+    "mean": 0.092,
+    "low": 0.018,
+    "high": 0.175
+   },
+   "hybrid - vectors": {
+    "mean": 0.098,
+    "low": 0.013,
+    "high": 0.19
    }
   }
  },
@@ -54,6 +78,23 @@
    "vectors": {
     "answered": 0.6,
     "abstained": 0.6
+   }
+  },
+  "differences": {
+   "vectors - words": {
+    "mean": 0.086,
+    "low": -0.043,
+    "high": 0.226
+   },
+   "hybrid - words": {
+    "mean": 0.131,
+    "low": 0.043,
+    "high": 0.236
+   },
+   "hybrid - vectors": {
+    "mean": 0.045,
+    "low": -0.02,
+    "high": 0.121
    }
   }
  }

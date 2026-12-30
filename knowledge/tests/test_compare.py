@@ -1,8 +1,15 @@
-"""Tests de cómo se elige el mínimo y se mide la abstención, sin base."""
+"""Tests de cómo se elige el mínimo, se mide la abstención y se publican las cifras, sin base."""
+import json
+import re
+from pathlib import Path
+
+from django.conf import settings
 from django.test import SimpleTestCase
 
-from knowledge.eval.compare import abstention, choose_minimum, keys_of, measure
-from knowledge.eval.dataset import EvalQuestion
+from knowledge import eval as evaluation
+from knowledge.eval.compare import COMPARISONS, abstention, choose_minimum, keys_of, measure
+from knowledge.eval.dataset import SPLITS, EvalQuestion, load_questions
+from knowledge.eval.vectors import vectors_file
 from knowledge.retrieval import Ranking
 
 
@@ -47,3 +54,35 @@ class CompareTests(SimpleTestCase):
         """«y» va primera en el híbrido de b: segunda por palabras y primera por vectores"""
         self.assertEqual(keys_of(self.rankings['b'], 'hybrid'), ['y', 'x'])
         self.assertEqual(keys_of(self.rankings['b'], 'words'), ['x', 'y'])
+
+
+class PublishedFiguresTests(SimpleTestCase):
+    """Las cifras salen de PostgreSQL y las repite test_quality.py. Aquí, que el fichero diga lo que el documento."""
+
+    def setUp(self):
+        self.baseline = json.loads((Path(evaluation.__file__).parent / 'baseline.json').read_text(encoding='utf-8'))
+        self.document = (Path(settings.BASE_DIR) / 'docs' / 'KNOWLEDGE_RAG.md').read_text(encoding='utf-8')
+
+    def test_the_questions_the_date_and_the_vectors(self):
+        """Cuántas preguntas tiene cada mitad, cuándo se midió y con qué vectores"""
+        for split in SPLITS:
+            answerable = [question.answerable for question in load_questions() if question.split == split]
+            self.assertEqual(self.baseline['questions'], {
+                'answerable': answerable.count(True), 'unanswerable': answerable.count(False),
+            })
+        self.assertIn(f"Medido con PostgreSQL 15 en la CI el {self.baseline['measured_on']}", self.document)
+        vectors = json.loads(vectors_file('e5-small').read_text(encoding='utf-8'))
+        self.assertTrue(vectors['original_model'].startswith(self.baseline['vectors_model']))
+
+    def test_the_differences_are_the_ones_of_the_document(self):
+        """La media y el intervalo de cada diferencia, en dev y en test"""
+        names = {'words': 'palabras', 'vectors': 'vectores', 'hybrid': 'las dos'}
+        for first, second in COMPARISONS:
+            row = re.search(rf'(?m)^\| {names[first]} menos {names[second]} \|(.+)$', self.document)[1]
+            written = [float(number.replace(',', '.')) for number in re.findall(r'[+-]\d,\d{3}', row)]
+            stored = [
+                self.baseline[split]['differences'][f'{first} - {second}'][name]
+                for split in SPLITS for name in ('mean', 'low', 'high')
+            ]
+            with self.subTest(first=first, second=second):
+                self.assertEqual(written, stored)

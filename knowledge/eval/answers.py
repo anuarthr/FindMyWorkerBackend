@@ -89,9 +89,8 @@ def replay(question, item, retrieved=None):
 
 def report():
     """The figures of the recorded answers."""
-    retrieved, labels = read_json(RETRIEVED_FILE), read_json(LABELS_FILE)['questions']
-    recorded = read_json(ANSWERS_FILE)
-    questions = dev_questions()
+    retrieved, reading, recorded = read_json(RETRIEVED_FILE), read_json(LABELS_FILE), read_json(ANSWERS_FILE)
+    questions, labels = dev_questions(), reading['questions']
     outcomes = {}
     for question in questions:
         if not retrieved[question.id]['passages']:
@@ -104,6 +103,10 @@ def report():
     return {
         'model': recorded['model'],
         'prompt_version': recorded['prompt_version'],
+        'asked_on': max(item['asked_on'] for item in recorded['items'].values()),
+        # Who said which answers are right and which sentences are in their passages.
+        'read_by': reading['read_by'],
+        'read_on': reading['read_on'],
         'outcomes': dict(Counter(outcome for outcome, _, _ in outcomes.values())),
         'sentences': _support(outcomes, labels, (WRITTEN,)),
         # Each written answer counts once, by the worst of its sentences.
