@@ -17,6 +17,7 @@ from statistics import median
 from ai_gateway.client import ProviderError
 from ai_gateway.routes import agreements_deployment
 from ai_gateway.tokens import reserved_tokens
+from core.metrics import mcnemar
 
 from .. import rules
 from ..conversation import Message, prepare
@@ -110,13 +111,39 @@ def _dated(item, chat):
 
 def figures(split):
     """The table of a split: each reader against the marks, and what the model gets to see."""
-    chats = load_chats(split)
+    chats, found = load_chats(split), readings(split)
     return {
         'chats': len(chats),
         'messages': sum(len(chat.messages) for chat in chats),
-        'readers': {who: score(chats, read) for who, read in readings(split).items()},
+        **(_asked(found[MODEL]) if MODEL in found else {}),
+        'readers': {who: score(chats, read) for who, read in found.items()},
+        **({'model_against_rules': against(chats, found[MODEL], found[RULES])} if MODEL in found else {}),
         'personal_data': personal_data(chats),
         'quota': quota(split),
+    }
+
+
+def _asked(read):
+    """Which model gave the recorded answers of those chats, and when it gave the last one."""
+    recorded = read_json(ANSWERS_FILE)
+    return {'model': recorded['model'], 'asked_on': max(recorded['items'][key]['asked_on'] for key in read)}
+
+
+def against(chats, first, second):
+    """
+    Two readers over the chats that both have read: how many of the marked agreements, and of the
+    chats without any error, only the first gets right (better) or only the second (worse), and
+    McNemar's p. Past 0.05, these chats cannot tell the two apart.
+    """
+    changes = {'agreed': Counter(), 'chats_all_right': Counter()}
+    for chat in (chat for chat in chats if chat.id in first and chat.id in second):
+        ours, theirs = (_against_the_marks(chat, read[chat.id]) for read in (first, second))
+        for mark in chat.agreed:
+            changes['agreed'][(mark not in ours[0]['missed']) - (mark not in theirs[0]['missed'])] += 1
+        changes['chats_all_right'][_all_right(ours) - _all_right(theirs)] += 1
+    return {
+        what: {'better': counts[1], 'worse': counts[-1], 'p': round(mcnemar(counts[1], counts[-1]), 3)}
+        for what, counts in changes.items()
     }
 
 
@@ -130,9 +157,7 @@ def score(chats, read):
     whole, topics, kinds = Counter(), {topic: Counter() for topic in TOPICS}, {}
     refused, status, cited, silent, clean = Counter(), Counter(), 0, Counter(), 0
     for chat in chats:
-        items = read[chat.id].items
-        agreed = _compare(chat.agreed, [item for item in items if item.status == AGREED])
-        proposed = _compare(chat.proposed, [item for item in items if item.status == PROPOSED])
+        agreed, proposed = compared = _against_the_marks(chat, read[chat.id])
         whole.update({f'agreed {name}': len(found) for name, found in agreed.items()})
         whole.update({f'proposed {name}': len(found) for name, found in proposed.items()})
         for name, found in agreed.items():
@@ -142,7 +167,7 @@ def score(chats, read):
                 kinds.setdefault(kind, Counter())[name] += len(found)
         cited += sum(_cites(mark, item, chat) for mark, item in agreed['right'])
         silent.update({'chats': not chat.agreed, 'right': not chat.agreed and not (agreed['made_up'])})
-        clean += not any(found[name] for found in (agreed, proposed) for name in ('made_up', 'missed'))
+        clean += _all_right(compared)
         refused.update(each.rule for each in read[chat.id].refused)
         status.update(lowered=read[chat.id].lowered, raised=read[chat.id].raised)
     return {
@@ -155,6 +180,18 @@ def score(chats, read):
         'by_kind': {kind: _three(counts) for kind, counts in sorted(kinds.items())},
         'left_out': dict(sorted(refused.items())), **status,
     }
+
+
+def _against_the_marks(chat, reading):
+    """What it says that was agreed and what it leaves as proposed, each as _compare() gives it."""
+    return tuple(
+        _compare(marks, [item for item in reading.items if item.status == status])
+        for status, marks in ((AGREED, chat.agreed), (PROPOSED, chat.proposed))
+    )
+
+
+def _all_right(compared):
+    return not any(found[name] for found in compared for name in ('made_up', 'missed'))
 
 
 def _compare(marks, items):
@@ -183,8 +220,7 @@ def differences(split):
     chats = load_chats(split)
     for who, read in readings(split).items():
         for chat in (chat for chat in chats if chat.id in read):
-            for status, marks in ((AGREED, chat.agreed), (PROPOSED, chat.proposed)):
-                compared = _compare(marks, [item for item in read[chat.id].items if item.status == status])
+            for status, compared in zip((AGREED, PROPOSED), _against_the_marks(chat, read[chat.id])):
                 for name in ('made_up', 'missed'):
                     for each in compared[name]:
                         yield f'{who} | {chat.id} | {status} {name} | {each.topic} {json.dumps(each.value)} | {list(each.messages)}'
