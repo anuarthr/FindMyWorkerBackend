@@ -1586,6 +1586,7 @@ POST /api/orders/
   "id": 42,
   "client": 1,
   "client_email": "cliente@example.com",
+  "client_name": "Ana González",
   "worker": 5,
   "worker_name": "María González",
   "worker_hourly_rate": "350.00",
@@ -1593,10 +1594,14 @@ POST /api/orders/
   "status": "PENDING",
   "status_display": "Pending",
   "agreed_price": null,
+  "pending_hours": 0.0,
+  "has_review": false,
   "created_at": "2026-01-28T10:30:00Z",
   "updated_at": "2026-01-28T10:30:00Z"
 }
 ```
+
+`client_name` es el nombre y el apellido, o el correo si la cuenta no tiene nombre, igual que `worker_name`. `pending_hours` suma las horas que el cliente todavía no aprueba y `has_review` dice si la orden ya tiene reseña. Los tres son de solo lectura y van en todas las respuestas que traen una orden: al crearla, en la lista, en el detalle y al cambiar su estado.
 
 **Status Values:**
 
