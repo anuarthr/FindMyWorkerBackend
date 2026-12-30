@@ -19,6 +19,7 @@ from ai_traces.views import TracesView, TraceView
 from intake.views import AIQualityView
 from orders.views import list_reviews
 from core.health import health
+from core.views import AIEvaluationsView
 
 router = DefaultRouter()
 router.register(r'api/workers', WorkerDiscoveryViewSet, basename='worker-discovery')
@@ -57,6 +58,8 @@ urlpatterns = [
     # Trazas de cada respuesta de la IA (IA-15): solo administradores, solo lectura
     path('api/admin/ai-traces/', TracesView.as_view(), name='ai-traces'),
     path('api/admin/ai-traces/<str:pk>/', TraceView.as_view(), name='ai-trace'),
+    # Lo que se midió de cada función de IA, con su línea base: solo administradores, solo lectura
+    path('api/admin/metrics/ai-evaluations/', AIEvaluationsView.as_view(), name='ai-evaluations'),
     path('api/reviews/', list_reviews, name='list-reviews'),
     path('', include(router.urls)),
     path('', include(admin_router.urls)),
