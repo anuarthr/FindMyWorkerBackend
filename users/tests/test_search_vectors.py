@@ -14,7 +14,7 @@ from django.test import SimpleTestCase
 from django.utils import translation
 
 from users.models import WorkerProfile
-from users.search_eval.compare import CANDIDATES, SYSTEMS, TOP_N, run
+from users.search_eval.compare import CANDIDATES, SYSTEMS, TOP_N, difference, run
 from users.search_eval.dataset import load_queries, load_workers
 from users.search_eval.offline import OfflineEngine
 from users.search_eval.vectors import (
@@ -211,3 +211,16 @@ class QualityTests(SimpleTestCase):
                 with self.subTest(split=split, system=system):
                     measured = self.reports[system]['summary'][split]['ndcg@5']
                     self.assertGreaterEqual(measured, expected - baseline['tolerance'])
+
+    def test_what_the_baseline_says_of_the_test_queries(self):
+        """How many there are, whose vectors they are and which lists they tell apart: the admin panel shows it."""
+        baseline = json.loads((SEARCH_EVAL / 'vectors_baseline.json').read_text(encoding='utf-8'))
+        queries = load_queries()
+        ids = {split: [query.id for query in queries if query.split == split] for split in ('dev', 'test')}
+        self.assertEqual(baseline['queries'], {split: len(found) for split, found in ids.items()})
+        self.assertTrue(load()['original_model'].startswith(baseline['vectors_model']))
+        for pair, expected in baseline['test_differences'].items():
+            measured = difference(self.reports, *pair.split(' - '), ids['test'])
+            for name, value in expected.items():
+                with self.subTest(pair=pair, name=name):
+                    self.assertAlmostEqual(measured[name], value, delta=0.001)
