@@ -7,11 +7,16 @@ the app looks populated on first visit. Prices are in Colombian pesos (COP).
 Those five share a public password; the other sample workers and clients
 (users/demo_people.py) have none, so nobody logs in as them.
 
+The content adds up as if people had used the app: the price of an order is the
+one of its approved hours, and the dates go in order and count back from the day
+of the seed. The open orders leave each step for the visitor to try: accept a
+request, approve hours, pay, finish the job and review it.
+
 Every run restores the demo accounts (names, contact data, worker profiles,
 is_demo flag) and writes only what is different, because the free instance
-runs it before it starts every time it wakes up. Orders, reviews, chats and
-portfolio photos are created only together with a new demo worker, so running
-it on every boot never duplicates content.
+runs it before it starts every time it wakes up. Orders, hours, reviews, chats
+and portfolio photos are created only together with a new demo worker, so
+running it on every boot never duplicates content.
 
 Usage:
     python manage.py seed_demo
@@ -30,7 +35,7 @@ allows a second reset on the same day.
 """
 
 import io
-from datetime import datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -41,8 +46,8 @@ from django.db import transaction
 from django.utils import timezone
 from PIL import Image, ImageDraw, ImageFont
 
-from orders.models import Message, Review, ServiceOrder
-from users.demo_people import MORE_CLIENTS, MORE_WORKERS
+from orders.models import Message, Review, ServiceOrder, WorkHoursLog
+from users.demo_people import MARTA, MORE_CLIENTS, MORE_WORKERS
 from users.models import PortfolioItem, User, WorkerProfile
 
 # 800x600 photos from Pexels for the demo portfolios (credits in CREDITS.md there).
@@ -59,6 +64,7 @@ DEMO_LOCATION_FIELDS = {
     "country": "Colombia",
 }
 
+# Without "joined": its date_joined says when the demo was created (see _reset_requested).
 DEMO_CLIENT = {
     "email": DEMO_CLIENT_EMAIL,
     "first_name": "Ana",
@@ -71,15 +77,25 @@ DEMO_ADMIN = {
     "first_name": "Admin",
     "last_name": "Demo",
     "phone_number": "",
+    "joined": 260,
 }
 
+# The hour of what happens on a day of work: the worker registers the hours, the client approves them, and
+# pays or finishes the order, and the review comes at night.
+LOGGED_AT, SETTLED_AT, REVIEWED_AT = "17:30", "18:30", "20:00"
+
 # The workers of the login page, the only ones with photos and open orders.
+#
+# Every number of days counts back from the day of the seed: "joined", "days_ago" of a photo and, in an
+# order, "asked", "reviewed" and the first value of each row of "hours" and "to_approve". The client
+# has approved the "hours" and not the ones "to_approve". The price is not here: it comes from them.
 WORKERS = [
     {
         "email": "carlos.plomero@findmyworker.com",
         "first_name": "Carlos",
         "last_name": "Ramírez",
         "phone_number": "+57 300 000 0002",
+        "joined": 240,
         "profession": "PLUMBER",
         "bio": (
             "Plomero con 8 años de experiencia en instalaciones residenciales "
@@ -96,32 +112,48 @@ WORKERS = [
                 "title": "Reparación de fuga en cocina",
                 "description": "Detección y reparación de fuga oculta bajo el lavaplatos. Se reemplazaron las conexiones y se verificó la presión del sistema.",
                 "photo": "carlos_fuga_cocina.jpg",
+                "days_ago": 170,
             },
             {
                 "title": "Instalación de calentador solar",
                 "description": "Instalación completa de calentador solar de 200 L, incluyendo tuberías de cobre y conexión al sistema existente.",
                 "photo": "carlos_calentador_solar.jpg",
+                "days_ago": 62,
             },
         ],
         "orders": [
             {
+                "asked": 97,
                 "description": "Fuga de agua en el baño principal, gotea del tubo bajo el lavamanos.",
                 "status": "COMPLETED",
-                "agreed_price": Decimal("80000.00"),
+                "hours": [(95, 2.5, "Cambio del sifón y de las conexiones del lavamanos.")],
+                "reviewed": 94,
                 "review_rating": 5,
                 "review_comment": "Excelente trabajo, llegó a tiempo y resolvió el problema rápidamente. Muy recomendado.",
             },
             {
+                "asked": 39,
                 "description": "Cambio de llave de paso y revisión general de tuberías.",
                 "status": "COMPLETED",
-                "agreed_price": Decimal("60000.00"),
+                "hours": [(37, 2, "Cambio de la llave de paso y revisión de las tuberías.")],
+                "reviewed": 36,
                 "review_rating": 5,
                 "review_comment": "Muy profesional y honesto con el precio. El trabajo quedó perfecto.",
             },
+            # For Ana: approve the hours of the second day.
             {
+                "asked": 6,
                 "description": "Instalación de ducha nueva en el baño de visitas.",
                 "status": "ACCEPTED",
-                "agreed_price": Decimal("120000.00"),
+                "hours": [(4, 2, "Cambio de la tubería de la ducha.")],
+                "to_approve": [(2, 1.5, "Montaje de la ducha y prueba de fugas.")],
+            },
+            # For Carlos: accept the request or turn it down.
+            {
+                "client": MARTA,
+                "asked": 1,
+                "description": "El sanitario del baño principal se queda botando agua y el recibo llegó más alto.",
+                "status": "PENDING",
             },
         ],
     },
@@ -130,6 +162,7 @@ WORKERS = [
         "first_name": "Lucía",
         "last_name": "Mendoza",
         "phone_number": "+57 300 000 0003",
+        "joined": 215,
         "profession": "ELECTRICIAN",
         "bio": (
             "Electricista certificada con 6 años de experiencia. "
@@ -145,32 +178,40 @@ WORKERS = [
                 "title": "Instalación de panel solar doméstico",
                 "description": "Instalación eléctrica completa para sistema fotovoltaico de 3 kW. Incluye tablero de distribución y medidor bidireccional.",
                 "photo": "lucia_panel_solar.jpg",
+                "days_ago": 150,
             },
             {
                 "title": "Automatización de iluminación",
                 "description": "Instalación de sistema de iluminación inteligente con control por app en sala, cocina y habitaciones.",
                 "photo": "lucia_iluminacion.jpg",
+                "days_ago": 45,
             },
         ],
         "orders": [
             {
+                "asked": 113,
                 "description": "Corto en la cocina: se disparan los breakers cuando se enciende el horno.",
                 "status": "COMPLETED",
-                "agreed_price": Decimal("150000.00"),
+                "hours": [(111, 3.5, "Revisión del circuito de la cocina y línea aparte para el horno.")],
+                "reviewed": 110,
                 "review_rating": 5,
                 "review_comment": "Lucía identificó el problema en minutos. Trabajo limpio y precio justo. 100% recomendada.",
             },
             {
+                "asked": 61,
                 "description": "Instalación de 4 tomacorrientes adicionales en el estudio.",
                 "status": "COMPLETED",
-                "agreed_price": Decimal("90000.00"),
+                "hours": [(58, 2.5, "Instalación y prueba de los cuatro tomacorrientes.")],
+                "reviewed": 57,
                 "review_rating": 4,
                 "review_comment": "Buen trabajo, muy puntual. Los tomacorrientes quedaron perfectamente instalados.",
             },
+            # For Ana: it is paid, so mark it as finished.
             {
+                "asked": 11,
                 "description": "Revisión del tablero eléctrico y cambio de breakers que se disparan.",
                 "status": "IN_ESCROW",
-                "agreed_price": Decimal("110000.00"),
+                "hours": [(8, 3, "Cambio de dos breakers y revisión de las conexiones del tablero.")],
             },
         ],
     },
@@ -179,6 +220,7 @@ WORKERS = [
         "first_name": "Miguel",
         "last_name": "Torres",
         "phone_number": "+57 300 000 0004",
+        "joined": 190,
         "profession": "PAINTER",
         "bio": (
             "Pintor profesional con 12 años de experiencia en pintura "
@@ -194,25 +236,47 @@ WORKERS = [
                 "title": "Remodelación de sala comedor",
                 "description": "Pintura completa de sala comedor con técnica de esponjado y acento de color en la pared principal. Área de 45 m².",
                 "photo": "miguel_sala_comedor.jpg",
+                "days_ago": 140,
             },
             {
                 "title": "Fachada residencial",
                 "description": "Pintura exterior de fachada colonial de un piso. Preparación de superficie, sellador y dos manos de pintura elastomérica.",
                 "photo": "miguel_fachada.jpg",
+                "days_ago": 70,
             },
         ],
         "orders": [
             {
+                "asked": 80,
                 "description": "Pintar dos habitaciones y el pasillo, paredes y techo. Aproximadamente 60 m².",
                 "status": "COMPLETED",
-                "agreed_price": Decimal("350000.00"),
+                "hours": [
+                    (76, 6, "Resane, lijado y primera mano en las habitaciones."),
+                    (75, 6, "Segunda mano, techos y pasillo."),
+                ],
+                "reviewed": 74,
                 "review_rating": 5,
                 "review_comment": "El resultado fue increíble, mejor de lo esperado. Miguel es muy detallista y dejó todo limpio al terminar.",
             },
+            # For Ana: write the review.
             {
+                "asked": 15,
+                "description": "Raspar y pintar la pared del patio, que tiene salitre.",
+                "status": "COMPLETED",
+                "hours": [
+                    (12, 3, "Raspado del salitre, sellador y estuco."),
+                    (11, 1.5, "Dos manos de pintura."),
+                ],
+            },
+            # For Ana: the hours are approved, so pay.
+            {
+                "asked": 9,
                 "description": "Pintar la fachada de la casa, dos pisos, color blanco hueso.",
                 "status": "ACCEPTED",
-                "agreed_price": Decimal("420000.00"),
+                "hours": [
+                    (7, 7, "Lavado, resane y sellador de la fachada."),
+                    (6, 7, "Dos manos de pintura blanco hueso."),
+                ],
             },
         ],
     },
@@ -293,6 +357,23 @@ def _portfolio_photo(item: dict, color: tuple) -> ContentFile:
     return _make_placeholder_image(item["title"], color)
 
 
+def _create_dated(model, rows: list, *dates):
+    """
+    Create the rows with the dates that they bring.
+
+    auto_now and auto_now_add put the moment of the seed when a row is created, so the dates are
+    written again. The hours need bulk_create, without save() or signals: a finished order takes no
+    more hours, and the first ones of an accepted order move it to IN_ESCROW, while the demo keeps
+    one that is waiting for the payment.
+    """
+    moments = [[getattr(row, name) for name in dates] for row in rows]
+    model.objects.bulk_create(rows)
+    for row, values in zip(rows, moments):
+        for name, value in zip(dates, values):
+            setattr(row, name, value)
+    model.objects.bulk_update(rows, dates)
+
+
 class Command(BaseCommand):
     help = "Seed demo data for portfolio showcase"
 
@@ -318,6 +399,7 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
+        self._today = timezone.localdate()
         if options["reset"] or self._reset_requested(options["reset_on"]):
             self._reset()
 
@@ -396,6 +478,16 @@ class Command(BaseCommand):
             user.save(update_fields=["password"])
         self.stdout.write("Demo passwords restored.")
 
+    def _day(self, days_ago: int) -> date:
+        return self._today - timedelta(days=days_ago)
+
+    def _at(self, days_ago: int, clock: str = "08:00") -> datetime:
+        """
+        That time of that day, in TIME_ZONE. The free instance boots at any time, so the content is
+        never from the same day: with hours counted from now, half of it could be in the future.
+        """
+        return timezone.make_aware(datetime.combine(self._day(days_ago), time.fromisoformat(clock)))
+
     def _seed_account(self, data: dict, role: str, **flags) -> User:
         """The account, new if it is missing, with its public data put back: visitors can edit it."""
         values = {
@@ -416,6 +508,8 @@ class Command(BaseCommand):
         else:
             user.set_unusable_password()
         user.save()
+        if "joined" in data:
+            User.objects.filter(pk=user.pk).update(date_joined=self._at(data["joined"]))
         self.stdout.write(f"Created {role.lower()}: {user.email}")
         return user
 
@@ -466,29 +560,31 @@ class Command(BaseCommand):
                 )
                 img_content = _portfolio_photo(portfolio_data, data["color"])
                 item.image.save("demo.jpg", img_content, save=True)
+                PortfolioItem.objects.filter(pk=item.pk).update(created_at=self._at(portfolio_data["days_ago"]))
 
     def _create_orders(self, clients: dict, user: User, profile: WorkerProfile, data: dict):
         for order_data in data["orders"]:
             client = clients[order_data.get("client", DEMO_CLIENT_EMAIL)]
+            accepted = order_data["status"] != ServiceOrder.Status.PENDING
             order = ServiceOrder.objects.create(
                 client=client,
                 worker=profile,
                 description=order_data["description"],
                 status=order_data["status"],
-                agreed_price=order_data["agreed_price"],
+                # Frozen when the worker accepts the order, as in ServiceOrderStatusSerializer.
+                hourly_rate_snapshot=profile.hourly_rate if accepted else None,
             )
+            hours, to_approve = order_data.get("hours", []), order_data.get("to_approve", [])
+            self._create_hours(order, hours, approved=True)
+            self._create_hours(order, to_approve, approved=False)
 
-            if order_data.get("review_rating"):
+            if "reviewed" in order_data:
                 review = Review.objects.create(
                     service_order=order,
                     rating=order_data["review_rating"],
                     comment=order_data["review_comment"],
                 )
-                if order_data.get("days_ago"):
-                    # The dates are set when a row is saved, so the real ones go in afterwards.
-                    moment = timezone.now() - timedelta(days=order_data["days_ago"])
-                    ServiceOrder.objects.filter(pk=order.pk).update(created_at=moment, updated_at=moment)
-                    Review.objects.filter(pk=review.pk).update(created_at=moment)
+                Review.objects.filter(pk=review.pk).update(created_at=self._at(order_data["reviewed"], REVIEWED_AT))
 
             if order_data["status"] in ("ACCEPTED", "IN_ESCROW"):
                 Message.objects.create(
@@ -503,3 +599,25 @@ class Command(BaseCommand):
                     sender=user,
                     content="Buenos días, puedo ir mañana en la mañana entre 9 y 11. ¿Le queda bien?",
                 )
+
+            asked_at = self._at(order_data["asked"])
+            last_day = min((row[0] for row in hours + to_approve), default=None)
+            ServiceOrder.objects.filter(pk=order.pk).update(
+                agreed_price=order.calculate_total_price() if accepted else None,
+                created_at=asked_at,
+                updated_at=asked_at if last_day is None else self._at(last_day, SETTLED_AT),
+            )
+
+    def _create_hours(self, order: ServiceOrder, rows: list, approved: bool):
+        _create_dated(WorkHoursLog, [
+            WorkHoursLog(
+                service_order=order,
+                date=self._day(days_ago),
+                hours=Decimal(hours),
+                description=description,
+                approved_by_client=approved,
+                created_at=self._at(days_ago, LOGGED_AT),
+                updated_at=self._at(days_ago, SETTLED_AT if approved else LOGGED_AT),
+            )
+            for days_ago, hours, description in rows
+        ], "created_at", "updated_at")

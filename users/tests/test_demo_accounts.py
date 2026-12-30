@@ -14,6 +14,7 @@ Cubre:
 - Hay al menos dos trabajadores por oficio, para que el buscador y el asistente comparen, y
   nadie puede entrar con las cuentas que no salen en el inicio de sesión
 - Un arranque sin nada que restaurar solo hace una consulta, y un trabajador queda entero o no queda
+- seed_demo --reset lo recrea todo: las órdenes, sus horas, sus reseñas y sus mensajes
 - La API dice qué cuentas son de ejemplo
 - seed_demo --reset-on (SEED_DEMO_RESET en el arranque) reinicia la demo una sola vez, el
   día indicado
@@ -39,7 +40,7 @@ from PIL import Image, ImageChops, ImageStat
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from orders.models import Review, ServiceOrder
+from orders.models import Message, Review, ServiceOrder, WorkHoursLog
 from users.demo_people import MORE_CLIENTS, MORE_WORKERS
 from users.management.commands import seed_demo
 from users.management.commands.seed_demo import (
@@ -182,6 +183,12 @@ class SeedDemoTests(TestCase):
     def _seed(self, *args):
         call_command('seed_demo', *args, stdout=StringIO())
 
+    def _counts(self):
+        """Cuántas filas hay de cada cosa que crea la siembra, y cuántas órdenes en cada estado"""
+        models = (User, ServiceOrder, WorkHoursLog, Review, Message, PortfolioItem)
+        by_status = ServiceOrder.objects.values_list('status').annotate(Count('id'))
+        return [model.objects.count() for model in models], dict(by_status)
+
     def test_seed_creates_complete_verified_workers(self):
         """En una base nueva, los trabajadores demo quedan contratables y visibles"""
         self._seed()
@@ -230,23 +237,25 @@ class SeedDemoTests(TestCase):
         self.assertEqual(User.objects.count(), 2 + len(WORKERS + MORE_WORKERS + MORE_CLIENTS))
 
     def test_seed_is_idempotent(self):
-        """Correrlo en cada arranque no duplica cuentas, órdenes ni fotos"""
+        """Correrlo en cada arranque no duplica cuentas, órdenes, horas, mensajes ni fotos"""
         self._seed()
-        counts = (
-            User.objects.count(),
-            ServiceOrder.objects.count(),
-            Review.objects.count(),
-            PortfolioItem.objects.count(),
-        )
+        counts = self._counts()
 
         self._seed()
 
-        self.assertEqual(counts, (
-            User.objects.count(),
-            ServiceOrder.objects.count(),
-            Review.objects.count(),
-            PortfolioItem.objects.count(),
-        ))
+        self.assertEqual(self._counts(), counts)
+
+    def test_reset_creates_everything_again(self):
+        """Lo que hicieron los visitantes se va, y vuelven las órdenes con sus horas, reseñas y mensajes"""
+        self._seed()
+        counts = self._counts()
+        ServiceOrder.objects.filter(status='ACCEPTED').update(status='CANCELLED')
+        WorkHoursLog.objects.all().delete()
+        Message.objects.all().delete()
+
+        self._seed('--reset')
+
+        self.assertEqual(self._counts(), counts)
 
     def test_seed_flags_accounts_created_before_is_demo(self):
         """Las cuentas demo que ya existían quedan marcadas sin tocar su contraseña"""
@@ -342,17 +351,17 @@ class SeedDemoTests(TestCase):
         self._seed()
 
         own = ServiceOrder.objects.filter(client__email=DEMO_CLIENT_EMAIL)
-        self.assertEqual(own.count(), sum(len(worker['orders']) for worker in WORKERS))
+        self.assertEqual(own.count(), sum('client' not in order for worker in WORKERS for order in worker['orders']))
         others = Review.objects.exclude(service_order__client__email=DEMO_CLIENT_EMAIL)
         self.assertEqual(others.count(), sum(len(worker['orders']) for worker in MORE_WORKERS))
 
         # Cada reseña lleva su fecha, no la del día de la siembra.
         first = MORE_WORKERS[0]
         ages = [
-            (timezone.now() - review.created_at).days
+            (timezone.localdate() - timezone.localdate(review.created_at)).days
             for review in others.filter(service_order__worker__user__email=first['email']).order_by('-created_at')
         ]
-        self.assertEqual(ages, [order['days_ago'] for order in first['orders']])
+        self.assertEqual(ages, [order['reviewed'] for order in first['orders']])
 
     def test_a_boot_with_nothing_to_restore_only_reads(self):
         """El plan gratuito la corre en cada despertar, antes de abrir el puerto: una consulta"""
