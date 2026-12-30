@@ -95,7 +95,7 @@ Con vectores decide el coseno, pero solo si el mínimo de ese modelo está medid
 
 Las dos copias oficiales difieren en dos puntos: Función Pública no recoge el cambio de la Ley 2439 de 2024 al artículo 47, y en el artículo 56, numeral 3, la del Senado trae la corrección del Decreto 2184 de 2012. En los dos se usó la del Senado. Quedaron fuera las notas editoriales del Senado, que tienen derechos de autor, y partes derogadas o discutidas (entre ellas el artículo 24 y dos numerales del 58).
 
-El artículo 41 de la Ley 23 de 1982 permite reproducir las normas si se respeta la edición oficial (cita en el [README](../README.md)).
+Las normas se pueden reproducir según el artículo 41 de la [Ley 23 de 1982](https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=3431): «Es permitido a todos reproducir la Constitución, leyes, decretos, ordenanzas, acuerdos, reglamentos, demás actos administrativos y decisiones judiciales, bajo la obligación de conformarse puntualmente con la edición oficial, siempre y cuando no esté prohibido.»
 
 Las leyes cambian: `read_on` dice cuándo se leyó cada una, y nada avisa si después se reforma.
 

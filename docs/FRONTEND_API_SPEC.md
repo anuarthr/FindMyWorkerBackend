@@ -2,17 +2,19 @@
 
 Esta es la documentación completa de la API REST para su uso en el frontend. Incluye todos los endpoints disponibles, estructuras de datos, ejemplos de uso, y códigos de error.
 
-**Base URL:** `http://localhost:8000` (desarrollo) | `https://api.findmyworker.com` (producción)
+**Base URL:** `http://localhost:8000` (desarrollo) | `https://findmyworker-backend.onrender.com` (producción)
 
-**Última actualización:** 2026-12-28 (secciones 8.3 y 12)
+**Última actualización:** 2026-12-28 (rutas y secciones 5.2, 6.5, 7, 8.3, 9.2, 9.4 y 12)
 
 ---
 
 ## 📑 Tabla de Contenidos
 
+[Rutas](#rutas): la lista completa, con quién puede llamar a cada una.
+
 1. [Autenticación](#1-autenticación)
 2. [Usuarios](#2-usuarios)
-3. [Trabajadores (Búsqueda Pública)](#3-trabajadores-búsqueda-pública)
+3. [Trabajadores](#3-trabajadores)
 4. [Portafolio Visual](#4-portafolio-visual)
 5. [Sistema de Recomendación IA](#5-sistema-de-recomendación-ia)
 6. [Órdenes de Servicio](#6-órdenes-de-servicio)
@@ -25,6 +27,68 @@ Esta es la documentación completa de la API REST para su uso en el frontend. In
 13. [Paginación](#13-paginación)
 14. [Notas Importantes](#14-notas-importantes)
 15. [Contacto y Soporte](#15-contacto-y-soporte)
+
+---
+
+## Rutas
+
+Todas las de la API y quién puede llamarlas. `core/test_api_index_doc.py` compara esta tabla con el código: una ruta nueva necesita su fila.
+
+| Ruta | Métodos | Qué hace | Quién | Dónde se explica |
+|---|---|---|---|---|
+| `/api/auth/register/` | POST | Crea una cuenta | cualquiera | [1.1](#11-registro-de-usuario) |
+| `/api/auth/login/` | POST | Entra y da los dos tokens | cualquiera | [1.2](#12-login-obtener-token) |
+| `/api/auth/refresh/` | POST | Cambia el token de refresco por dos tokens nuevos; el anterior deja de valer | cualquiera | [1.3](#13-refresh-token) |
+| `/api/auth/logout/` | POST | Cierra la sesión: el token de refresco deja de valer | cualquiera | [1.3.1](#131-cerrar-sesión) |
+| `/api/auth/change-password/` | POST | Cambia la contraseña | con sesión | [1.4](#14-cambiar-contraseña) |
+| `/api/auth/password-reset/` | POST | Pide el enlace para poner otra contraseña | cualquiera | [1.5](#15-solicitar-reset-de-contraseña) |
+| `/api/auth/password-reset-confirm/` | POST | Pone la contraseña nueva con ese enlace | cualquiera | [1.6](#16-confirmar-reset-de-contraseña) |
+| `/api/users/me/` | GET, PUT, PATCH | La cuenta propia | con sesión | [2.1](#21-obtener-perfil-actual) y [2.2](#22-actualizar-perfil) |
+| `/api/workers/me/` | GET, PUT, PATCH | El perfil de trabajador propio | trabajador | [2.3](#23-perfil-de-trabajador) |
+| `/api/workers/` | GET | Lista y filtra trabajadores | con sesión | [3.1](#31-listar-trabajadores) |
+| `/api/workers/{pk}/` | GET | Un trabajador | con sesión | [3.2](#32-detalle-de-trabajador) |
+| `/api/users/workers/portfolio/` | GET, POST | Los trabajos del portafolio propio | trabajador; a los demás, GET les da una lista vacía | [4.1](#41-crear-item-de-portafolio) y [4.2](#42-listar-portfolio-propio) |
+| `/api/users/workers/portfolio/{pk}/` | GET, PUT, PATCH, DELETE | Un trabajo del portafolio | leer, cualquiera; lo demás, quien lo subió o un administrador | [4.4](#44-actualizar-item-de-portafolio) y [4.5](#45-eliminar-item-de-portafolio) |
+| `/api/users/workers/{worker_id}/portfolio/` | GET | El portafolio de un trabajador | cualquiera | [4.3](#43-ver-portfolio-público-de-trabajador) |
+| `/api/orders/workers/me/completed-without-portfolio/` | GET | Órdenes terminadas que no están en el portafolio | trabajador | [4.6](#46-obtener-órdenes-completadas-sin-portfolio) |
+| `/api/users/workers/recommend/` | POST | Busca y ordena trabajadores | cualquiera | [5.1](#51-búsqueda-semántica) |
+| `/api/users/workers/recommend/{log_id}/click/` | POST | Apunta el clic en un resultado | quien buscó | [5.4](#54-registrar-un-clic-en-un-resultado) |
+| `/api/users/workers/recommendation-health/` | GET | Estado del índice de búsqueda | con sesión | [5.2](#52-health-check-del-sistema-ia) |
+| `/api/users/workers/recommendation-analytics/` | GET | Uso y clics de la búsqueda | administrador | [5.3](#53-analytics-solo-admins) |
+| `/api/intake/` | GET, POST | «Cuéntame qué pasa»: de una descripción a oficio, urgencia y palabras para buscar. GET da ejemplos | con sesión | [5.5](#55-cuéntame-qué-pasa-ia-02) |
+| `/api/agent/` | GET | Si el asistente para contratar está encendido | con sesión | [5.7](#57-el-agente-que-propone-a-quién-contratar-ia-04) |
+| `/api/agent/conversations/` | POST | Empieza una conversación con él | con sesión | [5.7](#57-el-agente-que-propone-a-quién-contratar-ia-04) |
+| `/api/agent/conversations/{conversation_id}/` | GET, DELETE | La lee o la borra | quien la empezó | [5.7](#57-el-agente-que-propone-a-quién-contratar-ia-04) |
+| `/api/agent/conversations/{conversation_id}/messages/` | POST | Manda un mensaje y devuelve la respuesta | quien la empezó | [5.7](#57-el-agente-que-propone-a-quién-contratar-ia-04) |
+| `/api/knowledge/` | POST | Una pregunta: pasajes con su enlace, o que no hay nada | con sesión | [KNOWLEDGE_RAG.md](KNOWLEDGE_RAG.md#el-endpoint) |
+| `/api/knowledge/answer/` | GET, POST | Lo mismo, redactado por un modelo con citas. GET dice si está encendido | con sesión | [KNOWLEDGE_RAG.md](KNOWLEDGE_RAG.md#la-respuesta-redactada) |
+| `/api/orders/` | POST | Pide un servicio | con sesión | [6.1](#61-crear-orden) |
+| `/api/orders/list/` | GET | Las órdenes propias | con sesión | [6.2](#62-listar-órdenes) |
+| `/api/orders/{pk}/` | GET | Una orden | quienes están en la orden | [6.3](#63-detalle-de-orden) |
+| `/api/orders/{pk}/status/` | PUT, PATCH | Acepta, paga, termina o cancela | quienes están en la orden | [6.4](#64-actualizar-estado) |
+| `/api/orders/{pk}/price-summary/` | GET | Horas y precio | quienes están en la orden | [6.5](#65-resumen-de-precio) |
+| `/api/orders/workers/me/metrics/` | GET | Trabajos, ingresos y calificación propios | trabajador | `orders/views/order_views.py` |
+| `/api/orders/{order_pk}/work-hours/` | GET, POST | Las horas de una orden. Las registra el trabajador | quienes están en la orden | [7.1](#71-listar-horas-de-una-orden) y [7.2](#72-registrar-horas) |
+| `/api/orders/{order_pk}/work-hours/{pk}/` | GET, PATCH, DELETE | Un registro. Lo corrige o lo borra el trabajador, antes de que lo aprueben | quienes están en la orden | [7.4](#74-corregir-o-borrar-horas) |
+| `/api/orders/{order_pk}/work-hours/{pk}/approve/` | POST | Aprueba un registro o retira la aprobación | el cliente de la orden | [7.3](#73-aprobar-horas) |
+| `/api/orders/{pk}/messages/` | GET | Los mensajes del chat | quienes están en la orden | [8.1](#81-listar-mensajes-de-orden) |
+| `/api/orders/chat/unread/` | GET | Mensajes sin leer, en total y por orden | con sesión | `orders/views/message_views.py` |
+| `/api/orders/{pk}/chat/mark-read/` | POST | Marca como leídos los del chat | quienes están en la orden | `orders/views/message_views.py` |
+| `/api/orders/{pk}/agreements/` | GET, POST | «¿Qué acordamos?»: el precio, el día, la hora y los materiales acordados en el chat. GET dice si lo lee un modelo | quienes están en la orden | [8.3](#83-qué-acordamos-ia-05) |
+| `/api/orders/{order_id}/review/` | GET, POST | La reseña de una orden. La escribe el cliente | quienes están en la orden | [9.1](#91-crear-reseña) y [9.3](#93-obtener-reseña-de-orden) |
+| `/api/orders/workers/{worker_id}/reviews/` | GET | Las reseñas de un trabajador | con sesión | [9.2](#92-listar-reseñas-de-trabajador) |
+| `/api/reviews/` | GET | Lo mismo, con el trabajador en `?worker=` | con sesión | [9.4](#94-reseñas-de-un-trabajador-con-worker) |
+| `/api/users/admin/dashboard/` | GET | Usuarios, órdenes e ingresos | administrador | `users/views/admin_views.py` |
+| `/api/admin/workers/` | GET | Todos los trabajadores, con su contacto y su punto exacto, también los de cuentas desactivadas | administrador | `users/views/user_views.py` |
+| `/api/admin/workers/pending/` | GET | Los que esperan verificación | administrador | `users/views/user_views.py` |
+| `/api/admin/workers/{pk}/` | GET | Uno de ellos | administrador | `users/views/user_views.py` |
+| `/api/admin/workers/{pk}/approve/` | POST | Lo verifica | administrador | `users/views/user_views.py` |
+| `/api/admin/ai-quality/` | GET | Calidad de la IA: quién contestó, tiempos, tokens y clics | administrador | [5.6](#56-panel-de-calidad-de-la-ia-solo-admins-ia-11) |
+| `/api/admin/ai-gateway/` | GET | Estado, cuota, errores y latencia de cada modelo | administrador | [AI_GATEWAY.md](AI_GATEWAY.md#el-panel) |
+| `/api/admin/ai-traces/` | GET | Las últimas respuestas de la IA | administrador | [AI_TRACES.md](AI_TRACES.md#la-api) |
+| `/api/admin/ai-traces/{pk}/` | GET | Una respuesta, paso a paso | administrador | [AI_TRACES.md](AI_TRACES.md#la-api) |
+
+Además, `GET /api/health/` dice a cualquiera si el servidor y la base de datos responden, y el chat va por el WebSocket `/ws/chat/{order_id}/` ([10.1](#101-conectar-a-chat-de-orden)).
 
 ---
 
@@ -472,7 +536,7 @@ PUT /api/workers/me/
 
 ---
 
-## 3. Trabajadores (Búsqueda Pública)
+## 3. Trabajadores
 
 ### 3.1 Listar Trabajadores
 
@@ -1128,7 +1192,7 @@ Sugerencia para la interfaz: si no va vacío, mostrar «Resultados para *electri
 GET /api/users/workers/recommendation-health/
 ```
 
-**Público**
+**Requiere autenticación:** ✅ (Cualquier rol)
 
 **Response (200 OK):**
 
@@ -1501,7 +1565,7 @@ Sugerencias para la interfaz: mientras llega la respuesta, bloquear el envío y 
 POST /api/orders/
 ```
 
-**Headers:** `Authorization: Bearer {token}` (role=CLIENT)
+**Headers:** `Authorization: Bearer {token}` (cualquier rol)
 
 **Request Body:**
 
@@ -1612,21 +1676,24 @@ Cualquier otra transición devuelve `403 Forbidden`. No existe el estado
 GET /api/orders/{id}/price-summary/
 ```
 
-**Headers:** `Authorization: Bearer {token}`
+**Headers:** `Authorization: Bearer {token}` (el cliente o el trabajador de la orden)
 
 **Response (200 OK):**
 
 ```json
 {
   "order_id": 42,
-  "hourly_rate": "350.00",
-  "total_hours": 5.5,
-  "subtotal": "1925.00",
-  "platform_fee": "96.25",
-  "total": "2021.25",
-  "currency": "PEN"
+  "worker_hourly_rate": 40000.0,
+  "total_hours_approved": 3.5,
+  "total_hours_pending": 2.0,
+  "payment_approved": 140000.0,
+  "payment_pending": 80000.0,
+  "agreed_price": 140000.0,
+  "can_complete_order": true
 }
 ```
+
+En pesos colombianos. El precio de la orden (`agreed_price`) son las horas aprobadas por la tarifa que tenía el trabajador al aceptarla. `can_complete_order` es `true` cuando ese precio es mayor que cero; si no, llega `null` o `0.0`, nunca `false`.
 
 ---
 
@@ -1638,25 +1705,34 @@ GET /api/orders/{id}/price-summary/
 GET /api/orders/{order_id}/work-hours/
 ```
 
-**Headers:** `Authorization: Bearer {token}`
+**Headers:** `Authorization: Bearer {token}` (el cliente o el trabajador de la orden)
 
 **Response (200 OK):**
 
 ```json
-[
-  {
-    "id": 1,
-    "order": 42,
-    "date": "2026-01-28",
-    "hours_worked": 3.5,
-    "description": "Reparación de tubería principal",
-    "status": "PENDING",
-    "created_at": "2026-01-28T15:30:00Z"
-  }
-]
+{
+  "count": 1,
+  "next": null,
+  "previous": null,
+  "results": [
+    {
+      "id": 1,
+      "service_order": 42,
+      "date": "2026-01-28",
+      "hours": "3.50",
+      "description": "Reparación de tubería principal",
+      "approved_by_client": false,
+      "calculated_payment": "140000.00",
+      "status_display": "Pending Approval",
+      "worker_name": "María González",
+      "created_at": "2026-01-28T10:30:00-05:00",
+      "updated_at": "2026-01-28T10:30:00-05:00"
+    }
+  ]
+}
 ```
 
-**Status Values:** `"PENDING"`, `"APPROVED"`, `"REJECTED"`
+Van de diez en diez (`?page=`), de la fecha más reciente a la más antigua. `status_display` es un texto para enseñar, y hoy llega siempre en inglés: si está aprobado lo dice `approved_by_client`.
 
 ---
 
@@ -1672,11 +1748,16 @@ POST /api/orders/{order_id}/work-hours/
 
 ```json
 {
+  "service_order": 42,
   "date": "2026-01-28",
   "hours": 3.5,
   "description": "Reparación de tubería principal"
 }
 ```
+
+`service_order` es la misma orden de la ruta y es obligatorio; `description`, no. Un registro por día, de 24 horas como mucho, sin fechas futuras y con la orden en `ACCEPTED` o `IN_ESCROW`: si no, 400.
+
+**Response (201 Created):** el registro, como en 7.1.
 
 ---
 
@@ -1688,15 +1769,40 @@ POST /api/orders/{order_id}/work-hours/{id}/approve/
 
 **Headers:** `Authorization: Bearer {token}` (role=CLIENT, dueño de la orden)
 
+**Request Body:**
+
+```json
+{
+  "approved": true
+}
+```
+
+Con `false` retira la aprobación. En los dos casos se vuelve a calcular el precio de la orden, y hace falta que siga en `ACCEPTED` o `IN_ESCROW`: si no, 400.
+
 **Response (200 OK):**
 
 ```json
 {
   "id": 1,
-  "status": "APPROVED",
-  ...
+  "approved_by_client": true,
+  "calculated_payment": 140000.0,
+  "order_agreed_price": 140000.0,
+  "message": "Hours approved successfully"
 }
 ```
+
+---
+
+### 7.4 Corregir o borrar horas
+
+```http
+PATCH /api/orders/{order_id}/work-hours/{id}/
+DELETE /api/orders/{order_id}/work-hours/{id}/
+```
+
+**Headers:** `Authorization: Bearer {token}` (el trabajador de la orden)
+
+`PATCH` acepta `hours` y `description`. Solo con la orden en `ACCEPTED` o `IN_ESCROW` y antes de que el cliente apruebe el registro: si no, 400.
 
 ---
 
@@ -1874,7 +1980,7 @@ Para añadir una foto del trabajo, manda los mismos campos como `multipart/form-
 GET /api/orders/workers/{worker_id}/reviews/
 ```
 
-**Público**
+**Requiere autenticación:** ✅ (Cualquier rol)
 
 **Query Parameters:**
 
@@ -1916,18 +2022,17 @@ GET /api/orders/{order_id}/review/
 
 ---
 
-### 9.4 Listar Todas las Reseñas (Público)
+### 9.4 Reseñas de un trabajador, con `?worker=`
 
 ```http
 GET /api/reviews/
 ```
 
-**Público**
+**Requiere autenticación:** ✅ (Cualquier rol)
 
 **Query Parameters:**
 
-- `worker` (int): Filtrar por worker_id
-- `min_rating` (int): Rating mínimo
+- `worker` (int, obligatorio): el trabajador; sin él, 400
 - `page`, `page_size`
 
 ---
