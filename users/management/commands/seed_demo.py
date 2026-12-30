@@ -80,6 +80,8 @@ DEMO_ADMIN = {
     "joined": 260,
 }
 
+CLIENT, WORKER = User.Role.CLIENT, User.Role.WORKER
+
 # The hour of what happens on a day of work: the worker registers the hours, the client approves them, and
 # pays or finishes the order, and the review comes at night.
 LOGGED_AT, SETTLED_AT, REVIEWED_AT = "17:30", "18:30", "20:00"
@@ -87,8 +89,8 @@ LOGGED_AT, SETTLED_AT, REVIEWED_AT = "17:30", "18:30", "20:00"
 # The workers of the login page, the only ones with photos and open orders.
 #
 # Every number of days counts back from the day of the seed: "joined", "days_ago" of a photo and, in an
-# order, "asked", "reviewed" and the first value of each row of "hours" and "to_approve". The client
-# has approved the "hours" and not the ones "to_approve". The price is not here: it comes from them.
+# order, "asked", "reviewed" and the first value of each row of "hours", "to_approve" and "chat". The
+# client has approved the "hours" and not the ones "to_approve". The price is not here: it comes from them.
 WORKERS = [
     {
         "email": "carlos.plomero@findmyworker.com",
@@ -147,6 +149,17 @@ WORKERS = [
                 "status": "ACCEPTED",
                 "hours": [(4, 2, "Cambio de la tubería de la ducha.")],
                 "to_approve": [(2, 1.5, "Montaje de la ducha y prueba de fugas.")],
+                "chat": [
+                    (5, "17:40", CLIENT, "Buenas tardes, Carlos. Compré una ducha nueva para el baño de visitas. ¿Cuánto me cobra por instalarla?"),
+                    (5, "17:52", WORKER, "Buenas tardes, señora Ana. Son 35 mil la hora, y eso se va en unas 3 o 4 horas."),
+                    (5, "17:58", CLIENT, "Me parece bien. ¿Los materiales los compro yo?"),
+                    (5, "18:05", WORKER, "Sí, señora: un tubo de media, dos codos y teflón."),
+                    (5, "18:11", CLIENT, "Listo. ¿Puede venir mañana a las 8?"),
+                    (5, "18:14", WORKER, "Claro que sí, mañana a las 8 estoy allá."),
+                    (4, "17:35", WORKER, "Ya quedó la tubería. Cuando seque el pegante vuelvo y le monto la ducha."),
+                    (4, "18:35", CLIENT, "Perfecto, gracias. Ya le aprobé las horas de esta visita."),
+                    (2, "17:45", WORKER, "Señora Ana, ya quedó puesta la ducha y no gotea. Le registré las horas para que me las apruebe."),
+                ],
             },
             # For Carlos: accept the request or turn it down.
             {
@@ -212,6 +225,14 @@ WORKERS = [
                 "description": "Revisión del tablero eléctrico y cambio de breakers que se disparan.",
                 "status": "IN_ESCROW",
                 "hours": [(8, 3, "Cambio de dos breakers y revisión de las conexiones del tablero.")],
+                "chat": [
+                    (10, "18:30", CLIENT, "Buenas, Lucía. Se me dispara un breaker casi todos los días. ¿Cuánto cobra por revisar el tablero?"),
+                    (10, "18:42", WORKER, "Hola, señora Ana. 40 mil la hora. Si hay que cambiar breakers, se los cobro aparte con la factura."),
+                    (10, "18:47", CLIENT, "Está bien. ¿Puede venir pasado mañana a las 9?"),
+                    (10, "18:50", WORKER, "Sí, pasado mañana a las 9 estoy en su casa."),
+                    (8, "12:10", WORKER, "Ya quedó: eran dos breakers recalentados. Los cambié y marqué cada circuito."),
+                    (7, "09:15", CLIENT, "Excelente, no se ha vuelto a disparar. Aprobé las horas y el pago ya quedó en garantía."),
+                ],
             },
         ],
     },
@@ -276,6 +297,15 @@ WORKERS = [
                 "hours": [
                     (7, 7, "Lavado, resane y sellador de la fachada."),
                     (6, 7, "Dos manos de pintura blanco hueso."),
+                ],
+                "chat": [
+                    (8, "19:05", CLIENT, "Buenas noches, Miguel. Es para pintar la fachada de una casa de dos pisos. ¿La pintura la pone usted?"),
+                    (8, "19:20", WORKER, "Buenas noches, doña Ana. La pintura la compra usted, y yo llevo rodillos y andamio. Cobro 30 mil la hora."),
+                    (8, "19:26", CLIENT, "Listo, ¿y cuánto se demora?"),
+                    (8, "19:31", WORKER, "Dos días, si no llueve. Puedo empezar mañana a las 7."),
+                    (8, "19:33", CLIENT, "Dale, mañana lo espero."),
+                    (6, "17:40", WORKER, "Ya le di la segunda mano y quedó pareja. Las horas de los dos días están registradas."),
+                    (6, "18:50", CLIENT, "Quedó linda la casa, gracias. Ya le aprobé las horas y ahora le hago el pago."),
                 ],
             },
         ],
@@ -577,6 +607,7 @@ class Command(BaseCommand):
             hours, to_approve = order_data.get("hours", []), order_data.get("to_approve", [])
             self._create_hours(order, hours, approved=True)
             self._create_hours(order, to_approve, approved=False)
+            self._create_chat(order, {CLIENT: client, WORKER: user}, order_data.get("chat", []))
 
             if "reviewed" in order_data:
                 review = Review.objects.create(
@@ -585,20 +616,6 @@ class Command(BaseCommand):
                     comment=order_data["review_comment"],
                 )
                 Review.objects.filter(pk=review.pk).update(created_at=self._at(order_data["reviewed"], REVIEWED_AT))
-
-            if order_data["status"] in ("ACCEPTED", "IN_ESCROW"):
-                Message.objects.create(
-                    service_order=order,
-                    sender=client,
-                    content="Hola, ¿cuándo podría venir a revisar el trabajo?",
-                )
-                # Worker reply stays unread for the client, so the chat unread
-                # badge has something to show in the demo.
-                Message.objects.create(
-                    service_order=order,
-                    sender=user,
-                    content="Buenos días, puedo ir mañana en la mañana entre 9 y 11. ¿Le queda bien?",
-                )
 
             asked_at = self._at(order_data["asked"])
             last_day = min((row[0] for row in hours + to_approve), default=None)
@@ -621,3 +638,16 @@ class Command(BaseCommand):
             )
             for days_ago, hours, description in rows
         ], "created_at", "updated_at")
+
+    def _create_chat(self, order: ServiceOrder, people: dict, rows: list):
+        """The last message stays unread, so the chat badge of whoever receives it has something to show."""
+        _create_dated(Message, [
+            Message(
+                service_order=order,
+                sender=people[role],
+                content=content,
+                is_read=number < len(rows),
+                timestamp=self._at(days_ago, clock),
+            )
+            for number, (days_ago, clock, role, content) in enumerate(rows, start=1)
+        ], "timestamp")

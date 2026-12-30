@@ -7,6 +7,8 @@ Cubre:
   de la siembra, y las de Ana se reparten en los últimos meses
 - Hay una orden para cada paso, hecho aquí con la API como lo haría un visitante: aprobar horas, pagar,
   terminar, reseñar y aceptar una solicitud
+- Las reglas de «¿Qué acordamos?» encuentran en cada chat lo que se acordó, y coincide con la orden
+- Cada chat tiene sus mensajes, y solo el último queda sin leer
 """
 import tempfile
 from datetime import timedelta
@@ -21,7 +23,9 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from orders.models import Review, ServiceOrder, WorkHoursLog
+from agreements import rules
+from agreements.answers import conversation_of
+from orders.models import Message, Review, ServiceOrder, WorkHoursLog
 from users.demo_people import MORE_CLIENTS
 from users.management.commands.seed_demo import DEMO_CLIENT_EMAIL, WORKERS
 from users.models import PortfolioItem, User
@@ -184,3 +188,58 @@ class DemoOrdersTests(APITestCase):
                 self.assertIn(order.client.email, [client['email'] for client in MORE_CLIENTS])
                 self._change_status(carlos, order.id, answer)
                 ServiceOrder.objects.filter(pk=order.pk).update(status='PENDING')
+
+    # --- los chats ----------------------------------------------------------------
+
+    def test_the_rules_find_what_each_chat_agreed(self):
+        """Y coincide con la orden: la tarifa, el primer día de trabajo y nada a medias"""
+        for email, order_status, hour, materials in (
+            (CARLOS, 'ACCEPTED', '08:00', 'client'),
+            (LUCIA, 'IN_ESCROW', '09:00', 'apart'),
+            (MIGUEL, 'ACCEPTED', '07:00', 'client'),
+        ):
+            with self.subTest(worker=email):
+                order = self._order(email, order_status)
+                reading = rules.read(conversation_of(order))
+                self.assertEqual({(item.topic, item.status): item.value for item in reading.items}, {
+                    ('price', 'agreed'): {'amounts': [int(order.hourly_rate_snapshot)], 'per': 'hour'},
+                    ('date', 'agreed'): {'date': min(log.date for log in order.work_hours.all()).isoformat()},
+                    ('time', 'agreed'): {'kind': 'at', 'hours': [hour]},
+                    ('materials', 'agreed'): {'who': materials},
+                })
+                self.assertEqual((reading.refused, reading.lowered), ((), 0))
+
+    @override_settings(CHAT_AGREEMENTS=False)
+    def test_what_ana_sees_of_the_chat_with_carlos(self):
+        order = self._order(CARLOS, 'ACCEPTED')
+        self.client.force_authenticate(user=self.ana)
+
+        answer = self.client.post(f'/api/orders/{order.id}/agreements/').data
+
+        self.assertEqual((answer['source'], answer['anything_agreed']), ('rules', True))
+        self.assertEqual((answer['pending'], answer['unclear']), ([], []))
+        self.assertTrue(6 <= answer['messages_read'] <= 9)
+
+    def test_each_chat_has_its_own_messages(self):
+        written = list(Message.objects.values_list('content', flat=True))
+        self.assertEqual(len(set(written)), len(written))
+        self.assertEqual(
+            set(Message.objects.values_list('service_order', flat=True)),
+            set(ServiceOrder.objects.filter(client=self.ana, status__in=ACTIVE).values_list('pk', flat=True)),
+        )
+
+    def test_the_messages_go_in_order_and_only_the_last_one_waits(self):
+        for order in self._orders(status__in=ACTIVE):
+            with self.subTest(order=order.description):
+                # La API los pagina por id.
+                messages = list(order.messages.order_by('id'))
+                moments = [order.created_at, *(message.timestamp for message in messages), self.seeded_at]
+                self.assertEqual(moments, sorted(set(moments)))
+                self.assertEqual([message.is_read for message in messages], [True] * (len(messages) - 1) + [False])
+
+    def test_the_chat_badge_of_ana_comes_from_carlos(self):
+        self.client.force_authenticate(user=self.ana)
+        unread = self.client.get('/api/orders/chat/unread/').data
+        self.assertEqual(unread, {
+            'total': 1, 'orders': [{'order_id': self._order(CARLOS, 'ACCEPTED').id, 'unread_count': 1}],
+        })
