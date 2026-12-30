@@ -1,5 +1,6 @@
-"""Small calculations shared by the admin panels (intake/monitoring.py and ai_gateway/monitoring.py)."""
+"""Small calculations shared by the admin panels and by the evaluations that they show."""
 from datetime import datetime, time, timedelta
+from math import comb
 
 from django.utils import timezone
 
@@ -15,6 +16,16 @@ def percentile(values, percent):
 
 def ratio(part, whole):
     return round(part / whole, 4) if whole else None
+
+
+def mcnemar(better, worse):
+    """
+    Exact two-sided McNemar test of two methods over the same cases: the chance of a split at least
+    this uneven if neither were better. better and worse are the cases that only one of them gets
+    right; the ones where both do the same say nothing.
+    """
+    changed = better + worse
+    return min(1.0, 2 * sum(comb(changed, k) for k in range(min(better, worse) + 1)) / 2 ** changed)
 
 
 def day_bounds(first_day, last_day):

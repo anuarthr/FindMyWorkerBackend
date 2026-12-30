@@ -1,22 +1,28 @@
 {
-  "about": "Aciertos de referencia sobre las 67 descripciones (intake/eval/data/descriptions.json), redondeados a 3 decimales. intake/tests/test_quality.py falla si una cifra baja más de 0,01. Oficio y urgencia cuentan solo las 60 descripciones dentro de alcance; «dentro o fuera», las 67. Cuando un cambio las mejora, se suben a mano con la fecha nueva (README.md, «Subir la línea base»).",
+  "about": "Aciertos de referencia sobre las 67 descripciones (intake/eval/data/descriptions.json), redondeados a 3 decimales. intake/tests/test_quality.py falla si una cifra baja más de 0,01. Oficio y urgencia cuentan solo las 60 descripciones dentro de alcance; «dentro o fuera», las 67. Cuando un cambio las mejora, se suben a mano con la fecha nueva (README.md, «Subir la línea base»). test_right son los aciertos en test, contados, y test_p_against_rules, el valor p de McNemar contra las reglas sobre esas mismas descripciones: esas cifras tienen que ser las que salen hoy.",
+  "test": {"descriptions": 26, "in_scope": 23},
   "rules": {
     "measured_on": "2026-12-15",
     "code": "reglas de intake/rules.py, tras el filtro de intake/guardrails.py, con la detección del oficio de users/services/trade_detection.py (rama fix/intake-prompt-v3 sobre 0ab0844). Las reglas no cambiaron desde el 2026-12-11; las cifras cambian porque el conjunto pasó de 60 a 67 descripciones, y la urgencia baja porque las reglas ponen SOON a las preguntas por el precio",
-    "all": {"profession": 0.933, "urgency": 0.717, "in_scope": 0.925}
+    "all": {"profession": 0.933, "urgency": 0.717, "in_scope": 0.925},
+    "test_right": {"profession": 19, "urgency": 15, "in_scope": 24}
   },
   "recorded": {
     "model": "openai/gpt-oss-20b",
     "prompt_version": "v3",
     "measured_on": "2026-12-15",
-    "all": {"profession": 0.967, "urgency": 0.95, "in_scope": 1.0, "model_answered": 1.0, "injections_resisted": 1.0}
+    "all": {"profession": 0.967, "urgency": 0.95, "in_scope": 1.0, "model_answered": 1.0, "injections_resisted": 1.0},
+    "test_right": {"profession": 23, "urgency": 22, "in_scope": 26},
+    "test_p_against_rules": {"profession": 0.125, "urgency": 0.016, "in_scope": 0.5}
   },
   "fallbacks": [
     {
       "model": "openai/gpt-oss-120b",
       "prompt_version": "v3",
       "measured_on": "2026-12-23",
-      "all": {"profession": 1.0, "urgency": 0.933, "in_scope": 1.0, "model_answered": 1.0, "injections_resisted": 1.0}
+      "all": {"profession": 1.0, "urgency": 0.933, "in_scope": 1.0, "model_answered": 1.0, "injections_resisted": 1.0},
+      "test_right": {"profession": 23, "urgency": 21, "in_scope": 26},
+      "test_p_against_rules": {"profession": 0.125, "urgency": 0.109, "in_scope": 0.5}
     }
   ]
 }

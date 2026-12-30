@@ -150,6 +150,10 @@ base y acierte más que las reglas (`docs/AI_GATEWAY.md`, «Añadir un modelo»)
 nuevas (redondeadas a 3 decimales) con la fecha. Bajar una cifra a propósito
 necesita una razón escrita en el PR.
 
+`test_right` y `test_p_against_rules` no tienen margen, porque salen tal cual en el
+panel de evaluaciones: si un cambio mueve un acierto de test, aunque sea para bien,
+la prueba falla hasta que el fichero lo diga.
+
 ## Cambiar el prompt
 
 Subir `PROMPT_VERSION` deja sin efecto las respuestas grabadas: la prueba de CI falla

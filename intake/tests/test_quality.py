@@ -16,6 +16,7 @@ from pathlib import Path
 from django.test import SimpleTestCase
 
 from ai_gateway.routes import configured_deployments
+from core.metrics import mcnemar
 from intake.eval.dataset import SPLITS, demo_examples, load_descriptions
 from intake.eval.report import summarize, write_report
 from intake.eval.runner import run
@@ -114,6 +115,27 @@ class RecordedModelQualityTests(SimpleTestCase):
         for text in demo_examples():
             with self.subTest(text=text):
                 self.assertEqual(interpret(text, provider=provider, use_cache=False).source, 'model')
+
+
+class HeldOutTests(SimpleTestCase):
+    """Los aciertos en test, contados, y si se distinguen de los de las reglas: lo enseña el panel de evaluaciones."""
+
+    def test_what_the_baseline_says_of_the_test_descriptions(self):
+        baseline, items = load_baseline(), [item for item in load_descriptions() if item.split == 'test']
+        self.assertEqual(baseline['test'], {
+            'descriptions': len(items), 'in_scope': sum(item.in_scope for item in items),
+        })
+        rules = summarize(items, run(items, provider=None))['per_item']
+        for entry in (baseline['rules'], baseline['recorded'], *baseline['fallbacks']):
+            provider = SimulatedProvider(load_recording(entry['model'])) if 'model' in entry else None
+            answers = summarize(items, run(items, provider))['per_item']
+            for metric, right in entry['test_right'].items():
+                with self.subTest(model=entry.get('model', 'reglas'), metric=metric):
+                    pairs = [(row[metric], rules[key][metric]) for key, row in answers.items() if metric in row]
+                    self.assertEqual(sum(own for own, _ in pairs), right)
+                    if provider:
+                        p = mcnemar(sum(own > rule for own, rule in pairs), sum(own < rule for own, rule in pairs))
+                        self.assertEqual(round(p, 3), entry['test_p_against_rules'][metric])
 
 
 class RouteQualityTests(SimpleTestCase):
