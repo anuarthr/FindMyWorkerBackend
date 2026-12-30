@@ -13,8 +13,8 @@ from orders.review_aspects.aspects import (
 )
 from orders.review_aspects.dataset import KINDS, SPLITS, Example, Mention, fingerprint, load
 from orders.review_aspects.evaluate import (
-    ALL, METHODS, MODEL, answers, load_baseline, macro_f1, markdown, measure, near_copies, paired_bootstrap,
-    right_sentences, run,
+    ALL, METHODS, MODEL, RULES, answers, load_baseline, macro_f1, markdown, measure, near_copies,
+    paired_bootstrap, right_sentences, run,
 )
 from orders.review_aspects.model import CONFIGS, mark_negation, train
 
@@ -287,6 +287,17 @@ class QualityTests(SimpleTestCase):
                         self.report['splits'][split]['answers'][method][ALL][BAD][GOOD],
                         self.baseline['complaints_read_as_praise'][split][method],
                     )
+
+    def test_what_the_baseline_says_of_the_reviews_and_of_the_rules(self):
+        """The admin panel shows how many reviews there are and whether each method can be told from the rules."""
+        for split, part in self.report['splits'].items():
+            self.assertEqual(part['reviews'], self.baseline['reviews'][split])
+            self.assertEqual(sum(part['answers'][RULES][ALL][BAD].values()), self.baseline['complaints'][split])
+            for metric, name in (('macro_f1', ALL), ('complaints_read_as_praise', 'bad_as_good')):
+                for method, expected in self.baseline['minus_rules'][metric][split].items():
+                    with self.subTest(split=split, metric=metric, method=method):
+                        for edge, value in zip(part['minus_rules'][method][name], expected):
+                            self.assertAlmostEqual(edge, value, delta=self.baseline['tolerance'])
 
     def test_the_report_has_the_splits_and_the_failures(self):
         text = markdown(self.report)
