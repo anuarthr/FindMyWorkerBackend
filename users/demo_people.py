@@ -1,5 +1,6 @@
 """
-The people of the public demo that nobody logs in as: eleven workers and the four clients who hired them.
+The people of the public demo that nobody logs in as: eleven workers, the four clients who hired them and
+two workers who are waiting to be verified.
 
 The three workers of the login page (seed_demo.WORKERS) are one per trade, so the search and the
 assistant had nobody to compare. With these there are at least two per trade, and they differ in what
@@ -444,5 +445,44 @@ MORE_WORKERS = [
                 "Rápido y decente, aunque dejó viruta en el piso y me tocó barrer.",
             ),
         ],
+    },
+]
+
+# The administrator of the demo has them to verify. Until then nobody can hire them, and neither the search nor
+# the assistant proposes them. If a visitor verifies one, the next boot leaves them waiting again.
+PENDING_WORKERS = [
+    {
+        "email": "yaneth.electricista@findmyworker.com",
+        "first_name": "Yaneth",
+        "last_name": "Polo",
+        "phone_number": "+57 300 000 0020",
+        "joined": 5,
+        "profession": "ELECTRICIAN",
+        "bio": (
+            "Electricista desde hace tres años. Cambio tomas, interruptores y lámparas, y reviso cortos "
+            "en casas y apartamentos. Salgo de Mamatoco y voy en moto a toda la ciudad."
+        ),
+        "years_experience": 3,
+        "hourly_rate": Decimal("27000.00"),
+        "location": (-74.1680, 11.2310),
+        "is_verified": False,
+        "orders": [],
+    },
+    {
+        "email": "edwin.carpintero@findmyworker.com",
+        "first_name": "Edwin",
+        "last_name": "Meza",
+        "phone_number": "+57 300 000 0021",
+        "joined": 2,
+        "profession": "CARPENTER",
+        "bio": (
+            "Trabajo la madera en el taller de mi familia, en Gaira. Hago puertas, camas y repisas, y arreglo "
+            "muebles a domicilio. Llevo muestras de la madera y de los acabados."
+        ),
+        "years_experience": 9,
+        "hourly_rate": Decimal("31000.00"),
+        "location": (-74.2215, 11.1905),
+        "is_verified": False,
+        "orders": [],
     },
 ]

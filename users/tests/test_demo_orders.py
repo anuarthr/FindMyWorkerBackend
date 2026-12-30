@@ -121,6 +121,8 @@ class DemoOrdersTests(APITestCase):
         self.assertEqual(self.ana.date_joined, self.seeded_at)
         others = User.objects.exclude(pk=self.ana.pk)
         self.assertFalse(others.filter(date_joined__gte=self.seeded_at - timedelta(days=1)).exists())
+        # «Nuevos esta semana» en el panel del administrador: Ana y los que esperan verificación.
+        self.assertEqual(others.filter(date_joined__gte=self.seeded_at - timedelta(days=7)).count(), 2)
 
     def test_the_orders_of_ana_cover_the_last_months(self):
         ages = {

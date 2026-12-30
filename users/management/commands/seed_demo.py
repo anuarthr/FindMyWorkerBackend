@@ -47,7 +47,7 @@ from django.utils import timezone
 from PIL import Image, ImageDraw, ImageFont
 
 from orders.models import Message, Review, ServiceOrder, WorkHoursLog
-from users.demo_people import MARTA, MORE_CLIENTS, MORE_WORKERS
+from users.demo_people import MARTA, MORE_CLIENTS, MORE_WORKERS, PENDING_WORKERS
 from users.models import PortfolioItem, User, WorkerProfile
 
 # 800x600 photos from Pexels for the demo portfolios (credits in CREDITS.md there).
@@ -320,7 +320,7 @@ def demo_logins() -> list:
 
 def demo_emails() -> list:
     """Every account the demo seed owns."""
-    return demo_logins() + [person["email"] for person in MORE_CLIENTS + MORE_WORKERS]
+    return demo_logins() + [person["email"] for person in MORE_CLIENTS + MORE_WORKERS + PENDING_WORKERS]
 
 
 # Darkest point of the gradient, at the bottom edge (0 transparent, 255 opaque).
@@ -439,7 +439,7 @@ class Command(BaseCommand):
             for user in User.objects.filter(email__in=demo_emails()).select_related("worker_profile")
         }
         clients = {data["email"]: self._seed_account(data, User.Role.CLIENT) for data in [DEMO_CLIENT, *MORE_CLIENTS]}
-        for data in WORKERS + MORE_WORKERS:
+        for data in WORKERS + MORE_WORKERS + PENDING_WORKERS:
             self._seed_worker(data, clients)
         # Staff account for the public admin dashboard demo. The API's admin
         # endpoints require is_staff; it is never a superuser, and the Django
@@ -454,7 +454,8 @@ class Command(BaseCommand):
             f"  Client login : {DEMO_CLIENT_EMAIL} / {DEMO_PASSWORD}\n"
             "  Workers      : carlos, lucia, miguel @findmyworker.com / Demo1234!\n"
             f"  Admin (demo) : {DEMO_ADMIN_EMAIL} / {DEMO_PASSWORD} (staff, not superuser)\n"
-            f"  No login     : {len(MORE_WORKERS)} more workers and {len(MORE_CLIENTS)} more clients\n"
+            f"  No login     : {len(MORE_WORKERS)} more workers, {len(PENDING_WORKERS)} to verify "
+            f"and {len(MORE_CLIENTS)} more clients\n"
         ))
 
     def _reset_requested(self, value: str) -> bool:
@@ -575,7 +576,8 @@ class Command(BaseCommand):
             "years_experience": data["years_experience"],
             "hourly_rate": data["hourly_rate"],
             "location": Point(*data["location"], srid=4326),
-            "is_verified": True,
+            # The ones to verify go back to it if a visitor approved them.
+            "is_verified": data.get("is_verified", True),
         })
         return profile
 
