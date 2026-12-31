@@ -258,6 +258,9 @@ class WorkHoursLogSerializer(serializers.ModelSerializer):
             'updated_at'
         ]
         read_only_fields = ['approved_by_client', 'created_at', 'updated_at']
+        # Sin el validador que DRF crea por unique_together: contesta antes que validate(),
+        # que es quien explica el día repetido, bajo `date`.
+        validators = []
 
     def get_worker_name(self, obj):
         """Retorna el nombre del trabajador de la orden."""

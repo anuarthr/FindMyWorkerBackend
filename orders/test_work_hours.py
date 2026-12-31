@@ -9,6 +9,7 @@ Cubre:
 - Revocar una aprobación baja el precio
 - Con la orden cerrada, aprobar horas responde 400 (antes respondía 500)
 - Las horas de una orden solo las ven y las registran sus participantes
+- Un segundo registro del mismo día es un error de la fecha
 - La fecha de las horas se valida con la fecha local de Bogotá
 """
 from datetime import timedelta
@@ -228,6 +229,45 @@ class WorkHoursIntegrityTests(APITestCase):
         response = self.client.get(f'/api/orders/{self.order.id + 1}/work-hours/')
 
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    # --- un registro por día ------------------------------------------------------
+
+    def test_a_second_record_of_the_same_day_is_an_error_of_the_date(self):
+        """Antes contestaba el validador de DRF: un texto técnico, bajo non_field_errors"""
+        self._accept()
+        self._log(2)
+        self.client.force_authenticate(user=self.worker_user)
+
+        response = self.client.post(
+            f'/api/orders/{self.order.id}/work-hours/',
+            {'service_order': self.order.id, 'date': self.today.isoformat(), 'hours': '4'},
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            response.json(), {'date': [f'Ya existe un registro de horas para la fecha {self.today}.']}
+        )
+        self.assertEqual(self.order.work_hours.count(), 1)
+
+    def test_the_order_and_the_date_are_required(self):
+        self._accept()
+        self.client.force_authenticate(user=self.worker_user)
+        body = {'service_order': self.order.id, 'date': self.today.isoformat(), 'hours': '4'}
+
+        for field in ('service_order', 'date'):
+            with self.subTest(field):
+                response = self.client.post(
+                    f'/api/orders/{self.order.id}/work-hours/',
+                    {key: value for key, value in body.items() if key != field},
+                    format='json',
+                )
+
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertEqual(
+                    {key: [error.code for error in errors] for key, errors in response.data.items()},
+                    {field: ['required']},
+                )
 
     # --- fecha local ------------------------------------------------------------
 
