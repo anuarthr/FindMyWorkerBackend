@@ -1,4 +1,5 @@
 from django.contrib import admin
+from django.utils.translation import gettext_lazy as _
 from .models import ServiceOrder, WorkHoursLog, Review
 
 class WorkHoursLogInline(admin.TabularInline):
@@ -57,33 +58,35 @@ class ServiceOrderAdmin(admin.ModelAdmin):
         """Muestra el precio acordado formateado"""
         if obj.agreed_price:
             return f"${obj.agreed_price:,.2f}"
-        return "Sin precio"
-    agreed_price_display.short_description = 'Precio Acordado'
+        return _("Sin precio")
+    agreed_price_display.short_description = _('Precio Acordado')
     
     def total_hours_logged(self, obj):
         """Total de horas registradas (aprobadas + pendientes)"""
         total = sum(log.hours for log in obj.work_hours.all())
         return f"{total:.2f}h"
-    total_hours_logged.short_description = 'Horas Totales'
+    total_hours_logged.short_description = _('Horas Totales')
     
     def total_hours_approved(self, obj):
         """Total de horas aprobadas"""
         total = sum(log.hours for log in obj.work_hours.filter(approved_by_client=True))
         return f"{total:.2f}h"
-    total_hours_approved.short_description = 'Horas Aprobadas'
+    total_hours_approved.short_description = _('Horas Aprobadas')
     
     def calculate_total_price_display(self, obj):
         """Calcula el precio total basado en horas aprobadas"""
         total = obj.calculate_total_price()
         return f"${total:,.2f}"
-    calculate_total_price_display.short_description = 'Total Calculado (Horas Aprobadas)'
+    calculate_total_price_display.short_description = _('Total Calculado (Horas Aprobadas)')
     
     def total_hours_summary(self, obj):
         approved = sum(log.hours for log in obj.work_hours.filter(approved_by_client=True))
         pending = sum(log.hours for log in obj.work_hours.filter(approved_by_client=False))
         
-        return f"✅ {approved:.2f}h aprobadas | ⏳ {pending:.2f}h pendientes"
-    total_hours_summary.short_description = 'Resumen de Horas'
+        return _("✅ %(approved)sh aprobadas | ⏳ %(pending)sh pendientes") % {
+            'approved': f"{approved:.2f}", 'pending': f"{pending:.2f}",
+        }
+    total_hours_summary.short_description = _('Resumen de Horas')
     
     actions = ['recalculate_prices']
     
@@ -95,9 +98,9 @@ class ServiceOrderAdmin(admin.ModelAdmin):
         
         self.message_user(
             request, 
-            f"Se recalcularon los precios de {count} órdenes."
+            _("Se recalcularon los precios de %(count)d órdenes.") % {'count': count}
         )
-    recalculate_prices.short_description = "♻️ Recalcular precios (basado en horas aprobadas)"
+    recalculate_prices.short_description = _("♻️ Recalcular precios (basado en horas aprobadas)")
 
 @admin.register(WorkHoursLog)
 class WorkHoursLogAdmin(admin.ModelAdmin):
@@ -131,18 +134,18 @@ class WorkHoursLogAdmin(admin.ModelAdmin):
     
     def approved_status(self, obj):
         if obj.approved_by_client:
-            return "✅ Aprobado"
-        return "⏳ Pendiente"
-    approved_status.short_description = 'Estado'
+            return _("✅ Aprobado")
+        return _("⏳ Pendiente")
+    approved_status.short_description = _('Estado')
     
     def calculated_payment_display(self, obj):
         return f"${obj.calculated_payment:,.2f}"
-    calculated_payment_display.short_description = 'Pago Calculado'
+    calculated_payment_display.short_description = _('Pago Calculado')
     
     def worker_info(self, obj):
         worker = obj.service_order.worker
-        return f"{worker.user.email} (${worker.hourly_rate}/hora)"
-    worker_info.short_description = 'Trabajador'
+        return _("%(email)s ($%(rate)s/hora)") % {'email': worker.user.email, 'rate': worker.hourly_rate}
+    worker_info.short_description = _('Trabajador')
     
     actions = ['approve_hours', 'revoke_approval']
     
@@ -162,9 +165,10 @@ class WorkHoursLogAdmin(admin.ModelAdmin):
         
         self.message_user(
             request, 
-            f"Se aprobaron {count} registros de horas. Se actualizaron {len(orders_to_update)} órdenes."
+            _("Se aprobaron %(count)d registros de horas. Se actualizaron %(orders)d órdenes.")
+            % {'count': count, 'orders': len(orders_to_update)}
         )
-    approve_hours.short_description = "✅ Aprobar horas seleccionadas"
+    approve_hours.short_description = _("✅ Aprobar horas seleccionadas")
     
     def revoke_approval(self, request, queryset):
         count = 0
@@ -182,9 +186,10 @@ class WorkHoursLogAdmin(admin.ModelAdmin):
         
         self.message_user(
             request, 
-            f"Se revocó la aprobación de {count} registros. Se actualizaron {len(orders_to_update)} órdenes."
+            _("Se revocó la aprobación de %(count)d registros. Se actualizaron %(orders)d órdenes.")
+            % {'count': count, 'orders': len(orders_to_update)}
         )
-    revoke_approval.short_description = "❌ Revocar aprobación"
+    revoke_approval.short_description = _("❌ Revocar aprobación")
 
 
 @admin.register(Review)
@@ -219,10 +224,10 @@ class ReviewAdmin(admin.ModelAdmin):
     ordering = ['-created_at']
     
     fieldsets = (
-        ('Orden', {
+        (_('Orden'), {
             'fields': ('service_order', 'reviewer_display', 'worker_display')
         }),
-        ('Evaluación', {
+        (_('Evaluación'), {
             'fields': ('rating', 'comment')
         }),
         ('Metadata', {
@@ -234,12 +239,12 @@ class ReviewAdmin(admin.ModelAdmin):
     def reviewer_display(self, obj):
         """Muestra el reviewer (cliente)"""
         return obj.reviewer.email if obj.reviewer else 'N/A'
-    reviewer_display.short_description = 'Cliente (Reviewer)'
+    reviewer_display.short_description = _('Cliente (Reviewer)')
     
     def worker_display(self, obj):
         """Muestra el trabajador evaluado"""
         return obj.worker.user.email if obj.worker else 'N/A'
-    worker_display.short_description = 'Trabajador'
+    worker_display.short_description = _('Trabajador')
     
     def rating_display(self, obj):
         """Muestra el rating con estrellas"""
@@ -249,7 +254,7 @@ class ReviewAdmin(admin.ModelAdmin):
     def comment_preview(self, obj):
         """Muestra preview del comentario"""
         return obj.comment[:50] + '...' if len(obj.comment) > 50 else obj.comment
-    comment_preview.short_description = 'Comentario'
+    comment_preview.short_description = _('Comentario')
     
     def has_delete_permission(self, request, obj=None):
         """
