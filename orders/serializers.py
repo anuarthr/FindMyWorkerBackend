@@ -1,7 +1,8 @@
 from rest_framework import serializers
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from decimal import Decimal
 from .models import ServiceOrder, WorkHoursLog, Message, Review
 
@@ -318,16 +319,25 @@ class WorkHoursLogSerializer(serializers.ModelSerializer):
             
             # Validar único registro por día (solo en creación)
             if not self.instance and service_order:
-                existing = WorkHoursLog.objects.filter(
-                    service_order=service_order,
-                    date=date
-                ).exists()
-                if existing:
-                    raise serializers.ValidationError({
-                        'date': _("Ya existe un registro de horas para la fecha %(date)s.") % {'date': date}
-                    })
+                self._check_free_day(service_order, date)
         
         return data
+
+    def create(self, validated_data):
+        try:
+            with transaction.atomic():
+                return super().create(validated_data)
+        except (IntegrityError, DjangoValidationError):
+            # Si llegan dos a la vez, las dos pasan validate() y la segunda falla al guardarse.
+            self._check_free_day(validated_data['service_order'], validated_data['date'])
+            raise
+
+    def _check_free_day(self, service_order, date):
+        if WorkHoursLog.objects.filter(service_order=service_order, date=date).exists():
+            # En una lista: DRF solo la pone cuando el error sale de validate().
+            raise serializers.ValidationError({
+                'date': [_("Ya existe un registro de horas para la fecha %(date)s.") % {'date': date}]
+            })
 
 class WorkHoursLogUpdateSerializer(serializers.ModelSerializer):
     """
