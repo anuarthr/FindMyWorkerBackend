@@ -14,6 +14,7 @@ import json
 import re
 from collections import Counter
 from dataclasses import dataclass
+from itertools import combinations
 from statistics import median
 
 from ai_gateway.client import ProviderError
@@ -25,7 +26,7 @@ from ..sources import load_passages
 from ..text import searchable
 from ..writing import heading
 from .agreement import kappa, matrix, share
-from .answers import LABELS_FILE, fingerprint, read_json, room, spent
+from .answers import LABELS_FILE, fingerprint, read_json, room, spent, write_json
 from .dataset import DATA_DIR
 from .sentences import written_answers
 
@@ -54,10 +55,12 @@ def reviews_file(split):
 
 
 def cases(split, readers=CLAUDE):
-    """The answers of a half, with the marks of who read them. In dev it is always Claude."""
+    """The answers of a half, with the marks of who read them. People only read the ones of test."""
     if split == 'test':
         marks = read_json(MARKS_FILE).get(readers, {})
         return _written('test', marks.get('marks', {}) if readers == CLAUDE else reference(marks))
+    if readers == PEOPLE:
+        raise ValueError('people only read the sentences of test')
     read = read_json(LABELS_FILE)['questions']
     marks = {
         sentence.id: read[question_id]['support'][sentence.number - 1]
@@ -112,6 +115,33 @@ def reference(people):
             most = max(counts.values())
             alone = [mark for mark, times in counts.items() if times == most]
             found[sentence_id] = alone[0] if len(alone) == 1 else max(counts, key=SUPPORT.index)
+    return found
+
+
+def add_person(number, read_on, marks):
+    """Keeps what a person marked, and nothing else of them; again with the same number, it replaces it."""
+    read = read_json(MARKS_FILE)
+    read[PEOPLE] = {**read.get(PEOPLE, {}), f'person-{number}': {'read_on': read_on, 'marks': marks}}
+    write_json(MARKS_FILE, read)
+
+
+def between_readers():
+    """
+    How far those who marked the same sentences agree, two by two, Claude included. It is what
+    the figures of the reviewer compare with: it cannot be asked to agree more than people do.
+    """
+    read = read_json(MARKS_FILE)
+    marked = {CLAUDE: read[CLAUDE]['marks'], **{person: one['marks'] for person, one in read.get(PEOPLE, {}).items()}}
+    found = {}
+    for first, second in combinations(marked, 2):
+        pairs = [
+            (mark, marked[second][sentence_id]) for sentence_id, mark in marked[first].items()
+            if sentence_id in marked[second] and UNSURE not in (mark, marked[second][sentence_id])
+        ]
+        found[f'{first} and {second}'] = {
+            'the same mark': share(sum(one == other for one, other in pairs), len(pairs)),
+            'kappa': kappa((one == YES, other == YES) for one, other in pairs), 'kappa of the three levels': kappa(pairs),
+        }
     return found
 
 
@@ -180,6 +210,7 @@ def report(split, recorded=None, readers=CLAUDE):
         ], knowledge_review_deployment().limits),
         'most_written': max(item['completion_tokens'] for item in items.values()),
         'latency_ms': _latency(items.values()),
+        **({'between readers': between_readers()} if readers == PEOPLE else {}),
     }
 
 

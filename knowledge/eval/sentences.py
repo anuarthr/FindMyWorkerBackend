@@ -8,6 +8,7 @@ only for the final figure: nobody read them while tuning it.
 """
 import hashlib
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -17,6 +18,9 @@ from .answers import MORE, WRITTEN, answers_file, passages_of, questions_to_ask,
 PAGE_TEMPLATE = Path(__file__).resolve().parent / 'marking.html'
 # Which answers each half of the evaluation of the reviewer reads.
 SENTENCES = {'dev': ('dev',), 'test': ('test', MORE)}
+# How marking.html writes each mark in the text that a person copies, and one line of it.
+MARK_WORDS = {'sí': 'yes', 'en parte': 'partly', 'no': 'no', 'duda': 'unsure'}
+COPIED_MARK = re.compile(rf'(?P<id>[0-9a-f]{{6}}) (?P<word>{"|".join(MARK_WORDS)})(?: \d+s)?(?:: (?P<comment>.+))?')
 
 
 @dataclass(frozen=True)
@@ -56,6 +60,27 @@ def _sentences(question, written):
         )
         for number, sentence in enumerate(written, start=1)
     )
+
+
+def read_marks(text, split='test'):
+    """
+    What a person marked, from the text that the page copies: {sentence id: mark}, {sentence id: comment}.
+    The first line has their name, which is not given back, and how many come: a text cut in half is not read.
+    """
+    first, *lines = [line.strip() for line in text.strip().splitlines() if line.strip()]
+    announced = re.fullmatch(r'Marcas de .*, (\d+) frases?', first)
+    if not announced or int(announced[1]) != len(lines):
+        raise ValueError('it is not the whole text of the page')
+    known = {sentence.id for answer in written_answers(split).values() for sentence in answer}
+    marks, comments = {}, {}
+    for line in lines:
+        found = COPIED_MARK.fullmatch(line)
+        if not found or found['id'] not in known or found['id'] in marks:
+            raise ValueError(f'not a mark of the page: {line}')
+        marks[found['id']] = MARK_WORDS[found['word']]
+        if found['comment']:
+            comments[found['id']] = found['comment']
+    return marks, comments
 
 
 def marking_page(split='test', parts=2):

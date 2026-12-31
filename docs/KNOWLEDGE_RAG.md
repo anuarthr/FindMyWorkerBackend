@@ -333,6 +333,8 @@ La revisión se mide igual:
 python manage.py evaluate_review                       # las cifras de dev, con lo grabado
 python manage.py evaluate_review --split test          # las de las frases nuevas
 python manage.py evaluate_review --page pagina.html    # la página donde una persona marca las frases nuevas
+python manage.py evaluate_review --marks marcas.txt --person 1    # guarda sus marcas, sin su nombre ni sus comentarios
+python manage.py evaluate_review --split test --readers people    # las cifras contra lo que marcaron, y cuánto coinciden entre ellas
 python manage.py evaluate_review --ask                 # pregunta al revisor lo que falte; gasta cuota de Groq
 ```
 

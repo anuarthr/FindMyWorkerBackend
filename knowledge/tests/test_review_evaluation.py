@@ -1,11 +1,18 @@
 """Cómo se mide a quien revisa: el acuerdo, las marcas que cuentan y el informe (sin red ni base)."""
+import io
 import json
+import tempfile
+from pathlib import Path
+from unittest.mock import patch
 
+from django.core.management import CommandError, call_command
 from django.test import SimpleTestCase
 
 from knowledge.eval.agreement import kappa, matrix, share
-from knowledge.eval.answers import fingerprint, read_json
-from knowledge.eval.review import CASES_FILE, MIN_OVERLAP, body_of, cases, overlap, reference, report, shared_words
+from knowledge.eval.answers import fingerprint, read_json, write_json
+from knowledge.eval.review import (
+    CASES_FILE, MIN_OVERLAP, between_readers, body_of, cases, overlap, reference, report, shared_words,
+)
 from knowledge.eval.sentences import written_answers
 from knowledge.review import SUPPORT
 from knowledge.sources import load_passages
@@ -73,6 +80,84 @@ class ReferenceTests(SimpleTestCase):
                 self.assertEqual(reference(people).get('a1'), expected)
 
 
+def reviewed(answers, say):
+    """Lo que diría un revisor de cada frase: say(la marca de la frase) da su veredicto y si lo prueba."""
+    items = {}
+    for case in answers:
+        passages = {passage.key: passage for passage in case.passages}
+        sentences = []
+        for number, (sentence, mark) in enumerate(zip(case.sentences, case.marks), start=1):
+            support, proves = say(mark)
+            evidence = [passages[sentence['passages'][0]].text[:40]] if proves else []
+            sentences.append({'sentence': f'F{number}', 'evidence': evidence, 'problem': '', 'support': support})
+        items[case.id] = {
+            'fingerprint': fingerprint(body_of(case)), 'content': json.dumps({'sentences': sentences}),
+            'prompt_tokens': 900, 'completion_tokens': 100, 'latency_ms': 700, 'asked_on': '2026-12-31',
+        }
+    return {'model': 'uno', 'items': items}
+
+
+class PeopleTests(SimpleTestCase):
+    """Lo que marca la gente: se guarda sin nada más de ellos, y se compara entre ellos y con Claude"""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = Path(folder.name)
+        self.ids = [sentence.id for answer in written_answers('test').values() for sentence in answer][:5]
+        write_json(self.folder / 'marks.json', {'claude': {'read_on': '2026-12-31', 'marks': dict.fromkeys(self.ids, 'yes')}})
+        patcher = patch('knowledge.eval.review.MARKS_FILE', self.folder / 'marks.json')
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def mark(self, person, *words):
+        lines = [f'{sentence_id} {word}' for sentence_id, word in zip(self.ids, words)]
+        (self.folder / 'copied.txt').write_text('\n'.join([f'Marcas de Rosa, {len(lines)} frases', *lines]), encoding='utf-8')
+        out = io.StringIO()
+        call_command('evaluate_review', marks=self.folder / 'copied.txt', person=person, stdout=out)
+        return read_json(self.folder / 'marks.json'), out.getvalue()
+
+    def test_only_the_marks_are_kept(self):
+        """El fichero es público: ni el nombre ni lo que escriben con sus palabras, que solo sale por pantalla"""
+        self.mark(1, 'no', 'no', 'no', 'no', 'no')
+        self.mark(2, 'sí 8s', 'duda')
+        kept, said = self.mark(1, 'sí 12s', 'en parte 40s: a mi vecina le pasó')  # la misma persona, otra vez: vale lo último
+        self.assertEqual({person: one['marks'] for person, one in kept['people'].items()}, {
+            'person-1': dict(zip(self.ids, ['yes', 'partly'])), 'person-2': dict(zip(self.ids, ['yes', 'unsure'])),
+        })
+        self.assertEqual(set(kept['people']['person-1']), {'read_on', 'marks'})
+        self.assertEqual(list(kept['claude']['marks']), self.ids)
+        self.assertEqual(said, f'{self.ids[1]}: a mi vecina le pasó\n')
+
+    def test_it_asks_which_person_they_are(self):
+        """Sin número, la segunda persona borraría lo de la primera"""
+        kept, _ = self.mark(1, 'sí')
+        with self.assertRaises(CommandError):
+            self.mark(None, 'no')
+        self.assertEqual(read_json(self.folder / 'marks.json'), kept)
+
+    def test_how_far_they_agree(self):
+        self.mark(1, 'sí', 'sí', 'en parte', 'no', 'duda')
+        self.mark(2, 'sí', 'sí', 'no', 'no')
+        found = between_readers()
+        self.assertEqual({pair: (one['the same mark']['hits'], one['the same mark']['of']) for pair, one in found.items()}, {
+            'claude and person-1': (2, 4), 'claude and person-2': (2, 4), 'person-1 and person-2': (3, 4),
+        })
+        # En si está entera o no coinciden siempre; en cuánto le falta, no.
+        people = found['person-1 and person-2']
+        self.assertEqual((people['kappa'], people['kappa of the three levels'] < 1), (1, True))
+
+    def test_the_report_against_their_marks(self):
+        self.mark(1, 'sí', 'no', 'duda')
+        recorded = reviewed(cases('test'), lambda mark: ('yes', True))
+        figures = report('test', recorded, 'people')
+        self.assertEqual((figures['sentences']['found']['of'], figures['sentences']['accused']['of']), (1, 1))
+        self.assertEqual((figures['read_by'], list(figures['between readers'])), ('people', ['claude and person-1']))
+        self.assertNotIn('between readers', report('test', recorded))
+        with self.assertRaises(ValueError):
+            report('dev', recorded, 'people')  # las de dev solo las leyó Claude
+
+
 class ReportTests(SimpleTestCase):
 
     @classmethod
@@ -81,20 +166,7 @@ class ReportTests(SimpleTestCase):
         cls.cases = cases('dev')
 
     def recorded(self, say):
-        """Lo que diría un revisor de cada frase: say(la marca de la frase) da su veredicto y si lo prueba."""
-        items = {}
-        for case in self.cases:
-            passages = {passage.key: passage for passage in case.passages}
-            sentences = []
-            for number, (sentence, mark) in enumerate(zip(case.sentences, case.marks), start=1):
-                support, proves = say(mark)
-                evidence = [passages[sentence['passages'][0]].text[:40]] if proves else []
-                sentences.append({'sentence': f'F{number}', 'evidence': evidence, 'problem': '', 'support': support})
-            items[case.id] = {
-                'fingerprint': fingerprint(body_of(case)), 'content': json.dumps({'sentences': sentences}),
-                'prompt_tokens': 900, 'completion_tokens': 100, 'latency_ms': 700, 'asked_on': '2026-12-31',
-            }
-        return {'model': 'uno', 'items': items}
+        return reviewed(self.cases, say)
 
     def test_a_reviewer_that_is_always_right(self):
         figures = report('dev', self.recorded(lambda mark: (mark, True)))

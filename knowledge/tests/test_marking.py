@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from django.test import SimpleTestCase
 
-from knowledge.eval.sentences import marking_page, written_answers
+from knowledge.eval.sentences import MARK_WORDS, marking_page, read_marks, written_answers
 
 
 class MarkingPageTests(SimpleTestCase):
@@ -39,3 +39,31 @@ class MarkingPageTests(SimpleTestCase):
         self.assertNotIn('__DATA__', self.page)
         with patch('knowledge.eval.sentences.heading', return_value='</script><b>'):
             self.assertEqual(marking_page('dev').count('</script>'), self.page.count('</script>'))
+
+
+class CopiedMarksTests(SimpleTestCase):
+    """El texto que una persona copia de la página y manda por un chat"""
+
+    def setUp(self):
+        self.first, self.second, *_ = [sentence.id for answer in written_answers('dev').values() for sentence in answer]
+
+    def test_the_marks_and_the_comments_come_back(self):
+        text = f'Marcas de Ana, la de abajo, 2 frases\n{self.first} en parte 41s: falta decir 12s: eso\n\n {self.second} sí \n'
+        self.assertEqual(read_marks(text, 'dev'), (
+            {self.first: 'partly', self.second: 'yes'}, {self.first: 'falta decir 12s: eso'},
+        ))
+
+    def test_what_is_not_the_whole_text_is_not_read(self):
+        for text in (
+            f'Marcas de Ana, 2 frases\n{self.first} sí',  # cortado
+            f'{self.first} sí\n{self.second} no',  # sin la primera línea
+            f'Marcas de Ana, 1 frase\n{self.first} quizá',
+            'Marcas de Ana, 1 frase\n000000 sí',  # no es una de las frases
+            f'Marcas de Ana, 2 frases\n{self.first} sí\n{self.first} no',
+        ):
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                read_marks(text, 'dev')
+
+    def test_the_words_are_the_ones_the_page_writes(self):
+        written = re.search(r'const DICHO = \{(.*?)\}', marking_page('dev')).group(1)
+        self.assertEqual({word: mark for mark, word in re.findall(r"(\w+): '([^']+)'", written)}, MARK_WORDS)
