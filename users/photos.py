@@ -66,7 +66,9 @@ def _rewrite(upload):
         # mitad de alto basta para que siga siendo nítido si después hay que girarlo.
         image.draft(None, (MAX_IMAGE_WIDTH, MAX_IMAGE_WIDTH // 2))
         if image.width * image.height > MAX_IMAGE_MEGAPIXELS * 1_000_000:
-            raise ValidationError(_(f"La imagen supera el límite de {MAX_IMAGE_MEGAPIXELS} megapíxeles."))
+            raise ValidationError(
+                _("La imagen supera el límite de %(limit)s megapíxeles.") % {"limit": MAX_IMAGE_MEGAPIXELS}
+            )
 
         image.load()  # antes de enderezar: un fichero cortado tiene que fallar aquí
         try:

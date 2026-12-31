@@ -11,6 +11,7 @@ from django.core.cache import cache
 from django.contrib.gis.geos import Point
 from django.contrib.gis.measure import D
 from django.db.models import Q
+from django.utils.translation import gettext
 import joblib
 
 from users.models import WorkerProfile
@@ -419,7 +420,7 @@ class RecommendationEngine:
         ).select_related('user')
         
         if workers.count() == 0:
-            raise ValueError("No hay trabajadores con biografía para entrenar el modelo")
+            raise ValueError(gettext("No hay trabajadores con biografía para entrenar el modelo"))
         
         # Preparar corpus
         corpus = []
@@ -436,7 +437,7 @@ class RecommendationEngine:
                 worker_ids.append(str(worker.id))
         
         if len(corpus) == 0:
-            raise ValueError("Corpus vacío después de preprocesamiento")
+            raise ValueError(gettext("Corpus vacío después de preprocesamiento"))
         
         # Entrenar TF-IDF
         tfidf_config = dict(self.TFIDF_CONFIG)

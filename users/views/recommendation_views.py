@@ -3,6 +3,7 @@ Worker Recommendation views.
 
 ML-powered semantic search for finding workers based on natural language queries.
 """
+from django.utils.translation import gettext_lazy as _
 from rest_framework import permissions, status
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -152,9 +153,9 @@ class WorkerRecommendationView(APIView):
             logger.error(f"Recommendation engine error: {e}")
             return Response(
                 {
-                    'error': 'Recommendation engine error',
+                    'error': _('Recommendation engine error'),
                     'detail': str(e),
-                    'hint': 'El modelo ML puede no estar entrenado. Ejecuta: python manage.py train_recommendation_model'
+                    'hint': _('El modelo ML puede no estar entrenado. Ejecuta: python manage.py train_recommendation_model')
                 },
                 status=status.HTTP_503_SERVICE_UNAVAILABLE
             )
@@ -163,8 +164,8 @@ class WorkerRecommendationView(APIView):
             logger.exception(f"Unexpected error in recommendation: {e}")
             return Response(
                 {
-                    'error': 'Internal server error',
-                    'detail': 'Ocurrió un error procesando la recomendación'
+                    'error': _('Internal server error'),
+                    'detail': _('Ocurrió un error procesando la recomendación')
                 },
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
@@ -249,7 +250,7 @@ class RecommendationClickView(APIView):
         log = RecommendationLog.objects.filter(pk=log_id).first()
         if log is None or not belongs_to(log, request.user):
             return Response(
-                {'detail': 'Búsqueda no encontrada.'},
+                {'detail': _('Búsqueda no encontrada.')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -257,7 +258,7 @@ class RecommendationClickView(APIView):
             log = record_click(log, serializer.validated_data['worker_id'])
         except WorkerNotInResults:
             return Response(
-                {'worker_id': ['El trabajador no estaba en los resultados de esta búsqueda.']},
+                {'worker_id': [_('El trabajador no estaba en los resultados de esta búsqueda.')]},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 

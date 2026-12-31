@@ -22,7 +22,7 @@ def validate_image_size(image):
     """Valida que el tamaño de la imagen no exceda el límite permitido."""
     if image.size > MAX_IMAGE_SIZE_BYTES:
         raise ValidationError(
-            _(f"La imagen supera el límite de {MAX_IMAGE_SIZE_MB} MB.")
+            _("La imagen supera el límite de %(limit)s MB.") % {"limit": MAX_IMAGE_SIZE_MB}
         )
 
 
@@ -49,13 +49,13 @@ class ImageContentTypeValidator:
                 return  # Extensión válida, permitir
             else:
                 raise ValidationError(
-                    _(f"Extensión de archivo no permitida: {ext}. Use: .jpg, .png o .webp")
+                    _("Extensión de archivo no permitida: %(extension)s. Use: .jpg, .png o .webp") % {"extension": ext}
                 )
         
         # Validación normal por MIME type
         if content_type not in self.allowed_mime_types:
             raise ValidationError(
-                _(f"Tipo de archivo no permitido. Use: JPG, PNG o WEBP.")
+                _("Tipo de archivo no permitido. Use: JPG, PNG o WEBP.")
             )
 
 

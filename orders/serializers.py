@@ -160,8 +160,11 @@ class ServiceOrderStatusSerializer(serializers.ModelSerializer):
 
         if value not in allowed_statuses:
             raise serializers.ValidationError(
-                _(f"No se puede cambiar de {current_status} a {value}. "
-                  f"Transiciones válidas: {', '.join(allowed_statuses) if allowed_statuses else 'ninguna'}")
+                _("No se puede cambiar de %(current)s a %(new)s. Transiciones válidas: %(allowed)s") % {
+                    'current': current_status,
+                    'new': value,
+                    'allowed': ', '.join(allowed_statuses) or _("ninguna"),
+                }
             )
 
         # Validación especial para COMPLETED
@@ -300,7 +303,7 @@ class WorkHoursLogSerializer(serializers.ModelSerializer):
                 ).exists()
                 if existing:
                     raise serializers.ValidationError({
-                        'date': _(f"Ya existe un registro de horas para la fecha {date}.")
+                        'date': _("Ya existe un registro de horas para la fecha %(date)s.") % {'date': date}
                     })
         
         return data
@@ -379,7 +382,7 @@ class MessageSerializer(serializers.ModelSerializer):
             str: Nombre completo o email del remitente
         """
         if not obj.sender:
-            return "Usuario desconocido"
+            return str(_("Usuario desconocido"))
         full_name = f"{obj.sender.first_name} {obj.sender.last_name}".strip()
         return full_name if full_name else obj.sender.email
     

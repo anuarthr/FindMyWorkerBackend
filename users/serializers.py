@@ -267,27 +267,27 @@ class RecommendationRequestSerializer(serializers.Serializer):
         
         if (lat is not None and lng is None) or (lng is not None and lat is None):
             raise serializers.ValidationError(
-                "Latitude y longitude deben proporcionarse juntos"
+                _("Latitude y longitude deben proporcionarse juntos")
             )
         
         # Si hay max_distance_km, debe haber coordenadas
         if data.get('max_distance_km') and (lat is None or lng is None):
             raise serializers.ValidationError(
-                "max_distance_km requiere latitude y longitude"
+                _("max_distance_km requiere latitude y longitude")
             )
         
         # Limpiar query
         query = data.get('query', '').strip()
         if len(query) < 3:
             raise serializers.ValidationError({
-                'query': 'La búsqueda debe tener al menos 3 caracteres'
+                'query': _('La búsqueda debe tener al menos 3 caracteres')
             })
         
         # Validar idioma (solo español soportado por ahora)
         language = data.get('language', 'es')
         if language == 'en':
             raise serializers.ValidationError({
-                'language': 'Inglés no soportado actualmente. Use "es" para español. Funcionalidad en desarrollo (HU3).'
+                'language': _('Inglés no soportado actualmente. Use "es" para español. Funcionalidad en desarrollo (HU3).')
             })
         
         return data

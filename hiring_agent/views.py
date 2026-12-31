@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.http import Http404
 from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
 from rest_framework import permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -13,7 +14,7 @@ from .throttles import AgentThrottle
 from .toolbox import DatabaseToolbox
 from .transcript import transcript
 
-BUSY = 'Todavía estoy contestando tu mensaje anterior. Espera unos segundos y vuelve a intentarlo.'
+BUSY = _('Todavía estoy contestando tu mensaje anterior. Espera unos segundos y vuelve a intentarlo.')
 
 
 class AvailabilityView(APIView):

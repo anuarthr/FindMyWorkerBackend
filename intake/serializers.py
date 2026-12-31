@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
 MIN_CHARS = 10
@@ -29,7 +30,9 @@ class AIQualityQuerySerializer(serializers.Serializer):
         date_to = attrs.get('date_to') or timezone.localdate()
         date_from = attrs.get('date_from') or date_to - timedelta(days=self.DEFAULT_DAYS - 1)
         if date_from > date_to:
-            raise serializers.ValidationError({'date_from': 'It must not be after date_to.'})
+            raise serializers.ValidationError({'date_from': _('It must not be after date_to.')})
         if (date_to - date_from).days + 1 > self.MAX_DAYS:
-            raise serializers.ValidationError({'date_from': f'The range can have {self.MAX_DAYS} days at most.'})
+            raise serializers.ValidationError({
+                'date_from': _('The range can have %(days)d days at most.') % {'days': self.MAX_DAYS},
+            })
         return {**attrs, 'date_from': date_from, 'date_to': date_to}
