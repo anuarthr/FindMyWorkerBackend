@@ -28,7 +28,7 @@ def found(*written, **options):
 class AgreedOrProposedTests(SimpleTestCase):
 
     def test_an_offer_that_nobody_takes_is_a_proposal(self):
-        """La demo pública tiene este chat"""
+        """Una pregunta y una propuesta, sin nadie que conteste"""
         self.assertEqual(found(
             'c: Hola, ¿cuándo podría venir a revisar el trabajo?',
             't: Buenos días, puedo ir mañana en la mañana entre 9 y 11. ¿Le queda bien?',

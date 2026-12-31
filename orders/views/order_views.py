@@ -8,7 +8,7 @@ from rest_framework import generics, permissions, status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 from rest_framework.pagination import PageNumberPagination
-from django.db.models import Sum, Count, Q, Prefetch
+from django.db.models import Sum, Count, Q
 from django.utils.translation import gettext_lazy as _
 from django.utils import timezone
 
@@ -23,6 +23,9 @@ from ..serializers import (
 from ..permissions import IsOrderParticipant, CanChangeOrderStatus
 
 logger = logging.getLogger(__name__)
+
+# Orders with everything that ServiceOrderSerializer reads: a list makes no query for each of them.
+ORDERS = ServiceOrder.objects.select_related('client', 'worker__user', 'review').prefetch_related('work_hours')
 
 
 class StandardResultsSetPagination(PageNumberPagination):
@@ -87,18 +90,7 @@ class ServiceOrderListView(generics.ListAPIView):
     def get_queryset(self):
         """Get user's orders with query optimization."""
         user = self.request.user
-        
-        # Optimize with select_related and prefetch_related
-        queryset = ServiceOrder.objects.filter(
-            Q(client=user) | Q(worker__user=user)
-        ).select_related(
-            'client', 'worker', 'worker__user'
-        ).prefetch_related(
-            Prefetch(
-                'work_hours',
-                queryset=WorkHoursLog.objects.filter(approved_by_client=True)
-            )
-        )
+        queryset = ORDERS.filter(Q(client=user) | Q(worker__user=user))
 
         # Filter by status if provided
         status_filter = self.request.query_params.get('status')
@@ -116,7 +108,7 @@ class ServiceOrderDetailView(generics.RetrieveAPIView):
     Get details of a specific order.
     Only accessible by the client or worker of the order.
     """
-    queryset = ServiceOrder.objects.select_related('client', 'worker', 'worker__user')
+    queryset = ORDERS
     serializer_class = ServiceOrderSerializer
     permission_classes = [permissions.IsAuthenticated, IsOrderParticipant]
 
@@ -128,7 +120,7 @@ class ServiceOrderStatusUpdateView(generics.UpdateAPIView):
     Update the status of an order.
     State transitions are controlled by permissions.
     """
-    queryset = ServiceOrder.objects.select_related('client', 'worker', 'worker__user')
+    queryset = ORDERS
     serializer_class = ServiceOrderStatusSerializer
     permission_classes = [permissions.IsAuthenticated, IsOrderParticipant, CanChangeOrderStatus]
 

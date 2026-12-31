@@ -13,7 +13,9 @@ Cubre:
 - La demo vive en Santa Marta (Colombia) y restaura lo que editen los visitantes
 - Hay al menos dos trabajadores por oficio, para que el buscador y el asistente comparen, y
   nadie puede entrar con las cuentas que no salen en el inicio de sesión
+- El administrador tiene dos trabajadores por verificar, y otra vez después de cada arranque
 - Un arranque sin nada que restaurar solo hace una consulta, y un trabajador queda entero o no queda
+- seed_demo --reset lo recrea todo: las órdenes, sus horas, sus reseñas y sus mensajes
 - La API dice qué cuentas son de ejemplo
 - seed_demo --reset-on (SEED_DEMO_RESET en el arranque) reinicia la demo una sola vez, el
   día indicado
@@ -37,10 +39,10 @@ from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 from PIL import Image, ImageChops, ImageStat
 from rest_framework import status
-from rest_framework.test import APITestCase
+from rest_framework.test import APIClient, APITestCase
 
-from orders.models import Review, ServiceOrder
-from users.demo_people import MORE_CLIENTS, MORE_WORKERS
+from orders.models import Message, Review, ServiceOrder, WorkHoursLog
+from users.demo_people import MORE_CLIENTS, MORE_WORKERS, PENDING_WORKERS
 from users.management.commands import seed_demo
 from users.management.commands.seed_demo import (
     DEMO_ADMIN_EMAIL,
@@ -182,6 +184,12 @@ class SeedDemoTests(TestCase):
     def _seed(self, *args):
         call_command('seed_demo', *args, stdout=StringIO())
 
+    def _counts(self):
+        """Cuántas filas hay de cada cosa que crea la siembra, y cuántas órdenes en cada estado"""
+        models = (User, ServiceOrder, WorkHoursLog, Review, Message, PortfolioItem)
+        by_status = ServiceOrder.objects.values_list('status').annotate(Count('id'))
+        return [model.objects.count() for model in models], dict(by_status)
+
     def test_seed_creates_complete_verified_workers(self):
         """En una base nueva, los trabajadores demo quedan contratables y visibles"""
         self._seed()
@@ -227,26 +235,28 @@ class SeedDemoTests(TestCase):
         self.assertEqual(
             set(User.objects.filter(is_demo=True).values_list('email', flat=True)), set(demo_emails())
         )
-        self.assertEqual(User.objects.count(), 2 + len(WORKERS + MORE_WORKERS + MORE_CLIENTS))
+        self.assertEqual(User.objects.count(), 2 + len(WORKERS + MORE_WORKERS + PENDING_WORKERS + MORE_CLIENTS))
 
     def test_seed_is_idempotent(self):
-        """Correrlo en cada arranque no duplica cuentas, órdenes ni fotos"""
+        """Correrlo en cada arranque no duplica cuentas, órdenes, horas, mensajes ni fotos"""
         self._seed()
-        counts = (
-            User.objects.count(),
-            ServiceOrder.objects.count(),
-            Review.objects.count(),
-            PortfolioItem.objects.count(),
-        )
+        counts = self._counts()
 
         self._seed()
 
-        self.assertEqual(counts, (
-            User.objects.count(),
-            ServiceOrder.objects.count(),
-            Review.objects.count(),
-            PortfolioItem.objects.count(),
-        ))
+        self.assertEqual(self._counts(), counts)
+
+    def test_reset_creates_everything_again(self):
+        """Lo que hicieron los visitantes se va, y vuelven las órdenes con sus horas, reseñas y mensajes"""
+        self._seed()
+        counts = self._counts()
+        ServiceOrder.objects.filter(status='ACCEPTED').update(status='CANCELLED')
+        WorkHoursLog.objects.all().delete()
+        Message.objects.all().delete()
+
+        self._seed('--reset')
+
+        self.assertEqual(self._counts(), counts)
 
     def test_seed_flags_accounts_created_before_is_demo(self):
         """Las cuentas demo que ya existían quedan marcadas sin tocar su contraseña"""
@@ -277,7 +287,7 @@ class SeedDemoTests(TestCase):
         self._seed()
         center = Point(-74.1990, 11.2404, srid=4326)
 
-        for data in WORKERS + MORE_WORKERS:
+        for data in WORKERS + MORE_WORKERS + PENDING_WORKERS:
             with self.subTest(worker=data['email']):
                 profile = WorkerProfile.objects.select_related('user').get(user__email=data['email'])
                 distance_km = profile.location.distance(center) * 111
@@ -331,28 +341,50 @@ class SeedDemoTests(TestCase):
         self._seed()
         self._seed('--reset-passwords')
 
-        for person in MORE_WORKERS + MORE_CLIENTS:
+        for person in MORE_WORKERS + PENDING_WORKERS + MORE_CLIENTS:
             with self.subTest(person=person['email']):
                 self.assertFalse(User.objects.get(email=person['email']).has_usable_password())
         for worker in WORKERS:
             self.assertTrue(User.objects.get(email=worker['email']).check_password(DEMO_PASSWORD))
+
+    def test_two_workers_wait_for_the_administrator(self):
+        """Sin ellos entraría a una pantalla vacía. Si un visitante los verifica, el siguiente arranque los devuelve"""
+        self._seed()
+        emails = {worker['email'] for worker in PENDING_WORKERS}
+        self.assertEqual(len({worker['profession'] for worker in PENDING_WORKERS}), 2)
+        self.assertFalse(ServiceOrder.objects.filter(worker__user__email__in=emails).exists())
+        administrator = APIClient()
+        administrator.force_authenticate(user=User.objects.get(email=DEMO_ADMIN_EMAIL))
+
+        def waiting():
+            workers = administrator.get('/api/admin/workers/pending/').data
+            return {worker['user']['email']: worker['id'] for worker in workers}
+
+        self.assertEqual(set(waiting()), emails)
+        for pk in waiting().values():
+            self.assertEqual(administrator.post(f'/api/admin/workers/{pk}/approve/').status_code, status.HTTP_200_OK)
+        self.assertEqual(waiting(), {})
+
+        self._seed()
+
+        self.assertEqual(set(waiting()), emails)
 
     def test_the_other_clients_write_the_other_reviews(self):
         """Las órdenes nuevas no llenan la lista de la cuenta de cliente que comparten los visitantes"""
         self._seed()
 
         own = ServiceOrder.objects.filter(client__email=DEMO_CLIENT_EMAIL)
-        self.assertEqual(own.count(), sum(len(worker['orders']) for worker in WORKERS))
+        self.assertEqual(own.count(), sum('client' not in order for worker in WORKERS for order in worker['orders']))
         others = Review.objects.exclude(service_order__client__email=DEMO_CLIENT_EMAIL)
         self.assertEqual(others.count(), sum(len(worker['orders']) for worker in MORE_WORKERS))
 
         # Cada reseña lleva su fecha, no la del día de la siembra.
         first = MORE_WORKERS[0]
         ages = [
-            (timezone.now() - review.created_at).days
+            (timezone.localdate() - timezone.localdate(review.created_at)).days
             for review in others.filter(service_order__worker__user__email=first['email']).order_by('-created_at')
         ]
-        self.assertEqual(ages, [order['days_ago'] for order in first['orders']])
+        self.assertEqual(ages, [order['reviewed'] for order in first['orders']])
 
     def test_a_boot_with_nothing_to_restore_only_reads(self):
         """El plan gratuito la corre en cada despertar, antes de abrir el puerto: una consulta"""
@@ -370,8 +402,8 @@ class SeedDemoTests(TestCase):
 
         self._seed()
 
-        self.assertEqual(WorkerProfile.objects.count(), len(WORKERS + MORE_WORKERS))
-        self.assertFalse(WorkerProfile.objects.filter(average_rating=0).exists())
+        self.assertEqual(WorkerProfile.objects.count(), len(WORKERS + MORE_WORKERS + PENDING_WORKERS))
+        self.assertFalse(WorkerProfile.objects.filter(is_verified=True, average_rating=0).exists())
 
     def _demo_worker_pk(self):
         return User.objects.get(email=WORKERS[0]['email']).pk

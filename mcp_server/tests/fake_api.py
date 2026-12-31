@@ -239,6 +239,7 @@ class FakeApi:
             "id": order_id,
             "client": 55,
             "client_email": "ana@private.example",
+            "client_name": "Ana González",
             "worker": worker_id,
             "worker_name": f"{worker['user']['first_name']} {worker['user']['last_name']}".strip()
             or worker["user"]["email"],
@@ -247,6 +248,8 @@ class FakeApi:
             "status": status,
             "status_display": status.title(),
             "agreed_price": None,
+            "pending_hours": 0.0,
+            "has_review": False,
             "created_at": "2026-12-07T20:00:00Z",
             "updated_at": "2026-12-07T20:00:00Z",
         }
