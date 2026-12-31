@@ -12,7 +12,8 @@ from django.test import SimpleTestCase, override_settings
 
 from knowledge import eval as evaluation
 from knowledge.eval.answers import (
-    ANSWERS_FILE, LABELS_FILE, SUPPORT, body_of, fingerprint, questions_to_ask, read_json, report,
+    ANSWER_SPLITS, ANSWERS_FILE, LABELS_FILE, SUPPORT, answers_file, body_of, fingerprint, questions_to_ask, read_json,
+    report,
 )
 from knowledge.writing import PROMPT_VERSION
 
@@ -26,12 +27,13 @@ class RecordedAnswersTests(SimpleTestCase):
         self.assertEqual(json.loads(json.dumps(report())), read_json(BASELINE))
 
     def test_every_question_has_an_answer_to_the_request_of_today(self):
-        recorded = read_json(ANSWERS_FILE)
-        self.assertEqual(recorded['prompt_version'], PROMPT_VERSION)
-        self.assertEqual(set(recorded['items']), {question.id for question in questions_to_ask()})
-        for question in questions_to_ask():
-            with self.subTest(question=question.id):
-                self.assertEqual(recorded['items'][question.id]['fingerprint'], fingerprint(body_of(question)))
+        for split in ANSWER_SPLITS:
+            recorded, questions = read_json(answers_file(split)), questions_to_ask(split)
+            self.assertEqual(recorded['prompt_version'], PROMPT_VERSION)
+            self.assertEqual(set(recorded['items']), {question.id for question in questions})
+            for question in questions:
+                with self.subTest(question=question.id):
+                    self.assertEqual(recorded['items'][question.id]['fingerprint'], fingerprint(body_of(question)))
 
     def test_every_sentence_has_been_read(self):
         """Una etiqueta por cada frase que escribió el modelo, también las que el código descartó"""

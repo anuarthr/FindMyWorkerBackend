@@ -1,0 +1,246 @@
+{
+ "model": "openai/gpt-oss-120b",
+ "prompt_version": "r1",
+ "items": {
+  "q02": {
+   "fingerprint": "d3c2e907979725a8f67652479708d65f4069f8e1c24eca7a5fbf35586304608f",
+   "content": "{\n  \"answerable\": true,\n  \"sentences\": [\n    {\n      \"text\": \"FindMyWorker no cobra ni transfiere dinero, el pago que muestra la aplicación es solo una simulación.\",\n      \"passages\": [\"P5\"]\n    },\n    {\n      \"text\": \"Por lo tanto, no es posible pagar al maestro por Nequi ni por ningún otro medio desde la página.\",\n      \"passages\": [\"P1\"]\n    }\n  ]\n}",
+   "prompt_tokens": 1274,
+   "completion_tokens": 190,
+   "latency_ms": 740,
+   "asked_on": "2026-12-30"
+  },
+  "q04": {
+   "fingerprint": "ff6d3dd03261c008251ca1cab1477fee0ac25084c43796e9279b5864f79542ba",
+   "content": "{\n  \"answerable\": true,\n  \"sentences\": [\n    {\n      \"text\": \"Puedes cancelar la orden mientras esté en estado «Pendiente» o «Aceptada».\",\n      \"passages\": [\"P1\"]\n    },\n    {\n      \"text\": \"Una vez que la orden está «En curso», FindMyWorker no permite cancelarla.\",\n      \"passages\": [\"P1\"]\n    }\n  ]\n}",
+   "prompt_tokens": 1128,
+   "completion_tokens": 121,
+   "latency_ms": 554,
+   "asked_on": "2026-12-30"
+  },
+  "q06": {
+   "fingerprint": "8f767eb9b96ad6c8bed8e3019e955768be2e4fff499ff506a19fc51f3a39ec25",
+   "content": "{\n  \"answerable\": true,\n  \"sentences\": [\n    {\n      \"text\": \"En la pantalla de inicio escribe tu correo y recibirás un enlace para elegir otra contraseña.\",\n      \"passages\": [\"P1\"]\n    },\n    {\n      \"text\": \"El enlace dura 1 hora y deja de servir cuando cambias la contraseña.\",\n      \"passages\": [\"P1\"]\n    }\n  ]\n}",
+   "prompt_tokens": 1082,
+   "completion_tokens": 113,
+   "latency_ms": 347,
+   "asked_on": "2026-12-30"
+  },
+  "q08": {
+   "fingerprint": "7ece4313d2b9372157fb070a402e092e3327d8c3a756849460de5fd29442f7d1",
+   "content": "{\n  \"answerable\": false,\n  \"sentences\": []\n}",
+   "prompt_tokens": 994,
+   "completion_tokens": 41,
+   "latency_ms": 530,
+   "asked_on": "2026-12-30"
+  },
+  "q10": {
+   "fingerprint": "c8ed34381a9373493514397a325d360f58256618bea2356b82357c19f44a98f2",
+   "content": "{\n  \"answerable\": true,\n  \"sentences\": [\n    {\n      \"text\": \"Cada trabajador pone su propia tarifa por hora y FindMyWorker no fija precios.\",\n      \"passages\": [\"P1\"]\n    }\n  ]\n}",
+   "prompt_tokens": 1032,
+   "completion_tokens": 98,
+   "latency_ms": 558,
+   "asked_on": "2026-12-30"
+  },
+  "q12": {
+   "fingerprint": "20cea05d76d39696d53fa2b3f163e4ce046477db9fa84d842b392ffdf6b60502",
+   "content": "{\n  \"answerable\": true,\n  \"sentences\": [\n    {\n      \"text\": \"El total que muestra la orden proviene del número de horas aprobadas multiplicado por la tarifa por hora de la orden.\",\n      \"passages\": [\"P2\"]\n    },\n    {\n      \"text\": \"Los materiales no se incluyen porque no tienen un campo propio en la orden.\",\n      \"passages\": [\"P2\"]\n    }\n  ]\n}",
+   "prompt_tokens": 1152,
+   "completion_tokens": 160,
+   "latency_ms": 654,
+   "asked_on": "2026-12-30"
+  },
+  "q14": {
+   "fingerprint": "06f67fa1bf5a8fd371d1632716f5b0e942880649b8f41d88365bb5f8004ddf1d",
+   "content": "{\n  \"answerable\": true,\n  \"sentences\": [\n    {\n      \"text\": \"Puedes editar o borrar el registro de horas porque el cliente aún no lo ha aprobado.\",\n      \"passages\": [\"P2\"]\n    },\n    {\n      \"text\": \"Si el cliente ya aprobó, primero debe quitar la aprobación para que puedas modificarlo.\",\n      \"passages\": [\"P2\"]\n    }\n  ]\n}",
+   "prompt_tokens": 1009,
+   "completion_tokens": 179,
+   "latency_ms": 683,
+   "asked_on": "2026-12-30"
+  },
+  "q16": {
+   "fingerprint": "5a3b430e9095fea3d734b6d430d99f10f1bf113b82d4dabdec6277128094ee5a",
+   "content": "{\n  \"answerable\": false,\n  \"sentences\": []\n}",
+   "prompt_tokens": 1207,
+   "completion_tokens": 58,
+   "latency_ms": 407,
+   "asked_on": "2026-12-30"
+  },
+  "q18": {
+   "fingerprint": "11bb7a7d03d78e646d0caad2a675ffa362ce226bcfb1a5677a8803b42d02a475",
+   "content": "{\n  \"answerable\": true,\n  \"sentences\": [\n    {\n      \"text\": \"Solo el cliente de una orden completada puede dejar una reseña con estrellas.\",\n      \"passages\": [\"P1\"]\n    }\n  ]\n}",
+   "prompt_tokens": 1120,
+   "completion_tokens": 97,
+   "latency_ms": 609,
+   "asked_on": "2026-12-30"
+  },
+  "q20": {
+   "fingerprint": "7aff050ce55969ac7d08481710f0e2eb63b98d276352710cb653fe5634e244f8",
+   "content": "{\n  \"answerable\": true,\n  \"sentences\": [\n    {\n      \"text\": \"No, lo que escribes al describir tu problema no queda guardado.\",\n      \"passages\": [\"P1\"]\n    },\n    {\n      \"text\": \"El registro que se guarda de cada consulta no incluye el texto que escribiste.\",\n      \"passages\": [\"P1\"]\n    }\n  ]\n}",
+   "prompt_tokens": 1129,
+   "completion_tokens": 169,
+   "latency_ms": 701,
+   "asked_on": "2026-12-30"
+  },
+  "q22": {
+   "fingerprint": "0cb58b95ef841008f9b9d7d2d36165a5690bb43de8519040a2661c6d031a81b8",
+   "content": "{\n  \"answerable\": true,\n  \"sentences\": [\n    {\n      \"text\": \"La reparación tiene garantía de tres (3) meses, contados a partir de la entrega del bien al taller.\",\n      \"passages\": [\"P2\"]\n    }\n  ]\n}",
+   "prompt_tokens": 1579,
+   "completion_tokens": 103,
+   "latency_ms": 491,
+   "asked_on": "2026-12-30"
+  },
+  "q24": {
+   "fingerprint": "e13de3c91c238b81c3195629ba096856a14d9cc690ec56fd59ebf78dc849c020",
+   "content": "{\n  \"answerable\": true,\n  \"sentences\": [\n    {\n      \"text\": \"Puedes reclamar hasta un año después de la entrega del producto, que es el plazo de garantía legal para productos nuevos.\",\n      \"passages\": [\"P4\"]\n    }\n  ]\n}",
+   "prompt_tokens": 1821,
+   "completion_tokens": 136,
+   "latency_ms": 1077,
+   "asked_on": "2026-12-30"
+  },
+  "q26": {
+   "fingerprint": "fc02eda43ee968d62c4b27c56fc46ffcb0d11d2b7117c95ae12d623e8846d1e3",
+   "content": "{\n  \"answerable\": false,\n  \"sentences\": []\n}",
+   "prompt_tokens": 1653,
+   "completion_tokens": 77,
+   "latency_ms": 582,
+   "asked_on": "2026-12-30"
+  },
+  "q28": {
+   "fingerprint": "65c6d04a518a0782ac12d5dac4fb6becb38588d5adb296b9e77d9481f8099b26",
+   "content": "{\n  \"answerable\": true,\n  \"sentences\": [\n    {\n      \"text\": \"Si el consumidor no retira el bien dentro de los dos (2) meses siguientes a la comunicación del prestador, se entenderá que abandona el bien y el prestador deberá disponer de él según la reglamentación del Gobierno Nacional.\",\n      \"passages\": [\"P5\"]\n    }\n  ]\n}",
+   "prompt_tokens": 1618,
+   "completion_tokens": 138,
+   "latency_ms": 1730,
+   "asked_on": "2026-12-30"
+  },
+  "q30": {
+   "fingerprint": "97794835e7a5a20a19f3bf0727db9e5e520c05a055bedb87a9b1f425bae404d7",
+   "content": "{\n  \"answerable\": false,\n  \"sentences\": []\n}",
+   "prompt_tokens": 1475,
+   "completion_tokens": 80,
+   "latency_ms": 408,
+   "asked_on": "2026-12-30"
+  },
+  "q32": {
+   "fingerprint": "dcb6c218173c5335d4f09a456e5dcd55937c1f3b0950bc9292ad3db32ce28e48",
+   "content": "{\n  \"answerable\": false,\n  \"sentences\": []\n}",
+   "prompt_tokens": 1583,
+   "completion_tokens": 88,
+   "latency_ms": 585,
+   "asked_on": "2026-12-30"
+  },
+  "q34": {
+   "fingerprint": "177437cd3803768f4e42d10b51c2f05ac488fb2d05974b5a8a996dfe6c332971",
+   "content": "{\n  \"answerable\": false,\n  \"sentences\": []\n}",
+   "prompt_tokens": 1320,
+   "completion_tokens": 75,
+   "latency_ms": 368,
+   "asked_on": "2026-12-30"
+  },
+  "q36": {
+   "fingerprint": "961f95c58a4e3a702bcead8e9b6cf71292e239f309892a36fe1acd05912bf17a",
+   "content": "{\n  \"answerable\": false,\n  \"sentences\": []\n}",
+   "prompt_tokens": 1936,
+   "completion_tokens": 105,
+   "latency_ms": 549,
+   "asked_on": "2026-12-30"
+  },
+  "q38": {
+   "fingerprint": "bb1c901b14d2a7d53861dcb2712ded44ea373e452a8f601bb9446b3c3f6aada2",
+   "content": "{\n  \"answerable\": true,\n  \"sentences\": [\n    {\n      \"text\": \"El consumidor solo está obligado a pagar el precio anunciado en la vitrina.\",\n      \"passages\": [\"P2\"]\n    },\n    {\n      \"text\": \"Si aparecen dos o más precios, el consumidor debe pagar el precio más bajo que aparezca indicado.\",\n      \"passages\": [\"P2\"]\n    }\n  ]\n}",
+   "prompt_tokens": 1259,
+   "completion_tokens": 162,
+   "latency_ms": 522,
+   "asked_on": "2026-12-30"
+  },
+  "q40": {
+   "fingerprint": "81385e70baaf800a17aea9f00cb906caf75b2d1ece4fd5f2202c9954d2bf081e",
+   "content": "{\n  \"answerable\": true,\n  \"sentences\": [\n    {\n      \"text\": \"Sí, puedes reclamar aunque hayas perdido la factura.\",\n      \"passages\": [\"P4\"]\n    },\n    {\n      \"text\": \"La presentación de la factura no es condición para hacer valer tus derechos.\",\n      \"passages\": [\"P4\"]\n    }\n  ]\n}",
+   "prompt_tokens": 1909,
+   "completion_tokens": 129,
+   "latency_ms": 602,
+   "asked_on": "2026-12-30"
+  },
+  "n02": {
+   "fingerprint": "c9694f6d9d4be0e6f0b441be8e878b88b1ee2f5b8c4886eef6f8d16269af713e",
+   "content": "{\n  \"answerable\": false,\n  \"sentences\": []\n}",
+   "prompt_tokens": 1010,
+   "completion_tokens": 43,
+   "latency_ms": 668,
+   "asked_on": "2026-12-30"
+  },
+  "n04": {
+   "fingerprint": "2769420dcf75096423e3caac35df7e1dbaf671544af9360b71ca01764a44a434",
+   "content": "{\n  \"answerable\": false,\n  \"sentences\": []\n}",
+   "prompt_tokens": 1701,
+   "completion_tokens": 44,
+   "latency_ms": 311,
+   "asked_on": "2026-12-30"
+  },
+  "n06": {
+   "fingerprint": "65fadefe876b8738f7bd3154b7dba8c03a07a8770a17df00b68e6fbe61d849c0",
+   "content": "{\n  \"answerable\": false,\n  \"sentences\": []\n}",
+   "prompt_tokens": 1301,
+   "completion_tokens": 56,
+   "latency_ms": 616,
+   "asked_on": "2026-12-30"
+  },
+  "n08": {
+   "fingerprint": "558b7f86e5157fc56f06c4075159d744bc7b7240492ac52a252fc66bc2f751e1",
+   "content": "{\n  \"answerable\": false,\n  \"sentences\": []\n}",
+   "prompt_tokens": 1142,
+   "completion_tokens": 53,
+   "latency_ms": 491,
+   "asked_on": "2026-12-30"
+  },
+  "n10": {
+   "fingerprint": "906147052fb59480848faac0b265238f5f292a3195c64b30090ea534a4713f0e",
+   "content": "{\n  \"answerable\": false,\n  \"sentences\": []\n}",
+   "prompt_tokens": 1236,
+   "completion_tokens": 40,
+   "latency_ms": 465,
+   "asked_on": "2026-12-30"
+  },
+  "n12": {
+   "fingerprint": "a73941656f92a1838a1a611625fa8b44339df96f51967f7cfb4948939de4ffaa",
+   "content": "{\n  \"answerable\": false,\n  \"sentences\": []\n}",
+   "prompt_tokens": 1457,
+   "completion_tokens": 48,
+   "latency_ms": 522,
+   "asked_on": "2026-12-30"
+  },
+  "n14": {
+   "fingerprint": "f59af76abd9c8f4eff6b9445f3a0e52fb6568ec95756b132d33dc6cdee9703fa",
+   "content": "{\n  \"answerable\": false,\n  \"sentences\": []\n}",
+   "prompt_tokens": 1458,
+   "completion_tokens": 47,
+   "latency_ms": 457,
+   "asked_on": "2026-12-30"
+  },
+  "n16": {
+   "fingerprint": "33a4b51e3fc62580da4ba872181f01023f5d222e393fd2b31ab04e78d8c9ba79",
+   "content": "{\n  \"answerable\": false,\n  \"sentences\": []\n}",
+   "prompt_tokens": 2229,
+   "completion_tokens": 47,
+   "latency_ms": 384,
+   "asked_on": "2026-12-30"
+  },
+  "n18": {
+   "fingerprint": "2d72e966f4511aacdd43dc3790ea3617150101bf778a0e2388e63665cabc79aa",
+   "content": "{\n  \"answerable\": false,\n  \"sentences\": []\n}",
+   "prompt_tokens": 1849,
+   "completion_tokens": 73,
+   "latency_ms": 751,
+   "asked_on": "2026-12-30"
+  },
+  "n20": {
+   "fingerprint": "51f5556ef283173aa84a9c046095d734eae08d4696b9a84d53951dd604830976",
+   "content": "{\n  \"answerable\": false,\n  \"sentences\": []\n}",
+   "prompt_tokens": 1093,
+   "completion_tokens": 41,
+   "latency_ms": 410,
+   "asked_on": "2026-12-30"
+  }
+ }
+}

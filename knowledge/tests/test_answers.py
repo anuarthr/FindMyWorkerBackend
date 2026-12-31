@@ -16,7 +16,7 @@ from ai_gateway.client import ProviderError, Reply
 from ai_gateway.models import ModelCall
 from ai_gateway.routes import KNOWLEDGE_MODEL
 from knowledge.answers import answer
-from knowledge.eval.answers import RETRIEVED_FILE, read_json
+from knowledge.eval.answers import ANSWER_SPLITS, read_json, retrieved_file
 from knowledge.loading import load_corpus
 from knowledge.management.commands.evaluate_answers import retrieved_now
 from knowledge.throttles import KnowledgeAnswerThrottle
@@ -221,7 +221,10 @@ class AnswerTests(TestCase):
 class RetrievedTests(TestCase):
     def test_the_recorded_passages_are_the_ones_of_the_search(self):
         """Las respuestas grabadas leyeron lo que la búsqueda da hoy; si cambia, hay que grabarlas otra vez"""
-        now = retrieved_now()
-        self.assertEqual(
-            now, read_json(RETRIEVED_FILE), f'Write it again with evaluate_answers --retrieved:\n{json.dumps(now)}',
-        )
+        for split in ANSWER_SPLITS:
+            now = retrieved_now(split)
+            with self.subTest(split=split):
+                self.assertEqual(
+                    now, read_json(retrieved_file(split)),
+                    f'Write it again with evaluate_answers --retrieved --split {split}:\n{json.dumps(now)}',
+                )

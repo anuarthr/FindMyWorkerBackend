@@ -1,19 +1,19 @@
 """
-How good the written answers are, from what a real model answered to the dev questions.
+How good the written answers are, from what a real model answered to the questions.
 
-Three files in data/, so that the figures can be worked out again without network:
+Files in data/, so that the figures can be worked out again without network:
 
-retrieved-dev.json        what the search by words gives for each question, the search
+retrieved-<split>.json    what the search by words gives for each question, the search
                           production has. A test checks it against PostgreSQL.
-answers-dev.json          what the model answered to each one, as it came.
+answers-<split>.json      what the model answered to each one, as it came.
 answers-dev-labels.json   the reading of each sentence against the passages it cites.
 
 Every question with a passage was put to the model, also the ones the search stays
 silent on, so that two ways of deciding can be compared: asking it only when the search
 says that there is an answer, or always.
 
-Dev only: the instructions and the checks were written looking at these questions, and
-test has not been used for this.
+report() is dev only: the instructions and the checks were written looking at these
+questions. The answers to test are kept for the review of the answers (review.py).
 """
 import hashlib
 import json
@@ -27,10 +27,18 @@ from intake.privacy import redact
 
 from ..sources import load_passages
 from ..writing import check, request_body
-from .dataset import DATA_DIR, load_questions
+from .dataset import DATA_DIR, SPLITS, EvalQuestion, load_questions
 
-RETRIEVED_FILE = DATA_DIR / 'retrieved-dev.json'
-ANSWERS_FILE = DATA_DIR / 'answers-dev.json'
+
+def retrieved_file(split):
+    return DATA_DIR / f'retrieved-{split}.json'
+
+
+def answers_file(split):
+    return DATA_DIR / f'answers-{split}.json'
+
+
+RETRIEVED_FILE, ANSWERS_FILE = retrieved_file('dev'), answers_file('dev')
 LABELS_FILE = DATA_DIR / 'answers-dev-labels.json'
 
 # What a reader can say of a sentence: its passages say all of it, part of it, or not.
@@ -39,14 +47,27 @@ SUPPORT = ('yes', 'partly', 'no')
 WRITTEN, SILENT, REJECTED = 'written', 'silent', 'rejected'
 
 
+# The two halves and some more questions, which are only here to have more written answers to
+# read: the search is not measured with them.
+MORE = 'more'
+ANSWER_SPLITS = (*SPLITS, MORE)
+MORE_FILE = DATA_DIR / 'questions-more.json'
+
+
+def questions_of(split):
+    if split == MORE:
+        return [EvalQuestion(**question) for question in read_json(MORE_FILE)['questions']]
+    return [question for question in load_questions() if question.split == split]
+
+
 def dev_questions():
-    return [question for question in load_questions() if question.split == 'dev']
+    return questions_of('dev')
 
 
-def questions_to_ask():
-    """The dev questions with something to read: without passages nobody asks the model."""
-    retrieved = read_json(RETRIEVED_FILE)
-    return [question for question in dev_questions() if retrieved[question.id]['passages']]
+def questions_to_ask(split='dev'):
+    """The questions with something to read: without passages nobody asks the model."""
+    retrieved = read_json(retrieved_file(split))
+    return [question for question in questions_of(split) if retrieved[question.id]['passages']]
 
 
 def read_json(path):
@@ -60,7 +81,8 @@ def write_json(path, data):
 def passages_of(question_id, retrieved=None):
     """The passages the model reads for a question, from the sources and without a database."""
     sources = {passage.key: passage for passage in load_passages()}
-    return [sources[key] for key in (retrieved or read_json(RETRIEVED_FILE))[question_id]['passages']]
+    retrieved = retrieved or {key: found for split in ANSWER_SPLITS for key, found in read_json(retrieved_file(split)).items()}
+    return [sources[key] for key in retrieved[question_id]['passages']]
 
 
 def body_of(question, retrieved=None):
