@@ -1,6 +1,8 @@
 {
  "chats": 20,
  "messages": 144,
+ "model": "openai/gpt-oss-120b",
+ "asked_on": "2026-12-28",
  "readers": {
   "rules": {
    "chats": 20,
@@ -339,6 +341,18 @@
    "left_out": {},
    "lowered": 0,
    "raised": 0
+  }
+ },
+ "model_against_rules": {
+  "agreed": {
+   "better": 0,
+   "worse": 0,
+   "p": 1.0
+  },
+  "chats_all_right": {
+   "better": 0,
+   "worse": 0,
+   "p": 1.0
   }
  },
  "personal_data": {

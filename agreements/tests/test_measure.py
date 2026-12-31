@@ -12,7 +12,7 @@ from django.test import SimpleTestCase, override_settings
 
 from agreements.eval.dataset import EvalChat, EvalMessage, Mark, load_chats
 from agreements.eval.measure import (
-    as_it_came, as_shown, conversation_of, figures, fingerprint, personal_data, read_json, score, write_json,
+    against, as_it_came, as_shown, conversation_of, figures, fingerprint, personal_data, read_json, score, write_json,
 )
 from agreements.reading import Item, Reading, Refused, request_body
 from ai_gateway.catalog import find
@@ -94,6 +94,18 @@ class ScoreTests(SimpleTestCase):
         found = score([CHAT, replace(CHAT, id='x02')], {CHAT.id: Reading(())})
         self.assertEqual((found['chats'], found['agreed']['missed']), (1, 1))
 
+    def test_one_reader_against_another_over_the_same_chats(self):
+        """Solo dicen algo los aciertos que uno tiene y el otro no; un chat que leyó uno solo no cuenta"""
+        price = Item('price', 'agreed', EIGHTY, 'worker', (2, 3))
+        day = Item('date', 'proposed', {'date': '2026-11-16'}, 'worker', (4,))
+        chats = [replace(CHAT, id=key) for key in ('x01', 'x02', 'x03', 'x04', 'x05')]
+        first = {'x01': (price, day), 'x02': (price, day), 'x03': (price,), 'x04': (), 'x05': (price, day)}
+        second = {'x01': (), 'x02': (price,), 'x03': (price, day), 'x04': (price,)}
+        found = against(chats, *({key: Reading(items) for key, items in read.items()} for read in (first, second)))
+        self.assertEqual(found, {
+            'agreed': {'better': 1, 'worse': 1, 'p': 1.0}, 'chats_all_right': {'better': 2, 'worse': 1, 'p': 1.0},
+        })
+
     def test_what_the_checks_stopped(self):
         found = self.score(refused=(Refused('time', 'value_not_in_messages', (2,)),) * 2, lowered=1, raised=3)
         self.assertEqual((found['left_out'], found['lowered'], found['raised']), ({'value_not_in_messages': 2}, 1, 3))
@@ -106,11 +118,11 @@ class RecordedAnswerTests(SimpleTestCase):
         first = load_chats('dev')[0]
         answer = {
             'fingerprint': fingerprint(request_body(conversation_of(first))), 'content': json.dumps(claims()),
-            'prompt_tokens': 1_300, 'completion_tokens': 200, 'latency_ms': 900,
+            'prompt_tokens': 1_300, 'completion_tokens': 200, 'latency_ms': 900, 'asked_on': '2026-12-28',
         }
         with tempfile.TemporaryDirectory() as folder:
             file = Path(folder) / 'answers.json'
-            write_json(file, {'items': {first.id: answer}})
+            write_json(file, {'model': 'el-modelo', 'items': {first.id: answer}})
             with patch('agreements.eval.measure.ANSWERS_FILE', file):
                 return figures('dev')
 

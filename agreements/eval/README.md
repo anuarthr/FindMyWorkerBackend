@@ -60,6 +60,10 @@ resultado: `model without the rules`, con las comprobaciones y sin las reglas; `
 nada. `lowered` cuenta los acuerdos del modelo que el código baja a propuesta, y `raised`, los que sube porque las
 reglas vieron el sí. De cada lector cuentan los chats que ha leído, y la tabla dice cuántos son.
 
+`model_against_rules` pone al modelo contra las reglas en los mismos chats: cuántos acuerdos marcados, y cuántos
+chats sin ningún error, acierta solo el modelo (`better`) o solo las reglas (`worse`), con el valor p de McNemar.
+Por encima de 0,05, estos chats no distinguen a uno de las otras.
+
 ## Cómo se repite
 
 ```bash

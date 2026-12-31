@@ -5,10 +5,14 @@ Las cotas son holgadas a propósito. Vigilan que un cambio en las cuotas, las
 pausas o el cortacircuitos no deje peticiones sin contestar ni a la gente
 esperando; las cifras del documento salen de simulate_gateway.
 """
+import json
+from pathlib import Path
+
 from django.test import SimpleTestCase
 
+from ai_gateway import simulation
 from ai_gateway.catalog import CATALOG
-from ai_gateway.simulation import NO_FALLBACK, SCENARIOS, Bucket, compare, run_day
+from ai_gateway.simulation import NO_FALLBACK, POLICIES, SCENARIOS, Bucket, compare, run_day
 from ai_gateway.simulation import MIDNIGHT
 from ai_gateway.strategies import STRATEGIES
 
@@ -38,6 +42,19 @@ class SimulationTests(SimpleTestCase):
                 self.assertAlmostEqual(results[strategy]['answered'], 180 / 240, delta=0.01)
                 # La pasarela cuenta su cuota: el proveedor apenas tiene que decir que no.
                 self.assertLessEqual(results[strategy]['rejected_per_day'], 2)
+
+    def test_the_stored_figures_are_the_ones_of_that_day(self):
+        """simulation_baseline.json: lo que enseña el panel de evaluaciones"""
+        file = Path(simulation.__file__).parent / 'simulation_baseline.json'
+        stored = json.loads(file.read_text(encoding='utf-8'))
+        self.assertEqual(stored['models'], [deployment.model for deployment in MODELS])
+        scenario = BY_NAME[stored['scenario']]
+        self.assertEqual(stored['requests'], scenario.requests)
+        self.assertEqual(tuple(stored['answered']), POLICIES)
+        results = compare(scenario, runs=1, deployments=MODELS)
+        for policy, answered in stored['answered'].items():
+            with self.subTest(policy=policy):
+                self.assertAlmostEqual(results[policy]['answered'], answered, delta=0.01)
 
     def test_with_the_first_model_down_the_fallback_answers(self):
         results = compare(BY_NAME['outage'], runs=2, deployments=MODELS)

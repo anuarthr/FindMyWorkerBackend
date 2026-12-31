@@ -1,9 +1,11 @@
 {
-  "about": "NDCG@5 de cada lista de compare.py con los vectores guardados, redondeado a 3 decimales. users/tests/test_search_vectors.py falla si una baja más de tolerance.",
+  "about": "NDCG@5 de cada lista de compare.py con los vectores guardados, redondeado a 3 decimales. users/tests/test_search_vectors.py falla si una baja más de tolerance. test_differences es cuánto cambia el NDCG@5 de la primera lista sobre la segunda en test: media e intervalo del 95 %. Si el intervalo contiene el 0, test no las distingue.",
   "measured_on": "2026-12-22",
   "commit": "46aaa087ed98aeb7d13c10f11beaef1831314fd4",
   "versions": {"python": "3.13.2", "scikit-learn": "1.8.0", "numpy": "2.4.1", "django": "6.0"},
   "tolerance": 0.01,
+  "vectors_model": "intfloat/multilingual-e5-small",
+  "queries": {"dev": 60, "test": 40},
   "ndcg@5": {
     "dev": {
       "tfidf": 0.697,
@@ -23,5 +25,13 @@
       "hybrid+trade": 0.861,
       "hybrid+trade+vectors": 0.865
     }
+  },
+  "test_differences": {
+    "hybrid - tfidf": {"mean": 0.107, "low": 0.027, "high": 0.179},
+    "vectors - tfidf": {"mean": -0.056, "low": -0.120, "high": 0.001},
+    "tfidf+vectors - tfidf": {"mean": 0.008, "low": -0.028, "high": 0.044},
+    "vectors - hybrid": {"mean": -0.163, "low": -0.248, "high": -0.073},
+    "hybrid+vectors - hybrid": {"mean": -0.040, "low": -0.085, "high": 0.011},
+    "hybrid+trade+vectors - hybrid": {"mean": 0.004, "low": -0.023, "high": 0.031}
   }
 }

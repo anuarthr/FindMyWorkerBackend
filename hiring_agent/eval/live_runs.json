@@ -1,0 +1,38 @@
+{
+ "about": "Lo que completó el agente con un modelo de verdad en los escenarios de data/scenarios.json. El modelo contestó una sola vez y sus respuestas no están en el repositorio: las cifras de runs salen de las tablas de docs/HIRING_AGENT.md (section dice cuál) y CI solo puede comprobar que sigan siendo esas. Las de rules son de las reglas de hoy y se miden otra vez en cada cambio. p_against_rules es el valor p de McNemar del modelo contra ellas, en los mismos escenarios: por encima de 0,05 no se distinguen. hiring_agent/tests/test_live_runs.py comprueba las dos cosas.",
+ "rules": {
+  "measured_on": "2026-12-22",
+  "dev": {"scenarios": 16, "complete": 13, "failed": ["d04", "d12", "d14"], "verdicts": 8, "verdicts_right": 7},
+  "test": {"scenarios": 8, "complete": 6, "failed": ["t04", "t05"]}
+ },
+ "runs": {
+  "dev": {
+   "section": "La versión `a6`",
+   "measured_on": "2026-12-22",
+   "model": "openai/gpt-oss-20b",
+   "prompt_version": "a6",
+   "scenarios": 16,
+   "complete": 16,
+   "failed": [],
+   "verdicts": 8,
+   "verdicts_right": 6,
+   "tool_calls": 34,
+   "model_calls": 37,
+   "tokens": 51063,
+   "p_against_rules": {"complete": 0.25, "verdicts_right": 1.0}
+  },
+  "test": {
+   "section": "El resultado: test",
+   "measured_on": "2026-12-21",
+   "model": "openai/gpt-oss-20b",
+   "prompt_version": "a3",
+   "scenarios": 8,
+   "complete": 7,
+   "failed": ["t06"],
+   "tool_calls": 16,
+   "model_calls": 19,
+   "tokens": 22264,
+   "p_against_rules": {"complete": 1.0}
+  }
+ }
+}
