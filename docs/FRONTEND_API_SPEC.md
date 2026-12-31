@@ -2113,6 +2113,8 @@ motivo. El navegador recibe `onopen` y después `onclose`, con el código en `ev
 - `onopen` no basta para saber que el chat está listo: lo confirma el mensaje
   `connection_established`, el primero que recibe quien puede entrar.
 - Lo que se envíe por una conexión rechazada se descarta.
+- Los avisos (`connection_established` y `error`) van en el [idioma](#idioma-de-los-mensajes) con el
+  que el navegador abre la conexión.
 
 ---
 
@@ -2220,6 +2222,23 @@ Endpoints que retornan listas usan paginación estándar:
 ---
 
 ## 14. Notas Importantes
+
+### Idioma de los mensajes
+
+- La API contesta en el idioma de `Accept-Language`: en inglés con `en`, y en español si pide otro o no lo dice. Vale para los errores, los avisos y la `explanation` del buscador.
+- Lo que escribe la gente no se traduce. La conversación con el asistente para contratar, los pasajes de la ayuda y lo que redacta un modelo van en español.
+- Algunos textos están escritos en inglés y todavía no tienen español, como `Only the client can approve hours.`: llegan en inglés en los dos idiomas.
+- En el chat cuenta el `Accept-Language` con el que el navegador abre el WebSocket. Una página no lo puede cambiar, así que es el idioma del navegador y no el que se elige en la web.
+
+**Para añadir un texto**, márcalo con `_()` (con `gettext_lazy` si está fuera de una función: si no, sale siempre en español) y escribe su inglés en `locale/en/LC_MESSAGES/django.po`. Hace falta GNU gettext:
+
+```bash
+python manage.py makemessages -l en -i venv --add-location file
+# En el .po: llenar los msgstr vacíos, revisar los marcados «fuzzy» (son adivinados) y quitarles la marca
+python manage.py compilemessages -l en -i venv
+```
+
+Sin `-i venv`, los dos comandos reescriben también las traducciones de los paquetes instalados. `core/test_translations.py` falla si a un texto le falta el inglés o si el `.mo` no sale del `.po`.
 
 ### Idioma en Sistema de Recomendación
 

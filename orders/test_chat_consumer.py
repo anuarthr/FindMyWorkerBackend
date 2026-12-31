@@ -8,6 +8,7 @@ Cubre:
   datos de ella
 - Quien participa en la orden recibe la confirmación, envía y recibe
 - Si un mensaje falla, quien lo escribió lee qué hacer, y la causa queda en el registro
+- Los avisos van en el idioma que pide el navegador al conectar
 - El registro del servidor nombra cada cuenta por su número, nunca por su correo
 """
 import json
@@ -79,12 +80,12 @@ class ChatConsumerTests(TransactionTestCase):
         return f'/ws/chat/{order_id}/?token={AccessToken.for_user(user)}'
 
     @asynccontextmanager
-    async def _connection(self, path):
+    async def _connection(self, path, **headers):
         """
         Una conexión que siempre termina, también si la prueba falla: con un consumidor
         a medias, la prueba se queda colgada en vez de fallar.
         """
-        communicator = WebsocketCommunicator(application, path)
+        communicator = WebsocketCommunicator(application, path, **headers)
         try:
             yield communicator
         finally:
@@ -187,6 +188,17 @@ class ChatConsumerTests(TransactionTestCase):
 
             await customer.send_json_to({'message': '¿A qué hora llegas?'})
             self.assertEqual((await customer.receive_json_from(TIMEOUT))['content'], '¿A qué hora llegas?')
+
+    async def test_the_notices_follow_the_language_of_the_browser(self):
+        path = self._path(self.order.id, self.client_user)
+        async with self._connection(path, headers=[(b'accept-language', b'en-US,en;q=0.9,es;q=0.8')]) as customer:
+            await customer.connect(TIMEOUT)
+            welcome = await customer.receive_json_from(TIMEOUT)
+            self.assertEqual(welcome['message'], f'Connected to the chat of order #{self.order.id}')
+            await customer.send_json_to({'message': ' '})
+            self.assertEqual(
+                await customer.receive_json_from(TIMEOUT), {'type': 'error', 'message': "The message can't be empty"},
+            )
 
     async def test_the_log_names_each_account_by_its_number(self):
         """Al rechazar a alguien, al entrar, al escribir y con cada mensaje que falla"""

@@ -3,6 +3,7 @@ El texto que explica cada resultado de la búsqueda, el que enseña la tarjeta d
 frontend. No usa base de datos: lo que devuelve la API, en test_recommendation_engine.py.
 """
 from django.test import SimpleTestCase
+from django.utils import translation
 
 from users.services.recommendation_presenter import RecommendationPresenter
 
@@ -28,3 +29,9 @@ class ExplanationTextTests(SimpleTestCase):
         self.assertEqual(self.text(matched_keywords=[], score_breakdown={'profession_boost': 0.0}), '49% relevante')
         # El fallback no lleva score_breakdown.
         self.assertEqual(self.text(90.0, method='Geolocalización + Rating'), '90% relevante')
+
+    def test_in_english(self):
+        with translation.override('en'):
+            text = self.text(86.9, matched_keywords=['fuga', 'agua'], distance_km=2.5)
+            self.assertEqual(text, '87% relevant - matches on: fuga, agua - 2.5km away')
+            self.assertEqual(self.text(score_breakdown={'profession_boost': 0.3}), '49% relevant - matches by trade')
