@@ -144,19 +144,25 @@ def report():
 
 
 def capacity(items, retrieved=None):
+    """How many answers fit in the free quota, for the whole app, with the tokens of the recorded calls."""
+    return room([
+        (reserved_tokens(body_of(question, retrieved)), spent(items[question.id]))
+        for question in dev_questions() if question.id in items
+    ], knowledge_deployment().limits)
+
+
+def spent(item):
+    return item['prompt_tokens'] + item['completion_tokens']
+
+
+def room(calls, limits):
     """
-    How many answers fit in the free quota, for the whole app, with the tokens of the recorded calls.
+    How many calls like these fit under some limits. calls: [(tokens set aside, tokens spent), ...]
 
     The gateway lets a request in if what the last minute spent plus the most this one can
     spend stays under the limit. The recorded calls are put one after another, starting at
     each of them, and the ones that get in before the first that does not are counted.
     """
-    limits = knowledge_deployment().limits
-    calls = [
-        (reserved_tokens(body_of(question, retrieved)),
-         items[question.id]['prompt_tokens'] + items[question.id]['completion_tokens'])
-        for question in dev_questions() if question.id in items
-    ]
     bursts = []
     for start in range(len(calls)):
         spent = count = 0
