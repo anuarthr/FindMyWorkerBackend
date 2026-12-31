@@ -272,7 +272,7 @@ La respuesta redactada con citas está apagada. Usa `LLM_API_KEY`, la misma clav
 
 ```
 KNOWLEDGE_ANSWERS=True
-# Opcional: KNOWLEDGE_DAILY_REQUEST_LIMIT=40
+# Opcionales: KNOWLEDGE_DAILY_REQUEST_LIMIT=40, KNOWLEDGE_REVIEW=False (las enseña sin que otro modelo las revise)
 ```
 
 «¿Qué acordamos?» (IA-05) funciona sin variables nuevas: los chats los leen unas reglas, sin salir del

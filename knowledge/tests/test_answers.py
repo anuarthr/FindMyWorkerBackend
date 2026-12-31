@@ -1,6 +1,7 @@
 """
 /api/knowledge/answer/ contra PostgreSQL: qué recibe la web en cada caso y qué gasta. El modelo
-es de mentira: contesta lo que diga cada prueba.
+es de mentira: contesta lo que diga cada prueba. La revisión de otro modelo está apagada aquí:
+tiene sus pruebas en test_reviewed_answers.py.
 """
 import json
 from datetime import timedelta
@@ -27,7 +28,7 @@ GUARANTEE = '¿Cuánto dura la garantía de una reparación?'
 # La búsqueda sola no llega a su mínimo (q31 de dev), y sus pasajes sí la contestan.
 BELOW_THE_MINIMUM = 'si me arrepiento de la compra, ¿en cuánto me tienen que devolver la plata?'
 ON = {
-    'KNOWLEDGE_ANSWERS': True, 'KNOWLEDGE_DAILY_REQUEST_LIMIT': 40,
+    'KNOWLEDGE_ANSWERS': True, 'KNOWLEDGE_REVIEW': False, 'KNOWLEDGE_DAILY_REQUEST_LIMIT': 40,
     'LLM_API_KEY': 'clave-de-prueba', 'LLM_BASE_URL': 'https://api.groq.com/openai/v1',
     'CLOUDFLARE_ACCOUNT_ID': '', 'CLOUDFLARE_API_TOKEN': '',
 }

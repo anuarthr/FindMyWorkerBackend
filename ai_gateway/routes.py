@@ -19,12 +19,14 @@ from .catalog import CATALOG, Deployment, Limits, find
 from .strategies import STRATEGIES
 
 # The features that ask the gateway, in the order of the panel.
-ROUTES = ('intake', 'agent', 'knowledge', 'agreements')
+ROUTES = ('intake', 'agent', 'knowledge', 'knowledge_review', 'agreements')
 
 # The only model whose written answers are measured (docs/KNOWLEDGE_RAG.md) and the only one
 # that has read the evaluation chats (docs/CHAT_AGREEMENTS.md). It is also the fallback of the
 # intake, which always has to find room: see _below_the_intake().
 KNOWLEDGE_MODEL = AGREEMENTS_MODEL = 'groq:gpt-oss-120b'
+# Who reads the written answers before they are shown (knowledge/review.py): not who writes them.
+KNOWLEDGE_REVIEW_MODEL = 'groq:gpt-oss-20b'
 # What a request of the intake can take from the minute: 1,700 of prompt and 1,024 of answer.
 INTAKE_REQUEST_TOKENS = 2_800
 
@@ -98,7 +100,8 @@ def get_route(name):
 
 def _deployments(name):
     only = {
-        'agent': agent_deployment, 'knowledge': knowledge_deployment, 'agreements': agreements_deployment,
+        'agent': agent_deployment, 'knowledge': knowledge_deployment, 'knowledge_review': knowledge_review_deployment,
+        'agreements': agreements_deployment,
     }.get(name)
     return [only()] if only else configured_deployments()
 
@@ -106,6 +109,11 @@ def _deployments(name):
 def knowledge_deployment():
     """The model that writes the answers of the knowledge base."""
     return _below_the_intake(KNOWLEDGE_MODEL, settings.KNOWLEDGE_DAILY_REQUEST_LIMIT)
+
+
+def knowledge_review_deployment():
+    """The model that reads the written answers. One call for each, so the same level as writing them."""
+    return _below_the_intake(KNOWLEDGE_REVIEW_MODEL, settings.KNOWLEDGE_DAILY_REQUEST_LIMIT)
 
 
 def agreements_deployment():

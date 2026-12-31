@@ -580,6 +580,9 @@ KNOWLEDGE_ANSWERS = config('KNOWLEDGE_ANSWERS', default=False, cast=bool)
 # horas, las haya hecho quien las haya hecho, se deja de redactar: de sus 90, al menos 50
 # quedan siempre para la otra función.
 KNOWLEDGE_DAILY_REQUEST_LIMIT = config('KNOWLEDGE_DAILY_REQUEST_LIMIT', default=40, cast=int)
+# Antes de enseñar una respuesta redactada, gpt-oss-20b lee cada frase con el pasaje que cita, y la
+# que no esté en él la detiene. Es otra llamada, con ese mismo nivel. Sin KNOWLEDGE_ANSWERS no hace nada.
+KNOWLEDGE_REVIEW = config('KNOWLEDGE_REVIEW', default=True, cast=bool)
 
 # ============================================================================
 # «¿QUÉ ACORDAMOS?» (IA-05): lo que dice el chat de una orden, con el mensaje de cada dato.

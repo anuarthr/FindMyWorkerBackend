@@ -96,6 +96,13 @@ class RouteTests(SimpleTestCase):
         with self.settings(LLM_API_KEY=''):
             self.assertEqual(get_route('knowledge').deployments, ())
 
+    @override_settings(KNOWLEDGE_DAILY_REQUEST_LIMIT=40)
+    def test_who_reads_the_written_answers_is_not_who_writes_them(self):
+        """El modelo principal de «Cuéntame qué pasa», hasta el nivel de la ayuda"""
+        (writer,), (reviewer,) = (get_route(name).deployments for name in ('knowledge', 'knowledge_review'))
+        self.assertEqual((writer.id, reviewer.id), ('groq:gpt-oss-120b', 'groq:gpt-oss-20b'))
+        self.assertEqual(reviewer.limits, writer.limits)
+
     @override_settings(CHAT_AGREEMENTS_DAILY_REQUEST_LIMIT=40)
     def test_the_agreements_of_a_chat_stop_before_the_intake_does(self):
         """El mismo modelo que la ayuda, hasta su propio nivel"""
