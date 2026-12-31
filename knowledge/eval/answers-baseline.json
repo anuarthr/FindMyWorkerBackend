@@ -1,6 +1,9 @@
 {
  "model": "openai/gpt-oss-120b",
  "prompt_version": "r1",
+ "asked_on": "2026-12-24",
+ "read_by": "Claude",
+ "read_on": "2026-12-24",
  "outcomes": {
   "written": 15,
   "silent": 15

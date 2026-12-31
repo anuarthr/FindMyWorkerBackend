@@ -1,7 +1,10 @@
 {
- "about": "F1 macro del clasificador de oficios (IA-08) con data/train.json. La prueba falla si la configuración elegida en dev cambia o si una partición baja más de tolerance. Medido el 2026-12-20 (hora de Colombia) sobre 76e9091 con este cambio, scikit-learn 1.8.0 y Python 3.13.2.",
+ "about": "F1 macro del clasificador de oficios (IA-08) con data/train.json. La prueba falla si la configuración elegida en dev cambia o si una partición baja más de tolerance. Al lado, el F1 de las reglas en los mismos textos y el intervalo del 95 % de la diferencia, clasificador menos reglas: si contiene el 0, no se distinguen. Medido el 2026-12-20 (hora de Colombia) sobre 76e9091 con este cambio, scikit-learn 1.8.0 y Python 3.13.2.",
  "measured_on": "2026-12-20",
  "config": "word+char C=10",
+ "texts": {"dev": 97, "test": 63},
  "macro_f1": {"dev": 0.865, "test": 0.892},
+ "rules_macro_f1": {"dev": 0.972, "test": 0.819},
+ "classifier_minus_rules": {"dev": [-0.189, -0.036], "test": [-0.036, 0.195]},
  "tolerance": 0.01
 }

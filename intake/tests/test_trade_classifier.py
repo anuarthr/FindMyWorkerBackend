@@ -102,3 +102,14 @@ class QualityTests(SimpleTestCase):
                 self.assertGreaterEqual(
                     measured, self.baseline['macro_f1'][split] - self.baseline['tolerance'],
                 )
+
+    def test_what_the_baseline_says_of_the_rules(self):
+        """The admin panel shows them next to the classifier, with the interval of the difference."""
+        baseline, tolerance = self.baseline, self.baseline['tolerance']
+        for split, part in self.report['splits'].items():
+            with self.subTest(split=split):
+                rules = part['all']['rules']
+                self.assertEqual(rules['n'], baseline['texts'][split])
+                self.assertAlmostEqual(rules['macro_f1'], baseline['rules_macro_f1'][split], delta=tolerance)
+                for edge, value in zip(part['classifier_minus_rules'], baseline['classifier_minus_rules'][split]):
+                    self.assertAlmostEqual(edge, value, delta=tolerance)

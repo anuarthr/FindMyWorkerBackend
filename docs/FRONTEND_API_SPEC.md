@@ -4,7 +4,7 @@ Esta es la documentación completa de la API REST para su uso en el frontend. In
 
 **Base URL:** `http://localhost:8000` (desarrollo) | `https://findmyworker-backend.onrender.com` (producción)
 
-**Última actualización:** 2026-12-28 (rutas y secciones 5.2, 6.5, 7, 8.3, 9.2, 9.4 y 12)
+**Última actualización:** 2026-12-29 (rutas y sección 5.8)
 
 ---
 
@@ -87,6 +87,7 @@ Todas las de la API y quién puede llamarlas. `core/test_api_index_doc.py` compa
 | `/api/admin/ai-gateway/` | GET | Estado, cuota, errores y latencia de cada modelo | administrador | [AI_GATEWAY.md](AI_GATEWAY.md#el-panel) |
 | `/api/admin/ai-traces/` | GET | Las últimas respuestas de la IA | administrador | [AI_TRACES.md](AI_TRACES.md#la-api) |
 | `/api/admin/ai-traces/{pk}/` | GET | Una respuesta, paso a paso | administrador | [AI_TRACES.md](AI_TRACES.md#la-api) |
+| `/api/admin/metrics/ai-evaluations/` | GET | Lo que se midió de cada función de IA, con su línea base | administrador | [5.8](#58-evaluaciones-de-la-ia-solo-admins) |
 
 Además, `GET /api/health/` dice a cualquiera si el servidor y la base de datos responden, y el chat va por el WebSocket `/ws/chat/{order_id}/` ([10.1](#101-conectar-a-chat-de-orden)).
 
@@ -1555,6 +1556,82 @@ DELETE /api/agent/conversations/{id}/
 
 Sugerencias para la interfaz: mientras llega la respuesta, bloquear el envío y decir que puede tardar. A quien escribe deprisa le puede tardar unos 30 segundos, porque el agente espera a que vuelva a haber cuota del modelo. Si la petición se corta (tiempo agotado, sin red), no repetir el mensaje: leer la conversación hasta que `busy` sea `false`, porque la respuesta se guarda igual. Con `source: "rules"`, decir que es una búsqueda simple. Con `notice`, enseñarlo antes que las opciones.
 
+### 5.8 Evaluaciones de la IA (Solo Admins)
+
+Lo que se midió de cada función de IA, al lado de su línea base: las reglas o la búsqueda por palabras. Sale de los ficheros con resultados que guarda el repositorio, así que tiene contenido también un día sin tráfico. Trae cifras y claves, sin textos: los pone la web en cada idioma.
+
+```http
+GET /api/admin/metrics/ai-evaluations/
+```
+
+**Headers:** `Authorization: Bearer {token}` (IsAdminUser)
+
+**Response (200 OK)**, con una sola de las evaluaciones, la del asistente para contratar:
+
+```json
+{
+  "evaluations": [
+    {
+      "key": "hiring_agent",
+      "metric": {"key": "scenarios_completed", "min": 0, "max": 1, "higher_is_better": true},
+      "cases": 16,
+      "unit": "scenarios",
+      "held_out": false,
+      "graded_by": "code",
+      "measured_on": "2026-12-22",
+      "repeated_in_ci": false,
+      "results": [
+        {"name": "rules", "value": 0.8125, "count": 13, "of": 16, "baseline": true, "in_use": false,
+         "model": null, "prompt_version": null, "evidence": "computed", "measured_on": "2026-12-22"},
+        {"name": "gpt-oss-20b", "value": 1.0, "count": 16, "of": 16, "baseline": false, "in_use": true,
+         "model": "openai/gpt-oss-20b", "prompt_version": "a6", "evidence": "live", "measured_on": "2026-12-22"}
+      ],
+      "comparisons": [
+        {"name": "gpt-oss-20b", "against": "rules", "interval_95": null, "p_value": 0.25, "significant": false}
+      ],
+      "also_measured": [{...}, {...}],
+      "written_by": "language_model",
+      "human_reviewed": false,
+      "source": "hiring_agent/eval/live_runs.json",
+      "docs": "docs/HIRING_AGENT.md"
+    }
+  ]
+}
+```
+
+- `evaluations`: una por función, en el orden de la tabla de abajo. Si el fichero de una falta o está roto, esa no sale y las demás sí: no des por hecho que están todas.
+- `metric`: `min` y `max` son los extremos de la escala. `max` es `null` cuando la cifra es una cuenta sin tope, como los tokens. Con `higher_is_better: false`, menos es mejor.
+- `cases` y `unit`: cuántos casos se midieron, y de qué son.
+- `held_out`: con `true`, los casos no se usaron para ajustar nada. Con `false` son los mismos con los que se ajustó, y la cifra puede salir mejor de lo que saldría con otros: hay que decirlo. `null` si no aplica (un día simulado).
+- `graded_by`: quién dijo qué respuestas están bien. `code`: se comparan con lo que se esperaba. `language_model`: las leyó un modelo de lenguaje.
+- `measured_on`: el día de la medición; en la medida entera, el más nuevo de sus resultados. `null` si el fichero no lo dice.
+- `repeated_in_ci`: si las pruebas la repiten en cada cambio. Es `false` cuando un resultado es `live`.
+- `results`: la línea base (`baseline`) va primero, si la hay. `value` está en la escala de `metric`; `count` y `of` son los dos números de los que sale, o `null` si no es una parte de algo.
+- `in_use`: lo que contesta primero en este servidor, con la configuración que tiene ahora. Puede no haber ninguno: la función está apagada, usa un modelo o unas instrucciones que no se midieron, o lo que usa no entra en esa medida (la búsqueda sola no redacta respuestas, así que no sale en `answers_right`). Hay varios si la pasarela reparte las peticiones entre modelos.
+- `model` y `prompt_version`: qué modelo contestó y con qué versión de las instrucciones; `null` si no hay modelo o el fichero no lo dice.
+- `evidence`: de dónde sale la cifra. `computed`: la calcula el código. `recorded`: un modelo contestó una vez, sus respuestas están guardadas y las pruebas las corrigen otra vez. `live`: contestó una vez y solo se apuntó el resultado, que nadie puede repetir igual. `simulated`: la calcula el código con un tráfico inventado.
+- `comparisons`: si la diferencia entre `name` y `against` es más que azar. Lo dice `p_value` (prueba de McNemar, por debajo de 0,05), `interval_95` (el intervalo del 95 % de la diferencia, si no contiene el 0) o, cuando los dos son `null`, el documento. Con `significant: false` no se puede decir que uno sea mejor. De una pareja que no sale, no se ha mirado.
+- `also_measured`: otras medidas de la misma función, cada una con los campos que van de `metric` a `comparisons`.
+- `written_by`: quién escribió los casos. `language_model`: un modelo de lenguaje. `rule_author`: la misma persona que diseñó la regla con la que se mide. `null`: el repositorio no lo dice. `human_reviewed` es `false` cuando ninguna persona los ha revisado, y `null` si no consta.
+- `source` y `docs`: rutas del repositorio al fichero de las cifras y al documento que las explica.
+
+Todas las claves, con la métrica principal primero:
+
+| `key` | `metric.key` y `unit` | `name` de los resultados |
+| --- | --- | --- |
+| `worker_search` | `ndcg_at_5`: el orden de los 5 primeros trabajadores (`queries`) | `tfidf`, por palabras. `hybrid`, también con el oficio y la calificación (la cercanía no entra en la medición). `vectors`, por el significado. `tfidf_vectors` y `hybrid_vectors`, dos listas juntas. `hybrid_trade_vectors`, el híbrido, con el significado contando en la nota |
+| `problem_intake` | `trade_accuracy`, `urgency_accuracy` y `scope_accuracy`: acierta el oficio, la urgencia y si es un trabajo para la casa (`descriptions`) | `rules`, `gpt-oss-20b` y `gpt-oss-120b`, el de respaldo |
+| `hiring_agent` | `scenarios_completed`: conversaciones que terminan como debían (`scenarios`). `verdicts_right`: dice bien si un trabajador cumple lo que se pidió (`verdicts`). La primera sale dos veces: con los escenarios con los que se ajustó y con los que no | `rules` y `gpt-oss-20b` |
+| `help_retrieval` | `recall_at_5`: qué parte de los pasajes que sirven sale entre los 5 primeros. `ndcg_at_5`: en qué orden. `answered`: contesta cuando hay respuesta. `silent_without_answer`: calla cuando no la hay (`questions`) | `words`, `vectors` y `hybrid`, las dos juntas |
+| `help_answers` | `answers_right`: contesta lo que se preguntó. `answers_fully_supported`: todas sus frases están en los pasajes que cita. `answered` y `silent_without_answer`, como arriba (`questions`) | `search`, los pasajes sin respuesta redactada. `search_then_model`, el modelo solo si la búsqueda dice que hay respuesta. `model`, el modelo siempre |
+| `chat_agreements` | `agreements_right` y `agreements_made_up`: acuerdos que encuentra y que se inventa. `chats_without_errors`: chats leídos sin un solo fallo (`chats`) | `rules`. `model`, como lo usa la app. `model_without_rules` y `model_without_checks`, el mismo sin la ayuda de las reglas o sin las comprobaciones |
+| `trade_classifier` | `macro_f1`: el F1 medio de los seis oficios, sin pesos (`texts`) | `rules` y `classifier`, un modelo pequeño entrenado aquí |
+| `review_aspects` | `macro_f1`: el F1 medio de los cuatro aspectos (`reviews`). `complaints_read_as_praise`: quejas leídas como elogios (`complaints`) | `rules`, `trained_model` y `both` |
+| `model_gateway` | `answered_by_a_model`: peticiones de un día simulado que contesta un modelo y no las reglas (`requests`) | `no_fallback` y las estrategias `priority`, `round_robin`, `most_quota_left` y `lowest_latency` |
+| `agent_memory` | `prompt_tokens`: lo que pesa la siguiente llamada. `facts_kept`: datos que siguen en ella (`turns`). `last_answers_right`: últimos mensajes bien contestados (`conversations`) | `whole_log`, el registro entero. `without_results`, sin lo que devolvieron las herramientas. `app`, lo que manda la aplicación. `notes`, con notas de los turnos viejos. `last_two_turns`, solo los dos últimos |
+
+**Errores:** `401 Unauthorized` sin sesión y `403 Forbidden` si la cuenta no es de administrador. Lee de memoria, así que no tiene un límite propio: le toca el general de la [sección 12](#12-rate-limiting).
+
 ---
 
 ## 6. Órdenes de Servicio
@@ -1586,6 +1663,7 @@ POST /api/orders/
   "id": 42,
   "client": 1,
   "client_email": "cliente@example.com",
+  "client_name": "Ana González",
   "worker": 5,
   "worker_name": "María González",
   "worker_hourly_rate": "350.00",
@@ -1593,10 +1671,14 @@ POST /api/orders/
   "status": "PENDING",
   "status_display": "Pending",
   "agreed_price": null,
+  "pending_hours": 0.0,
+  "has_review": false,
   "created_at": "2026-01-28T10:30:00Z",
   "updated_at": "2026-01-28T10:30:00Z"
 }
 ```
+
+`client_name` es el nombre y el apellido, o el correo si la cuenta no tiene nombre, igual que `worker_name`. `pending_hours` suma las horas que el cliente todavía no aprueba y `has_review` dice si la orden ya tiene reseña. Los tres son de solo lectura y van en todas las respuestas que traen una orden: al crearla, en la lista, en el detalle y al cambiar su estado.
 
 **Status Values:**
 
@@ -2113,6 +2195,8 @@ motivo. El navegador recibe `onopen` y después `onclose`, con el código en `ev
 - `onopen` no basta para saber que el chat está listo: lo confirma el mensaje
   `connection_established`, el primero que recibe quien puede entrar.
 - Lo que se envíe por una conexión rechazada se descarta.
+- Los avisos (`connection_established` y `error`) van en el [idioma](#idioma-de-los-mensajes) con el
+  que el navegador abre la conexión.
 
 ---
 
@@ -2220,6 +2304,23 @@ Endpoints que retornan listas usan paginación estándar:
 ---
 
 ## 14. Notas Importantes
+
+### Idioma de los mensajes
+
+- La API contesta en el idioma de `Accept-Language`: en inglés con `en`, y en español si pide otro o no lo dice. Vale para los errores, los avisos y la `explanation` del buscador.
+- Lo que escribe la gente no se traduce. La conversación con el asistente para contratar, los pasajes de la ayuda y lo que redacta un modelo van en español.
+- Algunos textos están escritos en inglés y todavía no tienen español, como `Only the client can approve hours.`: llegan en inglés en los dos idiomas.
+- En el chat cuenta el `Accept-Language` con el que el navegador abre el WebSocket. Una página no lo puede cambiar, así que es el idioma del navegador y no el que se elige en la web.
+
+**Para añadir un texto**, márcalo con `_()` (con `gettext_lazy` si está fuera de una función: si no, sale siempre en español) y escribe su inglés en `locale/en/LC_MESSAGES/django.po`. Hace falta GNU gettext:
+
+```bash
+python manage.py makemessages -l en -i venv --add-location file
+# En el .po: llenar los msgstr vacíos, revisar los marcados «fuzzy» (son adivinados) y quitarles la marca
+python manage.py compilemessages -l en -i venv
+```
+
+Sin `-i venv`, los dos comandos reescriben también las traducciones de los paquetes instalados. `core/test_translations.py` falla si a un texto le falta el inglés o si el `.mo` no sale del `.po`.
 
 ### Idioma en Sistema de Recomendación
 

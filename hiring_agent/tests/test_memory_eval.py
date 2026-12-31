@@ -5,6 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import mock
 
+from django.conf import settings
 from django.core.management import CommandError, call_command
 from django.test import SimpleTestCase, override_settings
 
@@ -93,6 +94,38 @@ class StrategyTests(SimpleTestCase):
         for text in ('40.000', '40,000', '40 000', f'40{chr(0x202F)}000', '**40000**'):
             self.assertEqual(plain(f'Cobra {text} pesos'), 'cobra 40000 pesos')
         self.assertEqual(plain('4,5 ESTRELLAS, 103, 101 y 1.250.000'), '4.5 estrellas, 103, 101 y 1250000')
+
+
+class BaselineTests(SimpleTestCase):
+    """memory_baseline.json: what is measured again here, and what a real model answered once."""
+
+    def setUp(self):
+        folder = Path(evaluation.__file__).parent
+        self.stored = json.loads((folder / 'memory_baseline.json').read_text(encoding='utf-8'))
+        self.document = (Path(settings.BASE_DIR) / 'docs' / 'AGENT_MEMORY.md').read_text(encoding='utf-8')
+
+    def test_the_longest_conversation(self):
+        last = evaluation.growth()[-1]
+        self.assertEqual({name: last[name] for name in ('turns', 'facts', 'kept')},
+                         {name: self.stored[name] for name in ('turns', 'facts', 'kept')})
+        self.assertEqual(set(last['tokens']), set(self.stored['tokens']))
+        for name, tokens in self.stored['tokens'].items():
+            with self.subTest(name):
+                self.assertAlmostEqual(last['tokens'][name], tokens, delta=0.02 * tokens)
+
+    def test_the_last_answers_are_the_ones_of_the_document(self):
+        stored = self.stored['last_answer']
+        prose = ' '.join(self.document.split())
+        self.assertEqual(stored['conversations'], len(evaluation.load()))
+        for name, right in stored['right'].items():
+            with self.subTest(name):
+                self.assertRegex(self.document, rf"(?m)^\| `{name}` \| {right} de {stored['conversations']} \|")
+        self.assertIn(f"Fue con las instrucciones de `{stored['prompt_version']}`", prose)
+        self.assertIn(f"`{stored['model'].split('/')[1]}` contestó el último mensaje de cada conversación", prose)
+        self.assertIn(f"una vez cada una ({stored['measured_on']})", prose)
+        self.assertEqual(stored['could_be_luck'], [['notas', 'todo']])
+        few, many = (stored['right'][name] for name in ('notas', 'todo'))
+        self.assertIn(f'la diferencia entre {many} y {few} puede ser suerte', prose)
 
 
 @override_settings(LLM_PROVIDER='openai', LLM_API_KEY='no-es-una-clave', LLM_MODEL='prueba')

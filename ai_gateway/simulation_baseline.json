@@ -1,0 +1,8 @@
+{
+ "about": "Qué parte de las peticiones de un día inventado contesta un modelo, y no las reglas, con los dos modelos de la ruta por defecto y sus cuotas gratuitas: sin respaldo y con cada estrategia. Es el escenario busy de simulation.py (docs/AI_GATEWAY.md). ai_gateway/tests/test_simulation.py lo simula otra vez. No es un pronóstico: el tráfico es inventado.",
+ "measured_on": "2026-12-23",
+ "scenario": "busy",
+ "requests": 240,
+ "models": ["openai/gpt-oss-20b", "openai/gpt-oss-120b"],
+ "answered": {"no_fallback": 0.375, "priority": 0.75, "round_robin": 0.75, "most_quota_left": 0.75, "lowest_latency": 0.75}
+}

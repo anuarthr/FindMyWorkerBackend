@@ -24,12 +24,18 @@ class QualityTests(TestCase):
         cls.figures = evaluate('e5-small', SPLITS)
 
     def test_the_figures_are_the_published_ones(self):
-        """Orden y abstención de cada mitad, como en baseline.json"""
-        for split, expected in BASELINE.items():
+        """Orden, diferencias y abstención de cada mitad, como en baseline.json"""
+        for split in SPLITS:
+            expected = BASELINE[split]
             for system, metrics in expected['systems'].items():
                 for metric, value in metrics.items():
                     with self.subTest(split=split, system=system, metric=metric):
                         measured = self.figures[split]['systems'][system][metric]['mean']
+                        self.assertAlmostEqual(measured, value, delta=0.001)
+            for pair, difference in expected['differences'].items():
+                for name, value in difference.items():
+                    with self.subTest(split=split, pair=pair, name=name):
+                        measured = self.figures[split]['differences'][pair][name]
                         self.assertAlmostEqual(measured, value, delta=0.001)
             for signal, values in expected['abstention'].items():
                 for name, value in values.items():

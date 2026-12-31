@@ -69,7 +69,7 @@ class WorkerProfile(models.Model):
     average_rating = models.DecimalField(_("Average Rating"), max_digits=3, decimal_places=2, default=0.0)
 
     def __str__(self):
-        return f"Perfil de {self.user.email}"
+        return _("Perfil de %(email)s") % {"email": self.user.email}
 
     def save(self, **kwargs):
         self.public_location = public_point(self.location, self.user_id)
@@ -128,7 +128,7 @@ class RecommendationLog(models.Model):
     top_worker_ids = models.JSONField(
         _("IDs de Top Trabajadores"),
         default=list,
-        help_text="Lista de IDs de trabajadores recomendados en orden"
+        help_text=_("Lista de IDs de trabajadores recomendados en orden")
     )
     
     # Performance
@@ -142,14 +142,14 @@ class RecommendationLog(models.Model):
         null=True,
         blank=True,
         related_name='clicked_from_recommendations',
-        help_text="Trabajador que el usuario clickeó (si alguno)"
+        help_text=_("Trabajador que el usuario clickeó (si alguno)")
     )
     
     click_position = models.PositiveIntegerField(
         _("Posición del Click"),
         null=True,
         blank=True,
-        help_text="Posición (0-indexed) del trabajador clickeado en los resultados"
+        help_text=_("Posición (0-indexed) del trabajador clickeado en los resultados")
     )
     
     worker_hired = models.ForeignKey(
@@ -158,7 +158,7 @@ class RecommendationLog(models.Model):
         null=True,
         blank=True,
         related_name='hired_from_recommendations',
-        help_text="Trabajador que fue contratado (conversión)"
+        help_text=_("Trabajador que fue contratado (conversión)")
     )
     
     # Timestamps

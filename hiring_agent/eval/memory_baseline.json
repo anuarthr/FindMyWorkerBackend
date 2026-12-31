@@ -1,0 +1,16 @@
+{
+ "about": "Lo que se le manda al modelo de una conversación muy larga: las ocho de data/long_conversations.json, una detrás de otra (docs/AGENT_MEMORY.md). tokens es lo que pesa la siguiente llamada, y kept, cuántos de los datos que hay que recordar siguen en ella: con el registro entero (todo), sin lo que devolvieron las herramientas y con lo que manda la aplicación. hiring_agent/tests/test_memory_eval.py lo mide otra vez: los datos tienen que ser los mismos, y los tokens pueden variar un 2 %, porque los identificadores de las llamadas se alargan con las que hizo antes el proceso. last_answer es cuántos últimos mensajes contestó bien un modelo de verdad, una sola vez: sus respuestas no están en el repositorio y las cifras salen del documento. could_be_luck son las diferencias que el documento dice que pueden ser suerte.",
+ "measured_on": "2026-12-23",
+ "turns": 51,
+ "facts": 37,
+ "tokens": {"todo": 10152, "sin_resultados": 8067, "app": 2451},
+ "kept": {"todo": 37, "sin_resultados": 37, "app": 34},
+ "last_answer": {
+  "measured_on": "2026-12-23",
+  "model": "openai/gpt-oss-20b",
+  "prompt_version": "a3",
+  "conversations": 8,
+  "right": {"todo": 5, "sin_resultados": 5, "notas": 3, "ventana": 0},
+  "could_be_luck": [["notas", "todo"]]
+ }
+}

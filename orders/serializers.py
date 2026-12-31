@@ -19,8 +19,11 @@ class ServiceOrderSerializer(serializers.ModelSerializer):
         source='client.email', 
         read_only=True
     )
+    client_name = serializers.SerializerMethodField()
     worker_name = serializers.SerializerMethodField()
-    
+    pending_hours = serializers.SerializerMethodField()
+    has_review = serializers.SerializerMethodField()
+
     # Tarifa de la orden: la congelada al aceptarla o, si aún está pendiente,
     # la tarifa actual del trabajador.
     worker_hourly_rate = serializers.DecimalField(
@@ -48,6 +51,7 @@ class ServiceOrderSerializer(serializers.ModelSerializer):
             'id',
             'client',
             'client_email',
+            'client_name',
             'worker',
             'worker_name',
             'worker_hourly_rate',
@@ -55,6 +59,8 @@ class ServiceOrderSerializer(serializers.ModelSerializer):
             'status',
             'status_display',
             'agreed_price',
+            'pending_hours',
+            'has_review',
             'created_at',
             'updated_at',
             'recommendation_log_id',
@@ -76,6 +82,18 @@ class ServiceOrderSerializer(serializers.ModelSerializer):
         
         full_name = f"{obj.worker.user.first_name} {obj.worker.user.last_name}".strip()
         return full_name if full_name else obj.worker.user.email
+
+    def get_client_name(self, obj):
+        """El nombre del cliente o su correo, igual que worker_name."""
+        return f"{obj.client.first_name} {obj.client.last_name}".strip() or obj.client.email
+
+    def get_pending_hours(self, obj):
+        """Suma de las horas que el cliente todavía no aprueba (total_hours_pending en el resumen de precio)."""
+        # Sin .filter(), que no usaría lo que precargan las vistas (ORDERS, en views/order_views.py).
+        return float(sum(log.hours for log in obj.work_hours.all() if not log.approved_by_client))
+
+    def get_has_review(self, obj):
+        return hasattr(obj, 'review')
 
     def validate_worker(self, value):
         """
@@ -160,8 +178,11 @@ class ServiceOrderStatusSerializer(serializers.ModelSerializer):
 
         if value not in allowed_statuses:
             raise serializers.ValidationError(
-                _(f"No se puede cambiar de {current_status} a {value}. "
-                  f"Transiciones válidas: {', '.join(allowed_statuses) if allowed_statuses else 'ninguna'}")
+                _("No se puede cambiar de %(current)s a %(new)s. Transiciones válidas: %(allowed)s") % {
+                    'current': current_status,
+                    'new': value,
+                    'allowed': ', '.join(allowed_statuses) or _("ninguna"),
+                }
             )
 
         # Validación especial para COMPLETED
@@ -300,7 +321,7 @@ class WorkHoursLogSerializer(serializers.ModelSerializer):
                 ).exists()
                 if existing:
                     raise serializers.ValidationError({
-                        'date': _(f"Ya existe un registro de horas para la fecha {date}.")
+                        'date': _("Ya existe un registro de horas para la fecha %(date)s.") % {'date': date}
                     })
         
         return data
@@ -379,7 +400,7 @@ class MessageSerializer(serializers.ModelSerializer):
             str: Nombre completo o email del remitente
         """
         if not obj.sender:
-            return "Usuario desconocido"
+            return str(_("Usuario desconocido"))
         full_name = f"{obj.sender.first_name} {obj.sender.last_name}".strip()
         return full_name if full_name else obj.sender.email
     

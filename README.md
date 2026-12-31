@@ -18,7 +18,7 @@ Open the [demo](https://find-my-worker-frontend.vercel.app) now and keep reading
 
 | Sample account | What to open |
 |---|---|
-| Client | **Describe the problem** opens the search, which starts with **Tell me what's wrong**. **Search with the assistant** opens the assistant of the picture, if the server has it switched on. **Help** is in the account menu. In the chat of an order in progress, **What did we agree on?** (the sample chats only have a proposal, not accepted yet) |
+| Client | **Describe the problem** opens the search, which starts with **Tell me what's wrong**. **Search with the assistant** opens the assistant of the picture, if the server has it switched on. **Help** is in the account menu. In the chat of an order in progress, **What did we agree on?** (in the sample chats it finds the price, the day, the time and the materials) |
 | Plumber, electrician or painter | The other side: profile, portfolio, orders and hours |
 | Administrator | **AI quality**, **Model gateway** and **AI traces**: who answered each request, how long it took, how many tokens it spent and what failed |
 

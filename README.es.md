@@ -18,7 +18,7 @@ Abre ya la [demo](https://find-my-worker-frontend.vercel.app) y sigue leyendo: e
 
 | Cuenta de ejemplo | Qué abrir |
 |---|---|
-| Cliente | **Describir el problema** abre la búsqueda, que empieza con **Cuéntame qué pasa**. **Buscar con el asistente** abre el asistente de la imagen, si el servidor lo tiene encendido. **Ayuda** está en el menú de la cuenta. En el chat de una orden en curso, **¿Qué acordamos?** (en los chats de ejemplo solo hay una propuesta, todavía sin aceptar) |
+| Cliente | **Describir el problema** abre la búsqueda, que empieza con **Cuéntame qué pasa**. **Buscar con el asistente** abre el asistente de la imagen, si el servidor lo tiene encendido. **Ayuda** está en el menú de la cuenta. En el chat de una orden en curso, **¿Qué acordamos?** (en los chats de ejemplo encuentra el precio, el día, la hora y los materiales) |
 | Plomero, electricista o pintor | El otro lado: perfil, portafolio, órdenes y horas |
 | Administrador | **Calidad de la IA**, **Pasarela de modelos** y **Trazas de la IA**: quién contestó cada petición, cuánto tardó, cuántos tokens gastó y qué falló |
 

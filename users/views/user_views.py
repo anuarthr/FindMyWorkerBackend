@@ -3,6 +3,7 @@ User and Worker Profile views.
 
 Handles user profile management and worker profile CRUD operations.
 """
+from django.utils.translation import gettext_lazy as _
 from rest_framework import generics, permissions, viewsets
 from rest_framework.decorators import action
 from rest_framework.parsers import JSONParser, MultiPartParser, FormParser
@@ -35,7 +36,7 @@ class ManageUserView(generics.RetrieveUpdateAPIView):
 
 class IsWorkerAccount(permissions.BasePermission):
     """Only accounts registered as WORKER have a worker profile."""
-    message = "Solo las cuentas de trabajador tienen perfil profesional."
+    message = _("Solo las cuentas de trabajador tienen perfil profesional.")
 
     def has_permission(self, request, view):
         return bool(request.user and request.user.is_authenticated and request.user.role == 'WORKER')

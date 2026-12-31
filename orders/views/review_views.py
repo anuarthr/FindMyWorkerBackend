@@ -9,6 +9,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework.response import Response
 from django.shortcuts import get_object_or_404
+from django.utils.translation import gettext_lazy as _
 
 from users.models import WorkerProfile
 from ..models import ServiceOrder, Review
@@ -100,7 +101,7 @@ class OrderReviewView(generics.GenericAPIView):
         )
         if review is None:
             return Response(
-                {'detail': 'No review found for this order.'},
+                {'detail': _('No review found for this order.')},
                 status=status.HTTP_404_NOT_FOUND
             )
         return Response(_order_review_payload(review), status=status.HTTP_200_OK)
@@ -198,7 +199,7 @@ def list_reviews(request):
     
     if not worker_id:
         return Response(
-            {'error': "The 'worker' parameter is required"},
+            {'error': _("The 'worker' parameter is required")},
             status=status.HTTP_400_BAD_REQUEST
         )
     
