@@ -64,8 +64,8 @@ class AnswerTests(TestCase):
     def test_a_written_answer(self):
         body = self.ask()
 
-        self.assertEqual(list(body), ['status', 'sentences', 'passages', 'notice'])
-        self.assertEqual(body['status'], 'written')
+        self.assertEqual(list(body), ['status', 'sentences', 'review', 'passages', 'notice'])
+        self.assertEqual((body['status'], body['review']), ('written', None))
         self.assertEqual(
             body['sentences'], [{'text': 'La reparación tiene garantía.', 'passages': [body['passages'][0]['key']]}],
         )
