@@ -1,3 +1,5 @@
+from django.utils.text import format_lazy
+from django.utils.translation import gettext_lazy as _
 from rest_framework import permissions
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -21,7 +23,9 @@ ANSWER_NOTICES = {
     NOT_IN_SOURCES: 'No lo encuentro en las fuentes.',
     UNAVAILABLE: 'Ahora no puedo redactar una respuesta. ' + NOTICE,
 }
-FAILED_NOTICE = 'Redacté una respuesta, pero al revisarla no todo estaba en las fuentes y no la muestro. ' + NOTICE
+FAILED_NOTICE = format_lazy(
+    '{} {}', _('Redacté una respuesta, pero al revisarla no todo estaba en las fuentes y no la muestro.'), NOTICE,
+)
 
 
 class KnowledgeView(APIView):
