@@ -2,13 +2,13 @@
 # Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
 # This file is distributed under the same license as the PACKAGE package.
 # FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
-# 
+#
 msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-01-09 18:13-0500\n"
-"PO-Revision-Date: 2025-12-10 18:15-0500\n"
+"POT-Creation-Date: 2026-12-30 23:09-0500\n"
+"PO-Revision-Date: 2026-12-30 23:30-0500\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: English <en@li.org>\n"
 "Language: en\n"
@@ -17,268 +17,1042 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: core/settings.py:111
+#: agreements/views.py
+msgid "No encuentro ningún acuerdo en los mensajes leídos."
+msgstr "We found no agreement in the messages that were read."
+
+#: agreements/views.py
+msgid "No encuentro ningún acuerdo en los mensajes leídos, solo propuestas."
+msgstr "We found no agreement in the messages that were read, only proposals."
+
+#: agreements/views.py
+msgid "Lo leyó un programa que busca frases conocidas y puede equivocarse"
+msgstr "It was read by a program that looks for known phrases, and it can be wrong"
+
+#: agreements/views.py
+msgid "Lo leyó un modelo de inteligencia artificial y puede equivocarse"
+msgstr "It was read by an artificial intelligence model, and it can be wrong"
+
+#: agreements/views.py
+#, python-brace-format
+msgid ""
+"{read_by}: comprueba cada dato en su mensaje. No cambia la orden, y su "
+"precio sale de las horas aprobadas."
+msgstr "{read_by}: check each item in its message. It does not change the order, and its price comes from the approved hours."
+
+#: agreements/views.py orders/views/message_views.py
+msgid "You do not have permission to access this chat."
+msgstr "You do not have permission to access this chat."
+
+#: core/settings.py
 msgid "Spanish"
 msgstr "Spanish"
 
-#: core/settings.py:112
+#: core/settings.py
 msgid "English"
 msgstr "English"
 
-#: orders/models.py:8
+#: hiring_agent/views.py
+msgid ""
+"Todavía estoy contestando tu mensaje anterior. Espera unos segundos y vuelve "
+"a intentarlo."
+msgstr "I'm still answering your previous message. Wait a few seconds and try again."
+
+#: intake/serializers.py
+msgid "It must not be after date_to."
+msgstr "It must not be after date_to."
+
+#: intake/serializers.py
+#, python-format
+msgid "The range can have %(days)d days at most."
+msgstr "The range can have %(days)d days at most."
+
+#: knowledge/views.py
+msgid "No lo encuentro en las fuentes."
+msgstr "I can't find it in the sources."
+
+#: knowledge/views.py
+msgid ""
+"Son textos copiados de sus fuentes, con el enlace para comprobarlos. Es "
+"información general y no asesoría legal."
+msgstr "These texts are copied from their sources, with the link to check them. This is general information, not legal advice."
+
+#: knowledge/views.py
+msgid ""
+"Lo redactó un modelo de inteligencia artificial con los pasajes que cita y "
+"puede equivocarse: comprueba lo importante en ellos. Es información general "
+"y no asesoría legal."
+msgstr "An artificial intelligence model wrote this from the passages it cites, and it can be wrong: check what matters in them. This is general information, not legal advice."
+
+#: knowledge/views.py
+msgid "Ahora no puedo redactar una respuesta."
+msgstr "I can't write an answer right now."
+
+#: orders/admin.py
+msgid "Sin precio"
+msgstr "No price"
+
+#: orders/admin.py
+msgid "Precio Acordado"
+msgstr "Agreed Price"
+
+#: orders/admin.py
+msgid "Horas Totales"
+msgstr "Total Hours"
+
+#: orders/admin.py
+msgid "Horas Aprobadas"
+msgstr "Approved Hours"
+
+#: orders/admin.py
+msgid "Total Calculado (Horas Aprobadas)"
+msgstr "Calculated Total (Approved Hours)"
+
+#: orders/admin.py
+#, python-format
+msgid "✅ %(approved)sh aprobadas | ⏳ %(pending)sh pendientes"
+msgstr "✅ %(approved)sh approved | ⏳ %(pending)sh pending"
+
+#: orders/admin.py
+msgid "Resumen de Horas"
+msgstr "Hours Summary"
+
+#: orders/admin.py
+#, python-format
+msgid "Se recalcularon los precios de %(count)d órdenes."
+msgstr "Orders with recalculated prices: %(count)d."
+
+#: orders/admin.py
+msgid "♻️ Recalcular precios (basado en horas aprobadas)"
+msgstr "♻️ Recalculate prices (from approved hours)"
+
+#: orders/admin.py
+msgid "✅ Aprobado"
+msgstr "✅ Approved"
+
+#: orders/admin.py
+msgid "⏳ Pendiente"
+msgstr "⏳ Pending"
+
+#: orders/admin.py
+msgid "Estado"
+msgstr "Status"
+
+#: orders/admin.py
+msgid "Pago Calculado"
+msgstr "Calculated Payment"
+
+#: orders/admin.py
+#, python-format
+msgid "%(email)s ($%(rate)s/hora)"
+msgstr "%(email)s ($%(rate)s/hour)"
+
+#: orders/admin.py users/models.py
+msgid "Trabajador"
+msgstr "Worker"
+
+#: orders/admin.py
+#, python-format
+msgid ""
+"Se aprobaron %(count)d registros de horas. Se actualizaron %(orders)d "
+"órdenes."
+msgstr "Hours logs approved: %(count)d. Orders updated: %(orders)d."
+
+#: orders/admin.py
+msgid "✅ Aprobar horas seleccionadas"
+msgstr "✅ Approve selected hours"
+
+#: orders/admin.py
+#, python-format
+msgid ""
+"Se revocó la aprobación de %(count)d registros. Se actualizaron %(orders)d "
+"órdenes."
+msgstr "Approvals revoked: %(count)d. Orders updated: %(orders)d."
+
+#: orders/admin.py
+msgid "❌ Revocar aprobación"
+msgstr "❌ Revoke approval"
+
+#: orders/admin.py
+msgid "Orden"
+msgstr "Order"
+
+#: orders/admin.py
+msgid "Evaluación"
+msgstr "Review"
+
+#: orders/admin.py
+msgid "Cliente (Reviewer)"
+msgstr "Client (Reviewer)"
+
+#: orders/admin.py
+msgid "Comentario"
+msgstr "Comment"
+
+#: orders/consumers.py
+#, python-format
+msgid "Conectado al chat de la orden #%(order_id)s"
+msgstr "Connected to the chat of order #%(order_id)s"
+
+#: orders/consumers.py
+msgid "El mensaje no puede estar vacío"
+msgstr "The message can't be empty"
+
+#: orders/consumers.py
+msgid "El mensaje no puede exceder 5000 caracteres"
+msgstr "The message can't be longer than 5000 characters"
+
+#: orders/consumers.py
+msgid "Formato JSON inválido"
+msgstr "Invalid JSON"
+
+#: orders/consumers.py
+msgid ""
+"No pudimos enviar tu mensaje. Recarga la página y, si no aparece, escríbelo "
+"otra vez."
+msgstr "We couldn't send your message. Reload the page and, if it isn't there, write it again."
+
+#: orders/models.py
 msgid "Pending"
 msgstr "Pending"
 
-#: orders/models.py:9
+#: orders/models.py
 msgid "Accepted"
 msgstr "Accepted"
 
-#: orders/models.py:10
+#: orders/models.py
 msgid "In Escrow"
 msgstr "In Escrow"
 
-#: orders/models.py:11
+#: orders/models.py
 msgid "Completed"
 msgstr "Completed"
 
-#: orders/models.py:12
+#: orders/models.py
 msgid "Cancelled"
 msgstr "Cancelled"
 
-#: orders/models.py:18 users/models.py:10
+#: orders/models.py users/models.py
 msgid "Client"
 msgstr "Client"
 
-#: orders/models.py:24 users/models.py:11
+#: orders/models.py users/models.py
 msgid "Worker"
 msgstr "Worker"
 
-#: orders/models.py:27
+#: orders/models.py
 msgid "Job Description"
 msgstr "Job Description"
 
-#: orders/models.py:33
+#: orders/models.py
 msgid "Status"
 msgstr "Status"
 
-#: orders/models.py:40
+#: orders/models.py
 msgid "Agreed Price"
 msgstr "Agreed Price"
 
-#: orders/models.py:44 orders/models.py:103
+#: orders/models.py
+msgid "Agreed Hourly Rate"
+msgstr "Agreed Hourly Rate"
+
+#: orders/models.py
+msgid ""
+"Tarifa por hora del trabajador al aceptar la orden; las horas se pagan a "
+"este valor."
+msgstr "The worker's hourly rate when the order was accepted; the hours are paid at this rate."
+
+#: orders/models.py
 msgid "Created At"
 msgstr "Created At"
 
-#: orders/models.py:48 orders/models.py:107
+#: orders/models.py
 msgid "Updated At"
 msgstr "Updated At"
 
-#: orders/models.py:52 orders/models.py:81
+#: orders/models.py
 msgid "Service Order"
 msgstr "Service Order"
 
-#: orders/models.py:53
+#: orders/models.py
 msgid "Service Orders"
 msgstr "Service Orders"
 
-#: orders/models.py:84
-#, fuzzy
-#| msgid "Worker"
-msgid "Work Date"
-msgstr "Worker"
+#: orders/models.py
+msgid "El cliente no puede crear una orden consigo mismo."
+msgstr "The client can't create an order with themselves."
 
-#: orders/models.py:89
+#: orders/models.py
+msgid "No se puede cambiar el estado de una orden completada."
+msgstr "The status of a completed order can't be changed."
+
+#: orders/models.py
+msgid "Work Date"
+msgstr "Work Date"
+
+#: orders/models.py
 msgid "Hours Worked"
 msgstr "Hours Worked"
 
-#: orders/models.py:90
+#: orders/models.py
 msgid "Ejemplo: 5.5 para 5 horas y 30 minutos"
 msgstr "Example: 5.5 for 5 hours and 30 minutes"
 
-#: orders/models.py:94
-#, fuzzy
-#| msgid "Job Description"
+#: orders/models.py
 msgid "Work Description"
-msgstr "Job Description"
+msgstr "Work Description"
 
-#: orders/models.py:95
+#: orders/models.py
 msgid "Descripción de las tareas realizadas"
-msgstr "Description of the tasks realized"
+msgstr "Description of the work done"
 
-#: orders/models.py:99
+#: orders/models.py
 msgid "Approved by Client"
 msgstr "Approved by Client"
 
-#: orders/models.py:111
+#: orders/models.py
 msgid "Work Hours Log"
 msgstr "Work Hours Log"
 
-#: orders/models.py:112
+#: orders/models.py
 msgid "Work Hours Logs"
-msgstr "Work Hours Log"
+msgstr "Work Hours Logs"
 
-#: orders/models.py:129
+#: orders/models.py
 msgid "Approved"
 msgstr "Approved"
 
-#: orders/models.py:129
-#, fuzzy
-#| msgid "Pending"
+#: orders/models.py
 msgid "Pending Approval"
-msgstr "Pending"
+msgstr "Pending Approval"
 
-#: orders/serializers.py:42
-msgid "You cannot create an order for yourself."
-msgstr "You cannot create an order for yourself."
+#: orders/models.py orders/serializers.py
+msgid "Las horas deben ser mayores a 0."
+msgstr "The hours must be more than 0."
 
-#: orders/serializers.py:47
-msgid "This worker is not verified yet."
+#: orders/models.py orders/serializers.py
+msgid "No se pueden registrar horas futuras."
+msgstr "You can't log hours for a future date."
+
+#: orders/models.py orders/serializers.py
+msgid "Solo se pueden registrar horas en órdenes aceptadas o en garantía."
+msgstr "You can only log hours on orders that are accepted or in escrow."
+
+#: orders/models.py
+msgid "Sender"
+msgstr "Sender"
+
+#: orders/models.py
+msgid "Message Content"
+msgstr "Message Content"
+
+#: orders/models.py
+msgid "Contenido del mensaje de texto"
+msgstr "Text of the message"
+
+#: orders/models.py
+msgid "Read"
+msgstr "Read"
+
+#: orders/models.py
+msgid "Timestamp"
+msgstr "Timestamp"
+
+#: orders/models.py
+msgid "Message"
+msgstr "Message"
+
+#: orders/models.py
+msgid "Messages"
+msgstr "Messages"
+
+#: orders/models.py orders/serializers.py
+msgid "El mensaje no puede estar vacío."
+msgstr "The message can't be empty."
+
+#: orders/models.py orders/serializers.py
+msgid "El mensaje no puede exceder 5000 caracteres."
+msgstr "The message can't be longer than 5000 characters."
+
+#: orders/models.py
+msgid "Solo los participantes de la orden pueden enviar mensajes."
+msgstr "Only the client and the worker of the order can send messages."
+
+#: orders/models.py
+msgid "Calificación de 1 a 5 estrellas"
+msgstr "Rating from 1 to 5 stars"
+
+#: orders/models.py
+msgid "Rating"
+msgstr "Rating"
+
+#: orders/models.py
+msgid "Mínimo 10 caracteres"
+msgstr "At least 10 characters"
+
+#: orders/models.py
+msgid "Comment"
+msgstr "Comment"
+
+#: orders/models.py
+msgid "Review Image"
+msgstr "Review Image"
+
+#: orders/models.py
+msgid "Foto opcional del trabajo realizado (máx. 5 MB)"
+msgstr "Optional photo of the finished job (up to 5 MB)"
+
+#: orders/models.py
+msgid "Review"
+msgstr "Review"
+
+#: orders/models.py
+msgid "Reviews"
+msgstr "Reviews"
+
+#: orders/models.py
+#, python-format
+msgid "Review %(rating)s⭐ - Orden #%(order_id)s"
+msgstr "Review %(rating)s⭐ - Order #%(order_id)s"
+
+#: orders/models.py orders/serializers.py
+msgid "Solo se pueden crear reviews para órdenes completadas."
+msgstr "Only completed orders can be reviewed."
+
+#: orders/models.py
+msgid "El rating debe estar entre 1 y 5."
+msgstr "The rating must be from 1 to 5."
+
+#: orders/models.py orders/serializers.py
+msgid "El comentario debe tener al menos 10 caracteres."
+msgstr "The comment must have at least 10 characters."
+
+#: orders/permissions.py
+msgid "You don't have permission to access this order."
+msgstr "You don't have permission to access this order."
+
+#: orders/permissions.py
+msgid "Solo el cliente de esta orden puede crear una review."
+msgstr "Only the client of this order can review it."
+
+#: orders/permissions.py
+msgid "Solo los participantes de esta orden pueden ver esta información."
+msgstr "Only the client and the worker of this order can see this information."
+
+#: orders/serializers.py
+msgid "No puedes crear una orden para ti mismo."
+msgstr "You can't create an order for yourself."
+
+#: orders/serializers.py
+msgid "Este trabajador aún no está verificado."
 msgstr "This worker is not verified yet."
 
-#: orders/serializers.py:74
-#, python-brace-format
-msgid "Cannot transition from {current_status} to {value}."
-msgstr "Cannot transition from {current_status} to {value}."
+#: orders/serializers.py
+msgid "Este trabajador no tiene una tarifa horaria configurada."
+msgstr "This worker has not set an hourly rate."
 
-#: orders/serializers.py:80
+#: orders/serializers.py
+#, python-format
 msgid ""
-"No se puede completar la orden sin horas aprobadas. El precio acordado es $0."
-msgstr "The order cant be completed without approved hours. The acorded price is $0"
+"No se puede cambiar de %(current)s a %(new)s. Transiciones válidas: "
+"%(allowed)s"
+msgstr "The status can't change from %(current)s to %(new)s. Valid transitions: %(allowed)s"
 
-#: orders/serializers.py:137
-#, fuzzy
-#| msgid "Solo trabajadores pueden acceder a estas métricas."
+#: orders/serializers.py
+msgid "ninguna"
+msgstr "none"
+
+#: orders/serializers.py
+msgid ""
+"No se puede completar la orden sin horas aprobadas. El precio acordado debe "
+"ser mayor a $0."
+msgstr "The order can't be completed without approved hours. The agreed price must be more than $0."
+
+#: orders/serializers.py
 msgid "Solo el trabajador asignado puede registrar horas."
-msgstr "Only workers can access to this metrics."
+msgstr "Only the assigned worker can log hours."
 
-#: orders/serializers.py:142
-msgid "Solo se pueden registrar horas en órdenes aceptadas o en garantía."
-msgstr "Only hours on accepted orders or under warranty can be registered."
+#: orders/serializers.py
+msgid "No se pueden registrar más de 24 horas por día."
+msgstr "You can't log more than 24 hours per day."
 
-#: orders/serializers.py:147
-msgid "Las horas deben ser mayor a 0."
-msgstr "The hours must be higher than 0"
+#: orders/serializers.py
+#, python-format
+msgid "Ya existe un registro de horas para la fecha %(date)s."
+msgstr "There are already hours logged for %(date)s."
 
-#: orders/serializers.py:153
-msgid "No se pueden registrar horas futuras."
-msgstr "Future hours cant be registered"
+#: orders/serializers.py
+msgid "No se pueden registrar más de 24 horas."
+msgstr "You can't log more than 24 hours."
 
-#: orders/serializers.py:168
+#: orders/serializers.py
 msgid "Debe ser true o false."
-msgstr "Must be true or false"
+msgstr "It must be true or false."
 
-#: orders/views.py:66
-msgid "Solo trabajadores pueden acceder a estas métricas."
-msgstr "Only workers can access to this metrics."
+#: orders/serializers.py
+msgid "Usuario desconocido"
+msgstr "Unknown user"
 
-#: orders/views.py:74
-msgid "Perfil de trabajador no encontrado."
+#: orders/serializers.py
+msgid "El mensaje no puede contener solo espacios en blanco."
+msgstr "The message can't be only blank spaces."
+
+#: orders/serializers.py
+msgid "El rating debe estar entre 1 y 5 estrellas."
+msgstr "The rating must be from 1 to 5 stars."
+
+#: orders/serializers.py
+msgid "El comentario no puede estar vacío."
+msgstr "The comment can't be empty."
+
+#: orders/serializers.py
+msgid "No se encontró la orden de servicio."
+msgstr "The service order was not found."
+
+#: orders/serializers.py
+msgid "Solo el cliente puede crear reviews."
+msgstr "Only the client can write a review."
+
+#: orders/serializers.py
+msgid "Ya existe una review para esta orden."
+msgstr "This order already has a review."
+
+#: orders/views/hours_views.py
+msgid "Estas horas ya no se pueden modificar."
+msgstr "These hours can no longer be changed."
+
+#: orders/views/hours_views.py
+msgid "Only the worker can log hours."
+msgstr "Only the worker can log hours."
+
+#: orders/views/hours_views.py
+msgid "Solo el trabajador de la orden puede modificar sus horas."
+msgstr "Only the worker of the order can change its hours."
+
+#: orders/views/hours_views.py
+msgid "La orden ya no está en curso: sus horas no se pueden modificar."
+msgstr "The order is no longer in progress: its hours can't be changed."
+
+#: orders/views/hours_views.py
+msgid ""
+"Estas horas ya fueron aprobadas. Pide al cliente que revoque la aprobación "
+"para corregirlas."
+msgstr "These hours are already approved. Ask the client to revoke the approval so you can correct them."
+
+#: orders/views/hours_views.py
+msgid "Only the client can approve hours."
+msgstr "Only the client can approve hours."
+
+#: orders/views/hours_views.py
+msgid ""
+"La orden ya no está en curso: sus horas no se pueden aprobar ni revocar."
+msgstr "The order is no longer in progress: its hours can't be approved or revoked."
+
+#: orders/views/hours_views.py
+msgid "Hours approved successfully"
+msgstr "Hours approved successfully"
+
+#: orders/views/hours_views.py
+msgid "Approval revoked"
+msgstr "Approval revoked"
+
+#: orders/views/hours_views.py
+msgid "Not authorized."
+msgstr "Not authorized."
+
+#: orders/views/message_views.py
+msgid "The \"before\" parameter must be a message id."
+msgstr "The \"before\" parameter must be a message id."
+
+#: orders/views/order_views.py
+msgid "Only workers can access these metrics."
+msgstr "Only workers can access these metrics."
+
+#: orders/views/order_views.py
+msgid "Worker profile not found."
 msgstr "Worker profile not found."
 
-#: orders/views.py:145
-#, fuzzy
-#| msgid "Solo trabajadores pueden acceder a estas métricas."
-msgid "Solo el trabajador puede registrar horas."
-msgstr "Only workers can access to this metrics."
+#: orders/views/order_views.py users/serializers.py
+msgid "El usuario no tiene perfil de trabajador."
+msgstr "This user has no worker profile."
 
-#: orders/views.py:161
-msgid "Solo el cliente puede aprobar horas."
-msgstr "Only the client can approve hours"
+#: orders/views/review_views.py
+msgid "No review found for this order."
+msgstr "No review found for this order."
 
-#: orders/views.py:179
-msgid "Horas aprobadas exitosamente"
-msgstr "Hours approved succesfully"
+#: orders/views/review_views.py
+msgid "The 'worker' parameter is required"
+msgstr "The 'worker' parameter is required"
 
-#: orders/views.py:179
-msgid "Aprobación revocada"
-msgstr "Aprobation revoked"
-
-#: orders/views.py:193
-msgid "No autorizado."
-msgstr "Not authorized"
-
-#: users/admin.py:46
+#: users/admin.py
 #, python-format
 msgid ""
 "Hubo demasiados intentos seguidos. Vuelve a intentarlo en %(minutes)d min."
 msgstr "There were too many attempts in a row. Try again in %(minutes)d min."
 
-#: users/managers.py:7
+#: users/admin.py users/models.py
+msgid "Item de Portfolio"
+msgstr "Portfolio Item"
+
+#: users/admin.py users/models.py
+msgid "Imagen"
+msgstr "Image"
+
+#: users/admin.py
+msgid "Metadatos"
+msgstr "Metadata"
+
+#: users/admin.py
+msgid "Vista Previa"
+msgstr "Preview"
+
+#: users/managers.py
 msgid "Email is required"
 msgstr "Email is required"
 
-#: users/managers.py:21
+#: users/managers.py
 msgid "Superuser debe tener is_staff=True."
 msgstr "Superuser must have is_staff=True."
 
-#: users/models.py:9
+#: users/models.py
 msgid "Administrator"
 msgstr "Administrator"
 
-#: users/models.py:12
+#: users/models.py
 msgid "Company"
 msgstr "Company"
 
-#: users/models.py:15
+#: users/models.py
 msgid "First Name"
 msgstr "First Name"
 
-#: users/models.py:16
+#: users/models.py
 msgid "Last Name"
 msgstr "Last Name"
 
-#: users/models.py:35
+#: users/models.py
+msgid "Phone Number"
+msgstr "Phone Number"
+
+#: users/models.py
+msgid "Address"
+msgstr "Address"
+
+#: users/models.py
+msgid "City"
+msgstr "City"
+
+#: users/models.py
+msgid "State/Province"
+msgstr "State/Province"
+
+#: users/models.py
+msgid "Country"
+msgstr "Country"
+
+#: users/models.py
+msgid "Postal Code"
+msgstr "Postal Code"
+
+#: users/models.py
+msgid "Demo account"
+msgstr "Demo account"
+
+#: users/models.py
 msgid "Plumber"
 msgstr "Plumber"
 
-#: users/models.py:36
+#: users/models.py
 msgid "Electrician"
 msgstr "Electrician"
 
-#: users/models.py:37
+#: users/models.py
 msgid "Mason"
 msgstr "Mason"
 
-#: users/models.py:38
+#: users/models.py
 msgid "Painter"
 msgstr "Painter"
 
-#: users/models.py:39
+#: users/models.py
 msgid "Carpenter"
 msgstr "Carpenter"
 
-#: users/models.py:40
+#: users/models.py
 msgid "Other"
 msgstr "Other"
 
-#: users/models.py:43
+#: users/models.py
 msgid "Profession"
 msgstr "Profession"
 
-#: users/models.py:48
+#: users/models.py
 msgid "Biography"
 msgstr "Biography"
 
-#: users/models.py:49
+#: users/models.py
 msgid "Years of Experience"
 msgstr "Years of Experience"
 
-#: users/models.py:50
+#: users/models.py
 msgid "Hourly Rate"
 msgstr "Hourly Rate"
 
-#: users/models.py:51
+#: users/models.py
 msgid "Location"
 msgstr "Location"
 
-#: users/models.py:52
+#: users/models.py
+msgid "Public Location"
+msgstr "Public Location"
+
+#: users/models.py
 msgid "Verified"
 msgstr "Verified"
 
-#: users/models.py:53
+#: users/models.py
 msgid "Average Rating"
 msgstr "Average Rating"
 
-#: users/serializers.py:90
+#: users/models.py
+#, python-format
+msgid "Perfil de %(email)s"
+msgstr "Profile of %(email)s"
+
+#: users/models.py
+msgid "TF-IDF Puro"
+msgstr "Pure TF-IDF"
+
+#: users/models.py
+msgid "Geo + Rating"
+msgstr "Geo + Rating"
+
+#: users/models.py
+msgid "Híbrido (TF-IDF + Rating + Geo)"
+msgstr "Hybrid (TF-IDF + Rating + Geo)"
+
+#: users/models.py
+msgid "Query Original"
+msgstr "Original Query"
+
+#: users/models.py
+msgid "Query Procesada"
+msgstr "Processed Query"
+
+#: users/models.py
+msgid "Estrategia Usada"
+msgstr "Strategy Used"
+
+#: users/models.py
+msgid "Filtros Aplicados"
+msgstr "Applied Filters"
+
+#: users/models.py
+msgid "Cantidad de Resultados"
+msgstr "Number of Results"
+
+#: users/models.py
+msgid "IDs de Top Trabajadores"
+msgstr "Top Worker IDs"
+
+#: users/models.py
+msgid "Lista de IDs de trabajadores recomendados en orden"
+msgstr "IDs of the recommended workers, in order"
+
+#: users/models.py
+msgid "Tiempo de Respuesta (ms)"
+msgstr "Response Time (ms)"
+
+#: users/models.py
+msgid "Hit en Cache"
+msgstr "Cache Hit"
+
+#: users/models.py
+msgid "Trabajador que el usuario clickeó (si alguno)"
+msgstr "Worker the user clicked (if any)"
+
+#: users/models.py
+msgid "Posición del Click"
+msgstr "Click Position"
+
+#: users/models.py
+msgid "Posición (0-indexed) del trabajador clickeado en los resultados"
+msgstr "Position (from 0) of the clicked worker in the results"
+
+#: users/models.py
+msgid "Trabajador que fue contratado (conversión)"
+msgstr "Worker who was hired (conversion)"
+
+#: users/models.py
+msgid "Fecha de Creación"
+msgstr "Creation Date"
+
+#: users/models.py
+msgid "Latitud del Usuario"
+msgstr "User Latitude"
+
+#: users/models.py
+msgid "Longitud del Usuario"
+msgstr "User Longitude"
+
+#: users/models.py
+msgid "Log de Recomendación"
+msgstr "Recommendation Log"
+
+#: users/models.py
+msgid "Logs de Recomendaciones"
+msgstr "Recommendation Logs"
+
+#: users/models.py
+msgid "Trabajador dueño de este item de portfolio"
+msgstr "Worker who owns this portfolio item"
+
+#: users/models.py
+msgid "Título"
+msgstr "Title"
+
+#: users/models.py
+msgid "Título breve describiendo el trabajo (ej: 'Remodelación de Cocina')"
+msgstr "Short title that describes the job (e.g.: 'Kitchen Remodel')"
+
+#: users/models.py
+msgid "Descripción"
+msgstr "Description"
+
+#: users/models.py
+msgid "Descripción detallada del proyecto y técnicas utilizadas"
+msgstr "Detailed description of the project and the techniques used"
+
+#: users/models.py
+msgid "Foto antes/después o muestra del proyecto (máx 5MB)"
+msgstr "Before/after photo or sample of the project (up to 5MB)"
+
+#: users/models.py
+msgid "Orden Relacionada"
+msgstr "Related Order"
+
+#: users/models.py
+msgid "Orden de servicio completada asociada a este proyecto (opcional)"
+msgstr "Completed service order linked to this project (optional)"
+
+#: users/models.py
+msgid "Trabajo Externo"
+msgstr "External Job"
+
+#: users/models.py
+msgid "Indica si es un trabajo fuera de la plataforma"
+msgstr "Whether the job was done outside the platform"
+
+#: users/models.py
+msgid "Items de Portfolio"
+msgstr "Portfolio Items"
+
+#: users/photos.py
+msgid "El archivo no es una foto JPG, PNG o WEBP, o está dañado."
+msgstr "The file is not a JPG, PNG or WEBP photo, or it is damaged."
+
+#: users/photos.py
+#, python-format
+msgid "La imagen supera el límite de %(limit)s megapíxeles."
+msgstr "The image is over the limit of %(limit)s megapixels."
+
+#: users/serializers.py
+msgid "Ya existe una cuenta con este email."
+msgstr "An account with this email already exists."
+
+#: users/serializers.py
 msgid "No se encontró una cuenta activa con estas credenciales."
 msgstr "No active account found with the given credentials."
+
+#: users/serializers.py
+msgid "Latitude y longitude deben proporcionarse juntos"
+msgstr "Latitude and longitude must be sent together"
+
+#: users/serializers.py
+msgid "max_distance_km requiere latitude y longitude"
+msgstr "max_distance_km needs latitude and longitude"
+
+#: users/serializers.py
+msgid "La búsqueda debe tener al menos 3 caracteres"
+msgstr "The search must have at least 3 characters"
+
+#: users/serializers.py
+msgid ""
+"Inglés no soportado actualmente. Use \"es\" para español. Funcionalidad en "
+"desarrollo (HU3)."
+msgstr "English is not supported yet. Use \"es\" for Spanish. This feature is in development (HU3)."
+
+#: users/serializers.py
+msgid "El título no puede estar vacío o contener solo espacios."
+msgstr "The title can't be empty or only spaces."
+
+#: users/serializers.py
+msgid "Usuario no autenticado."
+msgstr "You are not logged in."
+
+#: users/serializers.py
+msgid "No puedes asociar una orden que no te pertenece."
+msgstr "You can't link an order that isn't yours."
+
+#: users/serializers.py
+msgid "Solo puedes asociar órdenes aceptadas, en garantía o completadas."
+msgstr "You can only link orders that are accepted, in escrow or completed."
+
+#: users/serializers.py
+msgid "La contraseña actual es incorrecta."
+msgstr "The current password is wrong."
+
+#: users/serializers.py
+msgid "Las contraseñas no coinciden."
+msgstr "The passwords don't match."
+
+#: users/serializers.py
+msgid "La nueva contraseña debe ser diferente a la actual."
+msgstr "The new password must be different from the current one."
+
+#: users/services/recommendation_engine.py
+msgid "No hay trabajadores con biografía para entrenar el modelo"
+msgstr "There are no workers with a biography to train the model on"
+
+#: users/services/recommendation_engine.py
+msgid "Corpus vacío después de preprocesamiento"
+msgstr "The corpus is empty after preprocessing"
+
+#: users/services/recommendation_presenter.py
+#, python-brace-format
+msgid "{percentage} relevante"
+msgstr "{percentage} relevant"
+
+#: users/services/recommendation_presenter.py
+#, python-brace-format
+msgid "coincide con: {keywords}"
+msgstr "matches on: {keywords}"
+
+#: users/services/recommendation_presenter.py
+msgid "coincide por su oficio"
+msgstr "matches by trade"
+
+#: users/services/recommendation_presenter.py
+#, python-brace-format
+msgid "a {distance}km"
+msgstr "{distance}km away"
+
+#: users/services/recommendation_presenter.py
+msgid "Recomendado por filtros"
+msgstr "Recommended by filters"
+
+#: users/validators.py
+#, python-format
+msgid "La imagen supera el límite de %(limit)s MB."
+msgstr "The image is over the limit of %(limit)s MB."
+
+#: users/validators.py
+#, python-format
+msgid ""
+"Extensión de archivo no permitida: %(extension)s. Use: .jpg, .png o .webp"
+msgstr "File extension not allowed: %(extension)s. Use: .jpg, .png or .webp"
+
+#: users/validators.py
+msgid "Tipo de archivo no permitido. Use: JPG, PNG o WEBP."
+msgstr "File type not allowed. Use: JPG, PNG or WEBP."
+
+#: users/views/admin_views.py
+msgid "No se pudieron generar las métricas del dashboard"
+msgstr "The dashboard metrics could not be generated"
+
+#: users/views/admin_views.py
+msgid "Error interno del servidor. Por favor, contacte al administrador."
+msgstr "Internal server error. Please contact the administrator."
+
+#: users/views/analytics_views.py
+msgid "No hay datos de recomendaciones en el rango especificado"
+msgstr "There is no recommendation data in that range"
+
+#: users/views/analytics_views.py
+msgid ""
+"Modelo TF-IDF no entrenado. Ejecuta: python manage.py "
+"train_recommendation_model"
+msgstr "The TF-IDF model is not trained. Run: python manage.py train_recommendation_model"
+
+#: users/views/analytics_views.py
+#, python-format
+msgid "Error verificando modelo: %(error)s"
+msgstr "Error checking the model: %(error)s"
+
+#: users/views/analytics_views.py
+msgid "Cache Redis no responde correctamente"
+msgstr "The Redis cache is not answering correctly"
+
+#: users/views/analytics_views.py
+msgid "No se puede conectar a Redis"
+msgstr "Can't connect to Redis"
+
+#: users/views/analytics_views.py
+#, python-format
+msgid ""
+"Tiempo de respuesta alto (%(average)dms). Considerar reentrenar modelo o "
+"limpiar cache."
+msgstr "High response time (%(average)dms). Consider retraining the model or clearing the cache."
+
+#: users/views/analytics_views.py
+#, python-format
+msgid ""
+"Corpus pequeño (%(workers)d trabajadores). Considerar agregar más datos."
+msgstr "Small corpus (%(workers)d workers). Consider adding more data."
+
+#: users/views/analytics_views.py
+msgid ""
+"No hay queries recientes en las últimas 24h. El sistema puede no estar en "
+"uso."
+msgstr "No queries in the last 24h. The system may not be in use."
+
+#: users/views/auth_views.py
+msgid ""
+"Si el email existe, recibirás instrucciones para resetear tu contraseña."
+msgstr "If the email exists, you will get instructions to reset your password."
+
+#: users/views/auth_views.py
+msgid "Token inválido o expirado."
+msgstr "The token is invalid or has expired."
+
+#: users/views/auth_views.py
+msgid "Las cuentas de demostración no pueden cambiar la contraseña."
+msgstr "Demo accounts cannot change their password."
+
+#: users/views/auth_views.py
+msgid "Contraseña actualizada exitosamente."
+msgstr "Password changed successfully."
+
+#: users/views/auth_views.py
+msgid "Contraseña restablecida exitosamente."
+msgstr "Password reset successfully."
+
+#: users/views/recommendation_views.py
+msgid "Recommendation engine error"
+msgstr "Recommendation engine error"
+
+#: users/views/recommendation_views.py
+msgid ""
+"El modelo ML puede no estar entrenado. Ejecuta: python manage.py "
+"train_recommendation_model"
+msgstr "The ML model may not be trained. Run: python manage.py train_recommendation_model"
+
+#: users/views/recommendation_views.py
+msgid "Internal server error"
+msgstr "Internal server error"
+
+#: users/views/recommendation_views.py
+msgid "Ocurrió un error procesando la recomendación"
+msgstr "Something went wrong while processing the recommendation"
+
+#: users/views/recommendation_views.py
+msgid "Búsqueda no encontrada."
+msgstr "Search not found."
+
+#: users/views/recommendation_views.py
+msgid "El trabajador no estaba en los resultados de esta búsqueda."
+msgstr "The worker was not in the results of this search."
+
+#: users/views/user_views.py
+msgid "Solo las cuentas de trabajador tienen perfil profesional."
+msgstr "Only worker accounts have a professional profile."

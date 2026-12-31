@@ -7,6 +7,7 @@ from rest_framework import permissions, status
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
 from django.db.models import Avg, Q
 from django.core.cache import cache
 from collections import Counter
@@ -136,7 +137,7 @@ class RecommendationAnalyticsView(APIView):
         
         if total_queries == 0:
             return Response({
-                'message': 'No hay datos de recomendaciones en el rango especificado',
+                'message': _('No hay datos de recomendaciones en el rango especificado'),
                 'total_queries': 0,
                 'date_range': {
                     'from': date_from.isoformat(),
@@ -289,13 +290,13 @@ class RecommendationHealthView(APIView):
             else:
                 health_data['status'] = 'not_trained'
                 health_data['recommendations'].append(
-                    'Modelo TF-IDF no entrenado. Ejecuta: python manage.py train_recommendation_model'
+                    _('Modelo TF-IDF no entrenado. Ejecuta: python manage.py train_recommendation_model')
                 )
         except Exception as e:
             logger.error(f"Error checking model health: {e}")
             health_data['model_trained'] = False
             health_data['status'] = 'unhealthy'
-            health_data['recommendations'].append(f'Error verificando modelo: {str(e)}')
+            health_data['recommendations'].append(_('Error verificando modelo: %(error)s') % {'error': e})
     
     def _check_cache_health(self, health_data: dict):
         """Verify Redis cache is accessible."""
@@ -310,12 +311,12 @@ class RecommendationHealthView(APIView):
             else:
                 health_data['cache_status'] = 'error'
                 health_data['status'] = 'degraded'
-                health_data['recommendations'].append('Cache Redis no responde correctamente')
+                health_data['recommendations'].append(_('Cache Redis no responde correctamente'))
         except Exception as e:
             logger.error(f"Error checking cache health: {e}")
             health_data['cache_status'] = 'disconnected'
             health_data['status'] = 'unhealthy'
-            health_data['recommendations'].append('No se puede conectar a Redis')
+            health_data['recommendations'].append(_('No se puede conectar a Redis'))
     
     def _check_performance(self, health_data: dict):
         """Check recent system performance metrics."""
@@ -330,8 +331,8 @@ class RecommendationHealthView(APIView):
                     # Advisory only: a slow average (e.g. cold-start queries) does
                     # not make the system unusable, so don't downgrade readiness.
                     health_data['recommendations'].append(
-                        f'Tiempo de respuesta alto ({avg_response:.0f}ms). '
-                        'Considerar reentrenar modelo o limpiar cache.'
+                        _('Tiempo de respuesta alto (%(average)dms). Considerar reentrenar modelo o limpiar cache.')
+                        % {'average': round(avg_response)}
                     )
         except Exception as e:
             logger.error(f"Error checking performance: {e}")
@@ -345,8 +346,8 @@ class RecommendationHealthView(APIView):
                 # Advisory only: a small corpus still serves recommendations, so
                 # keep the warning but don't downgrade readiness (the model works).
                 health_data['recommendations'].append(
-                    f'Corpus pequeño ({active_workers} trabajadores). '
-                    'Considerar agregar más datos.'
+                    _('Corpus pequeño (%(workers)d trabajadores). Considerar agregar más datos.')
+                    % {'workers': active_workers}
                 )
             
             # Check for recent activity
@@ -355,7 +356,7 @@ class RecommendationHealthView(APIView):
             
             if recent_queries == 0:
                 health_data['recommendations'].append(
-                    'No hay queries recientes en las últimas 24h. El sistema puede no estar en uso.'
+                    _('No hay queries recientes en las últimas 24h. El sistema puede no estar en uso.')
                 )
         except Exception as e:
             logger.error(f"Error checking corpus: {e}")

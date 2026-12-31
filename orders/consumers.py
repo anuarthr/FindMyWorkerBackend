@@ -5,12 +5,24 @@ from channels.db import database_sync_to_async
 from channels.exceptions import StopConsumer
 from asgiref.sync import async_to_sync
 from django.contrib.auth.models import AnonymousUser
-from django.utils import timezone
+from django.http import HttpRequest
+from django.utils import timezone, translation
+from django.utils.translation import gettext_lazy as _
 from .models import ServiceOrder, Message
 from .serializers import MessageSerializer
 
 # Configuración del logger
 logger = logging.getLogger(__name__)
+
+
+def requested_language(scope):
+    """
+    El idioma que pidió el navegador al conectar, con las mismas reglas que LocaleMiddleware,
+    que no pasa por los WebSockets.
+    """
+    request = HttpRequest()
+    request.META['HTTP_ACCEPT_LANGUAGE'] = dict(scope['headers']).get(b'accept-language', b'').decode('latin-1')
+    return translation.get_language_from_request(request)
 
 
 class ChatConsumer(WebsocketConsumer):
@@ -38,6 +50,7 @@ class ChatConsumer(WebsocketConsumer):
         self.user = self.scope['user']
         self.order_id = self.scope['url_route']['kwargs']['order_id']
         self.room_group_name = f'chat_{self.order_id}'
+        self.language = requested_language(self.scope)
         
         # Validar autenticación
         if isinstance(self.user, AnonymousUser) or not self.user.is_authenticated:
@@ -86,12 +99,13 @@ class ChatConsumer(WebsocketConsumer):
         role = "cliente" if is_client else "trabajador"
         logger.info(f"Usuario {self.user.pk} ({role}) conectado a orden {self.order_id}")
         
-        self.send(text_data=json.dumps({
-            'type': 'connection_established',
-            'message': f'Conectado al chat de la orden #{self.order_id}',
-            'order_id': self.order_id,
-            'user_role': role
-        }))
+        with translation.override(self.language):
+            self.send(text_data=json.dumps({
+                'type': 'connection_established',
+                'message': _('Conectado al chat de la orden #%(order_id)s') % {'order_id': self.order_id},
+                'order_id': self.order_id,
+                'user_role': role
+            }))
     
     def _reject(self, code):
         """
@@ -132,6 +146,16 @@ class ChatConsumer(WebsocketConsumer):
                     f"(código: {close_code})"
                 )
     
+    def _send_error(self, text):
+        """
+        Avisa a quien escribió, en el idioma que pidió su navegador.
+
+        Args:
+            text (str): Texto marcado para traducir
+        """
+        with translation.override(self.language):
+            self.send(text_data=json.dumps({'type': 'error', 'message': str(text)}))
+
     def receive(self, text_data):
         """
         Recibe mensaje del cliente WebSocket.
@@ -147,10 +171,7 @@ class ChatConsumer(WebsocketConsumer):
             # Validar que el mensaje no esté vacío
             if not message_content:
                 logger.warning(f"Usuario {self.user.pk} intentó enviar mensaje vacío")
-                self.send(text_data=json.dumps({
-                    'type': 'error',
-                    'message': 'El mensaje no puede estar vacío'
-                }))
+                self._send_error(_('El mensaje no puede estar vacío'))
                 return
             
             # Validar longitud del mensaje
@@ -159,10 +180,7 @@ class ChatConsumer(WebsocketConsumer):
                     f"Usuario {self.user.pk} intentó enviar mensaje demasiado largo "
                     f"({len(message_content)} caracteres)"
                 )
-                self.send(text_data=json.dumps({
-                    'type': 'error',
-                    'message': 'El mensaje no puede exceder 5000 caracteres'
-                }))
+                self._send_error(_('El mensaje no puede exceder 5000 caracteres'))
                 return
             
             # Crear mensaje en la base de datos
@@ -190,10 +208,7 @@ class ChatConsumer(WebsocketConsumer):
         
         except json.JSONDecodeError as e:
             logger.error(f"Error de JSON del usuario {self.user.pk}: {str(e)}")
-            self.send(text_data=json.dumps({
-                'type': 'error',
-                'message': 'Formato JSON inválido'
-            }))
+            self._send_error(_('Formato JSON inválido'))
         except Exception as e:
             logger.error(
                 f"Error al procesar mensaje del usuario {self.user.pk}: {str(e)}",
@@ -201,13 +216,10 @@ class ChatConsumer(WebsocketConsumer):
             )
             # Pudo guardarse y fallar después, al repartirlo: escribirlo otra vez sin mirar
             # lo duplicaría.
-            self.send(text_data=json.dumps({
-                'type': 'error',
-                'message': (
-                    'No pudimos enviar tu mensaje. '
-                    'Recarga la página y, si no aparece, escríbelo otra vez.'
-                )
-            }))
+            self._send_error(_(
+                'No pudimos enviar tu mensaje. '
+                'Recarga la página y, si no aparece, escríbelo otra vez.'
+            ))
     
     def chat_message(self, event):
         """

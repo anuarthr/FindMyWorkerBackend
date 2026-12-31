@@ -1,7 +1,8 @@
+from django.utils.translation import gettext_lazy as _
 from rest_framework import permissions
 
 class IsOrderParticipant(permissions.BasePermission):
-    message = "You don't have permission to access this order."
+    message = _("You don't have permission to access this order.")
     def has_object_permission(self, request, view, obj):
         if hasattr(obj, 'service_order'):
             order = obj.service_order
@@ -36,7 +37,7 @@ class IsOrderClient(permissions.BasePermission):
     """
     Permiso personalizado: Solo el cliente de la orden puede crear review.
     """
-    message = "Solo el cliente de esta orden puede crear una review."
+    message = _("Solo el cliente de esta orden puede crear una review.")
     
     def has_permission(self, request, view):
         """Nivel de vista: verificar autenticación"""
@@ -53,7 +54,7 @@ class IsOrderParticipantReadOnly(permissions.BasePermission):
     Permiso personalizado: Solo el cliente o trabajador de la orden pueden ver (GET).
     Usado específicamente para endpoints de solo lectura.
     """
-    message = "Solo los participantes de esta orden pueden ver esta información."
+    message = _("Solo los participantes de esta orden pueden ver esta información.")
     
     def has_permission(self, request, view):
         """Nivel de vista: verificar autenticación y método"""

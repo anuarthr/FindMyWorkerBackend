@@ -371,7 +371,9 @@ class Review(models.Model):
         ]
     
     def __str__(self):
-        return f"Review {self.rating}⭐ - Orden #{self.service_order.id}"
+        return _("Review %(rating)s⭐ - Orden #%(order_id)s") % {
+            "rating": self.rating, "order_id": self.service_order.id,
+        }
     
     @property
     def reviewer(self):

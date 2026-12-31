@@ -143,13 +143,13 @@ class PortfolioItemAdmin(admin.ModelAdmin):
     ordering = ['-created_at']
     
     fieldsets = (
-        ('Item de Portfolio', {
+        (_('Item de Portfolio'), {
             'fields': ('worker', 'title', 'description')
         }),
-        ('Imagen', {
+        (_('Imagen'), {
             'fields': ('image', 'image_preview')
         }),
-        ('Metadatos', {
+        (_('Metadatos'), {
             'fields': ('created_at',)
         }),
     )
@@ -162,7 +162,7 @@ class PortfolioItemAdmin(admin.ModelAdmin):
                 obj.image.url
             )
         return '-'
-    image_thumbnail.short_description = 'Imagen'
+    image_thumbnail.short_description = _('Imagen')
     
     def image_preview(self, obj):
         """Muestra preview más grande en vista de detalle."""
@@ -172,4 +172,4 @@ class PortfolioItemAdmin(admin.ModelAdmin):
                 obj.image.url
             )
         return '-'
-    image_preview.short_description = 'Vista Previa'
+    image_preview.short_description = _('Vista Previa')

@@ -1,3 +1,5 @@
+from django.utils.text import format_lazy
+from django.utils.translation import gettext_lazy as _
 from rest_framework import permissions
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -7,19 +9,19 @@ from .retrieval import retrieve
 from .serializers import PassageSerializer, QuestionSerializer
 from .throttles import KnowledgeAnswerThrottle, KnowledgeThrottle
 
-NOT_FOUND = 'No lo encuentro en las fuentes.'
-NOTICE = (
+NOT_FOUND = _('No lo encuentro en las fuentes.')
+NOTICE = _(
     'Son textos copiados de sus fuentes, con el enlace para comprobarlos. '
     'Es información general y no asesoría legal.'
 )
 
 ANSWER_NOTICES = {
-    WRITTEN: (
+    WRITTEN: _(
         'Lo redactó un modelo de inteligencia artificial con los pasajes que cita y puede equivocarse: '
         'comprueba lo importante en ellos. Es información general y no asesoría legal.'
     ),
-    NOT_IN_SOURCES: 'No lo encuentro en las fuentes.',
-    UNAVAILABLE: 'Ahora no puedo redactar una respuesta. ' + NOTICE,
+    NOT_IN_SOURCES: NOT_FOUND,
+    UNAVAILABLE: format_lazy('{} {}', _('Ahora no puedo redactar una respuesta.'), NOTICE),
 }
 
 

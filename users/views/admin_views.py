@@ -4,6 +4,7 @@ Admin Dashboard Views para FindMyWorker
 Endpoints administrativos para el tablero de control.
 """
 
+from django.utils.translation import gettext_lazy as _
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAdminUser
@@ -124,8 +125,8 @@ class AdminDashboardView(APIView):
             )
             return Response(
                 {
-                    "error": "No se pudieron generar las métricas del dashboard",
-                    "detail": "Error interno del servidor. Por favor, contacte al administrador."
+                    "error": _("No se pudieron generar las métricas del dashboard"),
+                    "detail": _("Error interno del servidor. Por favor, contacte al administrador.")
                 },
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )

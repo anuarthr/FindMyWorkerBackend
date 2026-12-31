@@ -1,6 +1,8 @@
 from typing import List, Dict, Any, Optional
 from decimal import Decimal
 
+from django.utils.translation import gettext as _
+
 
 class RecommendationPresenter:
     """
@@ -72,20 +74,20 @@ class RecommendationPresenter:
         explanation_parts = []
         
         if relevance_pct > 0:
-            explanation_parts.append(f"{relevance_pct:.0f}% relevante")
+            explanation_parts.append(_("{percentage} relevante").format(percentage=f"{relevance_pct:.0f}%"))
         
         if keywords:
             keywords_str = ', '.join(keywords[:3])  # Max 3 keywords
-            explanation_parts.append(f"coincide con: {keywords_str}")
+            explanation_parts.append(_("coincide con: {keywords}").format(keywords=keywords_str))
         elif trade_boost > 0:
             # It says what matched, not what the person needs: the engine can read
             # the wrong trade in the query, and this is still true then
-            explanation_parts.append("coincide por su oficio")
+            explanation_parts.append(_("coincide por su oficio"))
         
         if distance is not None:
-            explanation_parts.append(f"a {distance:.1f}km")
+            explanation_parts.append(_("a {distance}km").format(distance=f"{distance:.1f}"))
         
-        return " - ".join(explanation_parts) if explanation_parts else "Recomendado por filtros"
+        return " - ".join(explanation_parts) if explanation_parts else _("Recomendado por filtros")
     
     @staticmethod
     def build_response(

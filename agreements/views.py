@@ -16,14 +16,14 @@ from .values import TOPICS
 
 logger = logging.getLogger(__name__)
 
-NOTHING_AGREED = 'No encuentro ningún acuerdo en los mensajes leídos.'
-ONLY_PROPOSALS = 'No encuentro ningún acuerdo en los mensajes leídos, solo propuestas.'
+NOTHING_AGREED = _('No encuentro ningún acuerdo en los mensajes leídos.')
+ONLY_PROPOSALS = _('No encuentro ningún acuerdo en los mensajes leídos, solo propuestas.')
 
 READ_BY = {
-    True: 'Lo leyó un programa que busca frases conocidas y puede equivocarse',
-    False: 'Lo leyó un modelo de inteligencia artificial y puede equivocarse',
+    True: _('Lo leyó un programa que busca frases conocidas y puede equivocarse'),
+    False: _('Lo leyó un modelo de inteligencia artificial y puede equivocarse'),
 }
-NOTICE = '{read_by}: comprueba cada dato en su mensaje. No cambia la orden, y su precio sale de las horas aprobadas.'
+NOTICE = _('{read_by}: comprueba cada dato en su mensaje. No cambia la orden, y su precio sale de las horas aprobadas.')
 
 
 class AgreementsView(APIView):
