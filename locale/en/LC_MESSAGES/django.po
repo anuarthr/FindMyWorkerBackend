@@ -88,6 +88,12 @@ msgstr "An artificial intelligence model wrote this from the passages it cites, 
 msgid "Ahora no puedo redactar una respuesta."
 msgstr "I can't write an answer right now."
 
+#: knowledge/views.py
+msgid ""
+"Redacté una respuesta, pero al revisarla no todo estaba en las fuentes y no "
+"la muestro."
+msgstr "I wrote an answer, but when it was reviewed not all of it was in the sources, so I don't show it."
+
 #: orders/admin.py
 msgid "Sin precio"
 msgstr "No price"

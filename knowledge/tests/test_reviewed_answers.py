@@ -109,6 +109,14 @@ class ReviewedAnswerTests(TestCase):
         self.answers |= {WRITER: written('Tres (3) meses, si no aceptaste por escrito que no la tuviera.'), REVIEWER: reviewed('yes')}
         self.assertEqual((self.ask()['status'], self.asked), ('written', [WRITER, REVIEWER]))
 
+    def test_its_notice_comes_in_the_language_of_the_request(self):
+        """Las dos partes: unidas con un «+» saldrían siempre en español"""
+        self.answers[REVIEWER] = reviewed('no', '')
+        self.client.credentials(HTTP_ACCEPT_LANGUAGE='en')
+        notice = self.ask()['notice']
+        self.assertTrue(notice.startswith('I wrote an answer, but when it was reviewed'), notice)
+        self.assertTrue(notice.endswith('not legal advice.'), notice)
+
     def test_without_a_reviewer_nothing_is_shown(self):
         """No se enseña sin revisar; y lo redactado no se vuelve a pagar cuando el revisor ya puede"""
         self.answers[REVIEWER] = ProviderError('timeout')
