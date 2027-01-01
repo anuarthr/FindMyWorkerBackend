@@ -1,0 +1,332 @@
+{
+ "dev": {
+  "model": "openai/gpt-oss-20b",
+  "effort": "low",
+  "review_version": "v3",
+  "asked_on": "2026-12-31",
+  "read_by": "claude",
+  "unusable": {},
+  "sentences": {
+   "matrix": {
+    "yes": {
+     "yes": 39,
+     "partly": 3,
+     "no": 2
+    },
+    "partly": {
+     "yes": 3,
+     "partly": 10,
+     "no": 1
+    },
+    "no": {
+     "yes": 1,
+     "partly": 1,
+     "no": 11
+    }
+   },
+   "found": {
+    "hits": 23,
+    "of": 27,
+    "share": 0.852,
+    "low": 0.675,
+    "high": 0.941
+   },
+   "accused": {
+    "hits": 5,
+    "of": 44,
+    "share": 0.114,
+    "low": 0.05,
+    "high": 0.24
+   },
+   "kappa": 0.733,
+   "kappa of the three levels": 0.718
+  },
+  "written by the model": {
+   "found": {
+    "hits": 4,
+    "of": 6,
+    "share": 0.667,
+    "low": 0.3,
+    "high": 0.903
+   },
+   "accused": {
+    "hits": 3,
+    "of": 17,
+    "share": 0.176,
+    "low": 0.062,
+    "high": 0.41
+   },
+   "kappa": 0.465
+  },
+  "without a model": {
+   "found": {
+    "hits": 21,
+    "of": 27,
+    "share": 0.778,
+    "low": 0.592,
+    "high": 0.894
+   },
+   "accused": {
+    "hits": 15,
+    "of": 44,
+    "share": 0.341,
+    "low": 0.219,
+    "high": 0.489
+   },
+   "kappa": 0.41
+  },
+  "against no model": {
+   "found": {
+    "better": 4,
+    "worse": 2,
+    "p": 0.688
+   },
+   "accused": {
+    "better": 13,
+    "worse": 3,
+    "p": 0.021
+   }
+  },
+  "lowered": {
+   "yes": 2,
+   "no": 3
+  },
+  "changes": {
+   "added": {
+    "hits": 3,
+    "of": 3,
+    "share": 1.0,
+    "low": 0.438,
+    "high": 1
+   },
+   "contrary": {
+    "hits": 6,
+    "of": 7,
+    "share": 0.857,
+    "low": 0.487,
+    "high": 0.974
+   },
+   "condition": {
+    "hits": 7,
+    "of": 8,
+    "share": 0.875,
+    "low": 0.529,
+    "high": 0.978
+   },
+   "citation": {
+    "hits": 3,
+    "of": 3,
+    "share": 1.0,
+    "low": 0.438,
+    "high": 1
+   }
+  },
+  "answers": {
+   "nothing": {
+    "shown": {
+     "good": 10,
+     "bad": 5
+    },
+    "stopped": {
+     "good": 0,
+     "bad": 0
+    }
+   },
+   "no": {
+    "shown": {
+     "good": 9,
+     "bad": 3
+    },
+    "stopped": {
+     "good": 1,
+     "bad": 2
+    }
+   },
+   "partly or no": {
+    "shown": {
+     "good": 8,
+     "bad": 2
+    },
+    "stopped": {
+     "good": 2,
+     "bad": 3
+    }
+   }
+  },
+  "capacity": {
+   "tokens": {
+    "median": 1669,
+    "most": 2650,
+    "mean": 1687
+   },
+   "reserved": {
+    "median": 2617,
+    "most": 3261
+   },
+   "in_a_minute": {
+    "1": 3,
+    "2": 22,
+    "3": 6
+   },
+   "in_a_day": {
+    "by_requests": 40,
+    "by_tokens": 118
+   }
+  },
+  "most_written": 1186,
+  "latency_ms": {
+   "median": 982,
+   "most": 1726
+  }
+ },
+ "test": {
+  "model": "openai/gpt-oss-20b",
+  "effort": "low",
+  "review_version": "v3",
+  "asked_on": "2027-01-01",
+  "read_by": "claude",
+  "unusable": {},
+  "sentences": {
+   "matrix": {
+    "yes": {
+     "yes": 31,
+     "partly": 5,
+     "no": 3
+    },
+    "partly": {
+     "yes": 6,
+     "partly": 3,
+     "no": 1
+    },
+    "no": {
+     "yes": 1,
+     "partly": 0,
+     "no": 0
+    }
+   },
+   "found": {
+    "hits": 4,
+    "of": 11,
+    "share": 0.364,
+    "low": 0.152,
+    "high": 0.646
+   },
+   "accused": {
+    "hits": 8,
+    "of": 39,
+    "share": 0.205,
+    "low": 0.108,
+    "high": 0.355
+   },
+   "kappa": 0.153,
+   "kappa of the three levels": 0.143
+  },
+  "written by the model": {
+   "found": {
+    "hits": 4,
+    "of": 11,
+    "share": 0.364,
+    "low": 0.152,
+    "high": 0.646
+   },
+   "accused": {
+    "hits": 8,
+    "of": 39,
+    "share": 0.205,
+    "low": 0.108,
+    "high": 0.355
+   },
+   "kappa": 0.153
+  },
+  "without a model": {
+   "found": {
+    "hits": 4,
+    "of": 11,
+    "share": 0.364,
+    "low": 0.152,
+    "high": 0.646
+   },
+   "accused": {
+    "hits": 10,
+    "of": 39,
+    "share": 0.256,
+    "low": 0.146,
+    "high": 0.411
+   },
+   "kappa": 0.098
+  },
+  "against no model": {
+   "found": {
+    "better": 3,
+    "worse": 3,
+    "p": 1.0
+   },
+   "accused": {
+    "better": 8,
+    "worse": 6,
+    "p": 0.791
+   }
+  },
+  "lowered": {
+   "yes": 2,
+   "partly": 1
+  },
+  "changes": {},
+  "answers": {
+   "nothing": {
+    "shown": {
+     "good": 27,
+     "bad": 9
+    },
+    "stopped": {
+     "good": 0,
+     "bad": 0
+    }
+   },
+   "no": {
+    "shown": {
+     "good": 24,
+     "bad": 8
+    },
+    "stopped": {
+     "good": 3,
+     "bad": 1
+    }
+   },
+   "partly or no": {
+    "shown": {
+     "good": 21,
+     "bad": 4
+    },
+    "stopped": {
+     "good": 6,
+     "bad": 5
+    }
+   }
+  },
+  "capacity": {
+   "tokens": {
+    "median": 1333.0,
+    "most": 2044,
+    "mean": 1359
+   },
+   "reserved": {
+    "median": 2539.0,
+    "most": 3258
+   },
+   "in_a_minute": {
+    "2": 21,
+    "3": 15
+   },
+   "in_a_day": {
+    "by_requests": 40,
+    "by_tokens": 147
+   }
+  },
+  "most_written": 825,
+  "latency_ms": {
+   "median": 703.0,
+   "most": 1159
+  }
+ }
+}

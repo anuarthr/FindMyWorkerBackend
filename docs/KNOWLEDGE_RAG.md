@@ -192,7 +192,7 @@ La pregunta y los pasajes van entre etiquetas que su texto no puede cerrar, y la
 
 **Si una frase falla, se descarta la respuesta entera** y llega `unavailable`. Quitar solo esa frase sería peor: puede ser la excepción que cambia lo que dicen las demás, y nadie sabría que falta.
 
-**Lo que el código no puede comprobar** es el sentido. Una frase sin cifras que diga lo contrario que su pasaje, o que se salte una condición, pasa. Para eso está la revisión: ver «Otro modelo la revisa».
+**Lo que el código no puede comprobar** es el sentido. Una frase sin cifras que diga lo contrario que su pasaje, o que se salte una condición, pasa. La revisión lo intenta, y todavía ve poco: ver «Otro modelo la revisa».
 
 Se guarda en la caché durante una semana la respuesta con la huella (hash) de la petición, no la pregunta. Los fallos no se guardan.
 
@@ -225,6 +225,8 @@ Ninguna de estas seis frases la paró el código: en todas las cifras eran corre
 
 Más o menos una de cada cuatro frases no está entera en lo que cita (6 de 23 y 11 de 50), y el código no tiene cómo verlo. Por eso, antes de enseñar una respuesta, `gpt-oss-20b` lee cada frase con los pasajes que cita, y solo con esos, y dice si dicen lo mismo (`yes`), solo una parte (`partly`) o no (`no`). **Si una frase no es `yes`, la respuesta no se enseña** y llegan los pasajes, como cuando no hay redacción.
 
+**Con frases nuevas no le gana a contar palabras.** Encuentra 4 de las 11 con algo mal, cuando al afinarlo encontraba 23 de 27. Las cifras están más abajo.
+
 - **No es el modelo que escribe.** Son de la misma familia, así que pueden equivocarse en lo mismo.
 - **Tiene que copiar del pasaje las palabras que sostienen la frase**, y el código las busca en él. Un `yes` con palabras que no están cuenta como `no`.
 - **Antes de decidir, escribe qué condiciones pone el pasaje y cuáles calla la frase.** El código no mira esas listas: están para que las busque, porque lo que más se le escapaba era una condición que faltaba.
@@ -233,7 +235,7 @@ Más o menos una de cada cuatro frases no está entera en lo que cita (6 de 23 y
 Se mide con dos grupos de frases que no se mezclan:
 
 - **Para afinar, 71 frases:** las 23 de dev y 48 inventadas (`knowledge/eval/data/review-cases.json`), 21 de ellas con un error puesto a propósito: una condición que falta, lo contrario de lo que dice el texto, algo añadido o una cita equivocada. Con ellas se eligieron las instrucciones, el modelo y qué detiene una respuesta.
-- **Para medir, las 50 de las preguntas nuevas.** Claude las marcó con el revisor ya elegido y antes de preguntarle. A él se le pregunta una sola vez, y todavía no se ha hecho.
+- **Para medir, las 50 de las preguntas nuevas.** Claude las marcó con el revisor ya elegido y antes de preguntarle. A él se le preguntó una sola vez (2027-01-01).
 
 Con las de afinar (2026-12-31), frente a lo que marcó Claude:
 
@@ -247,12 +249,29 @@ Entre paréntesis va el intervalo del 95 %. Kappa es 1 si coinciden siempre y 0 
 
 Se probaron tres versiones de las instrucciones. La primera encontraba 20 de las 27 y acusaba a 2: se le escapaban condiciones que faltaban, y la tercera caza más a cambio de acusar a tres más. Se prefirió así porque una acusación falsa solo cambia la respuesta por sus pasajes. `gpt-oss-120b`, con esa tercera versión, empata: 23 y 5.
 
+Con las 50 nuevas, todas escritas por el modelo y que nadie había mirado al elegirlo:
+
+| | Encuentra las que tienen algo mal | Acusa a las que están bien | Acuerdo (kappa) |
+|---|---:|---:|---:|
+| **El revisor** | 4 de 11 (36 %, de 15 a 65) | 8 de 39 (21 %, de 11 a 36) | 0,15 |
+| Sin modelo: contar palabras en común | 4 de 11 (36 %, de 15 a 65) | 10 de 39 (26 %, de 15 a 41) | 0,10 |
+
+**La cifra de afinar no se repitió.** Lo más probable es que aquellas frases fueran más fáciles: de las 27 con algo mal, 21 llevaban un error puesto a propósito, y de esas encontró 19. De las 6 que eran de un modelo encontró 4.
+
+**Lo que más se le escapa es de quién habla el pasaje.** De las 7 que dio por buenas, 5 dicen algo que está en el pasaje, pero de otra persona o de otro caso: le dicen al cliente que puede borrar unas horas que solo puede borrar el trabajador, o aplican a una causa la condición que la ley pone a otra.
+
+De las 8 que acusó sin que Claude viera nada mal, en 4 dice que falta una condición. Ahí puede tener razón él, y lo dirán las marcas de personas.
+
+**Por respuestas ayuda algo, o puede ser azar.** De las 36, 9 tienen alguna frase que no está entera en lo que cita (25 %). Con la revisión se enseñan 25, y 4 de ellas son de esas (16 %). A cambio, no se enseñan 6 de las 27 que estaban bien. Una diferencia así sale por azar una vez de cada diez (prueba exacta de Fisher, p = 0,10).
+
+**La revisión se queda, pero no basta para encender la redacción.** Se queda porque, cuando acusa sin razón, la persona recibe los pasajes y no un error. Estas 50 frases ya están vistas: para medir a otro revisor hacen falta otras.
+
 **Lo que no demuestra:**
 
 - **Las marcas son de Claude**, que también inventó las 48 frases. Faltan las de personas: `evaluate_review --page` escribe la página donde se marcan las 50 nuevas, sin decir qué contestó nadie.
-- **Los errores puestos a propósito se ven más fácil** que los de un modelo, y de estos solo hay seis.
+- **Son pocas frases.** Encontrar 4 de 11 cuadra con un revisor que encuentre el 15 % y con uno que encuentre el 65 %.
 - **No contesta siempre lo mismo.** Con la segunda versión, al preguntar dos veces por las mismas 27 frases cambió de `yes` a otra cosa, o al revés, en 5.
-- **Algunas llamadas fallan.** También con la segunda versión, 2 de 44 volvieron con un JSON que no valía. Con la elegida, ninguna de 31. Cuando pasa, no se enseña nada.
+- **Algunas llamadas fallan.** También con la segunda versión, 2 de 44 volvieron con un JSON que no valía. Con la elegida, ninguna de 67. Cuando pasa, no se enseña nada.
 
 ### Quién decide callar
 
@@ -309,7 +328,7 @@ El modelo tardó 0,5 segundos de mediana y 0,8 como máximo, medido desde un equ
 ### Encender la redacción
 
 1. En Render, `LLM_API_KEY` con la clave de Groq y `LLM_BASE_URL` en su dirección. Son las mismas de «Cuéntame qué pasa».
-2. `KNOWLEDGE_ANSWERS=True`. Opcional: `KNOWLEDGE_DAILY_REQUEST_LIMIT`, 40 si no se pone; por encima de 90 no cambia nada. La revisión va encendida; con `KNOWLEDGE_REVIEW=False` las respuestas se enseñan sin ella.
+2. `KNOWLEDGE_ANSWERS=True`. Opcional: `KNOWLEDGE_DAILY_REQUEST_LIMIT`, 40 si no se pone; por encima de 90 no cambia nada. La revisión va encendida, aunque deja pasar más de la mitad de las frases con algo mal; con `KNOWLEDGE_REVIEW=False` las respuestas se enseñan sin ella.
 3. Con sesión, `GET /api/knowledge/answer/` tiene que dar `{"available": true}`.
 4. Lo que gasta y lo que falla sale en el panel de la pasarela, rutas `knowledge` y `knowledge_review`.
 

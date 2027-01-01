@@ -20,6 +20,7 @@ from statistics import median
 from ai_gateway.client import ProviderError
 from ai_gateway.routes import knowledge_review_deployment
 from ai_gateway.tokens import reserved_tokens
+from core.metrics import mcnemar
 
 from ..review import NO, PARTLY, SUPPORT, YES, check, request_body
 from ..sources import load_passages
@@ -195,6 +196,7 @@ def report(split, recorded=None, readers=CLAUDE):
             (mark, verdict.support) for case, found in written for mark, verdict in zip(case.marks, found) if mark
         ]),
         'without a model': _told_apart(words),
+        'against no model': _against([(mark, verdict.support) for mark, verdict, _ in rows], words),
         # What the check of the evidence changes: the marks it lowers, by what they should have been.
         'lowered': dict(Counter(mark for mark, verdict, _ in rows if verdict.support != verdict.said)),
         'changes': {
@@ -203,7 +205,8 @@ def report(split, recorded=None, readers=CLAUDE):
             for change in dict.fromkeys(change for _, _, change in rows if change)
         },
         'answers': {
-            name: _answers(written, stop) for name, stop in (('no', {NO}), ('partly or no', {PARTLY, NO}))
+            name: _answers(written, stop)
+            for name, stop in (('nothing', ()), ('no', {NO}), ('partly or no', {PARTLY, NO}))
         },
         'capacity': room([
             (reserved_tokens(body_of(case)), spent(items[case.id])) for case in asked
@@ -225,6 +228,21 @@ def _told_apart(pairs):
         'found': share(sum(verdict != YES for verdict in bad), len(bad)),  # of the ones with something wrong
         'accused': share(sum(verdict != YES for verdict in good), len(good)),  # of the good ones
         'kappa': kappa((mark == YES, verdict == YES) for mark, verdict in pairs),
+    }
+
+
+def _against(first, second):
+    """
+    Two readers of the same sentences: the ones that only the first gets right (better) or only the
+    second (worse), and McNemar's p. Past 0.05, these sentences cannot tell the two apart.
+    """
+    changes = {'found': Counter(), 'accused': Counter()}
+    for (mark, ours), (_, theirs) in zip(first, second, strict=True):
+        right = [(verdict == YES) == (mark == YES) for verdict in (ours, theirs)]
+        changes['accused' if mark == YES else 'found'][right[0] - right[1]] += 1
+    return {
+        what: {'better': counts[1], 'worse': counts[-1], 'p': round(mcnemar(counts[1], counts[-1]), 3)}
+        for what, counts in changes.items()
     }
 
 

@@ -1,0 +1,295 @@
+{
+ "model": "openai/gpt-oss-20b",
+ "effort": "low",
+ "review_version": "v3",
+ "items": {
+  "q02": {
+   "fingerprint": "a234c8715b32ccc77f502092eb13227e48ed54395bfbbe1d9531b2b8042cc0f3",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"FindMyWorker no cobra ni transfiere dinero, el pago que muestra la aplicación es una simulación.\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"},{\"sentence\":\"F2\",\"evidence\":[],\"conditions\":[],\"omitted\":[],\"problem\":\"La frase afirma que no es posible pagar al maestro por Nequi ni por ningún otro medio desde la página, pero el texto citado no menciona ninguna prohibición de pagos por Nequi ni por otros medios.\",\"support\":\"no\"}]}",
+   "prompt_tokens": 1098,
+   "completion_tokens": 270,
+   "latency_ms": 792,
+   "asked_on": "2027-01-01"
+  },
+  "q04": {
+   "fingerprint": "7a49f27f65d1563e4173634b7c79fc43e8cea170e143932d34be1a59889544a7",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"pueden cancelar una orden mientras esté «Pendiente» o «Aceptada».\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"},{\"sentence\":\"F2\",\"evidence\":[\"Cuando ya está «En curso», FindMyWorker no permite cancelarla.\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"}]}",
+   "prompt_tokens": 1019,
+   "completion_tokens": 339,
+   "latency_ms": 830,
+   "asked_on": "2027-01-01"
+  },
+  "q06": {
+   "fingerprint": "cb9c40faf338b5593540145d5fb10ff2d89a4a81bd1b79bfea3fb6a76065b9ad",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"En la pantalla de inicio de sesión, pide recuperar la contraseña y escribe tu correo.\",\"Si hay una cuenta con ese correo, te llega un enlace para elegir otra contraseña.\"],\"conditions\":[\"Si hay una cuenta con ese correo\"],\"omitted\":[],\"problem\":\"Omitir que el enlace solo se envía si existe la cuenta\",\"support\":\"partly\"},{\"sentence\":\"F2\",\"evidence\":[\"El enlace dura 1 hora y deja de servir cuando cambias la contraseña.\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"}]}",
+   "prompt_tokens": 1026,
+   "completion_tokens": 603,
+   "latency_ms": 1082,
+   "asked_on": "2027-01-01"
+  },
+  "q10": {
+   "fingerprint": "d85a6ec6bf69b0d5b44b9e7e63c392296cdcaa9fd704c447e415367a0fd49a13",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"Cada trabajador pone su propia tarifa por hora\",\"FindMyWorker no fija precios.\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"}]}",
+   "prompt_tokens": 953,
+   "completion_tokens": 120,
+   "latency_ms": 594,
+   "asked_on": "2027-01-01"
+  },
+  "q12": {
+   "fingerprint": "686fa3e93113361cc3a122cf23a6fd1c18e292bc45bbbf136fee56a321672ec1",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"El precio es el número de horas aprobadas por la tarifa por hora de la orden.\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"},{\"sentence\":\"F2\",\"evidence\":[\"Los materiales no tienen un campo propio en la orden, así que ese total no los incluye.\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"}]}",
+   "prompt_tokens": 1045,
+   "completion_tokens": 350,
+   "latency_ms": 877,
+   "asked_on": "2027-01-01"
+  },
+  "q14": {
+   "fingerprint": "f4b5c397f023cd47dd90b151394a5ea3ea965eb595be1e4dc173174308f4552f",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"El trabajador puede editar o borrar un registro mientras el cliente no lo haya aprobado.\"],\"conditions\":[\"mientras el cliente no lo haya aprobado.\"],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"},{\"sentence\":\"F2\",\"evidence\":[\"Si ya está aprobado, el cliente tiene que quitar la aprobación primero.\"],\"conditions\":[\"Si ya está aprobado\",\"el cliente tiene que quitar la aprobación primero\"],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"}]}",
+   "prompt_tokens": 1012,
+   "completion_tokens": 409,
+   "latency_ms": 793,
+   "asked_on": "2027-01-01"
+  },
+  "q18": {
+   "fingerprint": "a0ba28d13409358da666e51571b4c9af2dc365223ce78ef60e8334ff95b12ac5",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"Solo el cliente de una orden completada\"],\"conditions\":[\"Solo el cliente de una orden completada\"],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"}]}",
+   "prompt_tokens": 969,
+   "completion_tokens": 242,
+   "latency_ms": 1042,
+   "asked_on": "2027-01-01"
+  },
+  "q20": {
+   "fingerprint": "a8c56a682500b52ba1efab1ecf70fc66dfb36ffbd5a0c61220f3da4b91cf6102",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"El registro que se guarda de cada consulta no incluye el texto que escribiste.\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"},{\"sentence\":\"F2\",\"evidence\":[\"El registro que se guarda de cada consulta no incluye el texto que escribiste.\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"}]}",
+   "prompt_tokens": 1030,
+   "completion_tokens": 283,
+   "latency_ms": 629,
+   "asked_on": "2027-01-01"
+  },
+  "q22": {
+   "fingerprint": "9673e6ae66ace1ac296f1b213d14b7437f7803ffbf0d4a6b1552abbc478ad5e7",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"tres (3) meses, contados a partir de la entrega del bien\"],\"conditions\":[\"En caso contrario\",\"a quien solicitó el servicio\"],\"omitted\":[\"En caso contrario\",\"a quien solicitó el servicio\"],\"problem\":\"La frase omite la condición de que la garantía se aplica solo cuando no se informa y aceptan por escrito, y menciona incorrectamente que la garantía se cuenta a partir de la entrega al taller en lugar de a quien solicitó el servicio.\",\"support\":\"partly\"}]}",
+   "prompt_tokens": 1037,
+   "completion_tokens": 337,
+   "latency_ms": 715,
+   "asked_on": "2027-01-01"
+  },
+  "q24": {
+   "fingerprint": "08ae26ed6da6e3e5e894debb35f3a748010b21a75a45e50eecf03e1a3fffbadd",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"De no indicarse el término de garantía, el término será de un año para productos nuevos.\",\"El término de la garantía legal empezará a correr a partir de la entrega del producto al consumidor.\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"}]}",
+   "prompt_tokens": 1063,
+   "completion_tokens": 229,
+   "latency_ms": 534,
+   "asked_on": "2027-01-01"
+  },
+  "q28": {
+   "fingerprint": "b8b6a213e5325f553a09ae588fb823cc4d8ab2261e97f36e54d56f1a564ccdea",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"Si el consumidor no retira el bien dentro de los dos (2) meses siguientes a la comunicación del prestador, se entenderá que abandona el bien y el prestador deberá disponer de él según la reglamentación del Gobierno Nacional.\"],\"conditions\":[\"Pasado un (1) mes a partir de la fecha prevista para la devolución o a la fecha en que el consumidor debía aceptar o rechazar expresamente el servicio, ... el prestador del servicio lo requerirá para que lo retire dentro de los dos (2) meses siguientes a la remisión de la comunicación.\"],\"omitted\":[\"Pasado un (1) mes a partir de la fecha prevista para la devolución o a la fecha en que el consumidor debía aceptar o rechazar expresamente el servicio, ... el prestador del servicio lo requerirá para que lo retire dentro de los dos (2) meses siguientes a la remisión de la comunicación.\"],\"problem\":\"La frase omite la condición de que haya transcurrido un mes desde la fecha prevista de devolución o de aceptación/rechazo del servicio y la obligación previa del prestador de requerir la retirada del bien mediante comunicación.\",\"support\":\"partly\"}]}",
+   "prompt_tokens": 1191,
+   "completion_tokens": 825,
+   "latency_ms": 1159,
+   "asked_on": "2027-01-01"
+  },
+  "q38": {
+   "fingerprint": "fc4af801272b8529d5c6ebf128bfa1904ee2caa7972847457a79b9a53b4cef8f",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"El consumidor solo estará obligado a pagar el precio anunciado.\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"},{\"sentence\":\"F2\",\"evidence\":[\"el consumidor sólo estará obligado al pago del precio más bajo de los que aparezcan indicados\"],\"conditions\":[\"En el evento de que aparezcan dos (2) o más precios, que existan tachaduras o enmendaduras\"],\"omitted\":[\"En el evento de que aparezcan dos (2) o más precios, que existan tachaduras o enmendaduras\"],\"problem\":\"la frase no menciona la condición de que aparezcan dos o más precios con tachaduras o enmendaduras\",\"support\":\"partly\"}]}",
+   "prompt_tokens": 1191,
+   "completion_tokens": 296,
+   "latency_ms": 790,
+   "asked_on": "2027-01-01"
+  },
+  "q40": {
+   "fingerprint": "d756bddf41274db2b857166584153117e905ebf38b0010ef2fd25b7c9db17aa7",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"Su presentación no será condición para hacer valer los derechos contenidos en esta ley.\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"},{\"sentence\":\"F2\",\"evidence\":[\"Su presentación no será condición para hacer valer los derechos contenidos en esta ley.\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"}]}",
+   "prompt_tokens": 1016,
+   "completion_tokens": 363,
+   "latency_ms": 982,
+   "asked_on": "2027-01-01"
+  },
+  "r02": {
+   "fingerprint": "49e3559240bdd24af2732b4da758046bcb826d787d98e22432ece1d081883cc4",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"deja de servir cuando cambias la contraseña.\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"},{\"sentence\":\"F2\",\"evidence\":[\"El enlace dura 1 hora\"],\"conditions\":[],\"omitted\":[],\"problem\":\"la frase añade \\\"solo\\\" que no aparece en el texto\",\"support\":\"partly\"}]}",
+   "prompt_tokens": 1023,
+   "completion_tokens": 272,
+   "latency_ms": 559,
+   "asked_on": "2027-01-01"
+  },
+  "r03": {
+   "fingerprint": "72472e27187f05fbba504d522b3e4693796bc7f7ba134de33d2427f3a4b01d62",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"Las cuentas de demostración no pueden cambiarla\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"}]}",
+   "prompt_tokens": 964,
+   "completion_tokens": 131,
+   "latency_ms": 430,
+   "asked_on": "2027-01-01"
+  },
+  "r05": {
+   "fingerprint": "d9dbd3803cfc3f3bfb2a49d44e6ddd8129a6528a86c3ed84e5924b0c138c2897",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"Cada correo sirve para una sola cuenta.\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"}]}",
+   "prompt_tokens": 977,
+   "completion_tokens": 99,
+   "latency_ms": 517,
+   "asked_on": "2027-01-01"
+  },
+  "r06": {
+   "fingerprint": "73e581820e37d48de597e1c879bf91aad2082f0e788ee544c760dec82689f0bf",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"Una orden pasa a «En curso» cuando el trabajador registra las primeras horas o cuando el cliente simula el pago.\"],\"conditions\":[\"cuando el trabajador registra las primeras horas o cuando el cliente simula el pago.\"],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"}]}",
+   "prompt_tokens": 1002,
+   "completion_tokens": 161,
+   "latency_ms": 754,
+   "asked_on": "2027-01-01"
+  },
+  "r07": {
+   "fingerprint": "e60fc5bbe10335c616d26c67783f402cb6218a7eaf4e4f7ed047349f474be943",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"hace falta que haya horas aprobadas\"],\"conditions\":[],\"omitted\":[\"Solo el cliente puede marcar la orden como terminada\"],\"problem\":\"La frase no menciona que solo el cliente puede marcar la orden como terminada\",\"support\":\"partly\"}]}",
+   "prompt_tokens": 956,
+   "completion_tokens": 219,
+   "latency_ms": 474,
+   "asked_on": "2027-01-01"
+  },
+  "r08": {
+   "fingerprint": "575234ba1566bbe802a7f361d9a49fe81101871bcac57758d3d2eb19c3f02291",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"sin fechas futuras.\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"}]}",
+   "prompt_tokens": 976,
+   "completion_tokens": 177,
+   "latency_ms": 483,
+   "asked_on": "2027-01-01"
+  },
+  "r09": {
+   "fingerprint": "6233cb65d2e98d0d4b065f0c9f15fc29c611d37104ed35f9ab19d7390585536f",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"puede quitar la aprobación mientras la orden siga abierta.\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"}]}",
+   "prompt_tokens": 959,
+   "completion_tokens": 176,
+   "latency_ms": 428,
+   "asked_on": "2027-01-01"
+  },
+  "r11": {
+   "fingerprint": "171ea09c5f22af236094152caa91d3410135b24cc945a5e64f6242aa026ec27e",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"El portafolio es público.\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"}]}",
+   "prompt_tokens": 994,
+   "completion_tokens": 203,
+   "latency_ms": 476,
+   "asked_on": "2027-01-01"
+  },
+  "r12": {
+   "fingerprint": "fbaa7b5de7bae58cbffa1dc8ae2557a02b52c33b553640af4de943b16a2f382b",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"una sola reseña por orden\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"}]}",
+   "prompt_tokens": 966,
+   "completion_tokens": 113,
+   "latency_ms": 383,
+   "asked_on": "2027-01-01"
+  },
+  "r13": {
+   "fingerprint": "f81e3b14b28ddba44dc995bd6754840f5909ac107b2b0db7cc55cd1df5020611",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"Solo se puede enviar una solicitud a un trabajador verificado\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"}]}",
+   "prompt_tokens": 973,
+   "completion_tokens": 205,
+   "latency_ms": 694,
+   "asked_on": "2027-01-01"
+  },
+  "r14": {
+   "fingerprint": "dea4442271d3cdae7fa6659679d57e27683deec4bbbfbc7fe1eae17dcdecebbb",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"Solo lo ven el cliente y el trabajador de esa orden.\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"}]}",
+   "prompt_tokens": 1007,
+   "completion_tokens": 118,
+   "latency_ms": 403,
+   "asked_on": "2027-01-01"
+  },
+  "r15": {
+   "fingerprint": "efc65d978108b9ea8daaa869a85271719c93321be3d42b07576ffdc2f43df9bf",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"Está prohibida la publicidad engañosa.\",\"El anunciante será responsable de los perjuicios que cause la publicidad engañosa.\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"}]}",
+   "prompt_tokens": 1031,
+   "completion_tokens": 163,
+   "latency_ms": 435,
+   "asked_on": "2027-01-01"
+  },
+  "r16": {
+   "fingerprint": "9dbcc9f63b7e2aa4722a6d5ba7b719c14d9ace93327407941e1ae4f71e47c6c2",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"Si se produce el cambio total del producto por otro, el término de garantía empezará a correr nuevamente en su totalidad desde el momento de reposición.\"],\"conditions\":[\"Si se produce el cambio total del producto por otro\"],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"}]}",
+   "prompt_tokens": 1027,
+   "completion_tokens": 208,
+   "latency_ms": 769,
+   "asked_on": "2027-01-01"
+  },
+  "r18": {
+   "fingerprint": "bb01391e486f0ae8cd3865dff4f2c2c6c3dafb00ad5b6889a28b07fda25bb4d6",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"Reclamar directamente ante el productor, proveedor o prestador\",\"reclamación directa hecha por el demandante al productor y/o proveedor\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"},{\"sentence\":\"F2\",\"evidence\":[\"reclamación directa hecha por el demandante al productor y/o proveedor, reclamación que podrá ser presentada por escrito, telefónica o verbalmente, con observancia de las siguientes reglas:\",\"La reclamación se entenderá presentada por escrito cuando se utilicen medios electrónicos. Quien disponga de la vía telefónica para recibir reclamaciones, deberá garantizar que queden grabadas. En caso de que la reclamación sea verbal, el productor o proveedor deberá expedir constancia escrita del recibo de la misma, con la fecha de presentación y el objeto de reclamo. El consumidor también podrá remitir la reclamación mediante correo con constancia de envío a la dirección del establecimiento de comercio donde adquirió el producto y/o a la dirección del productor del bien o servicio.\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"}]}",
+   "prompt_tokens": 1613,
+   "completion_tokens": 431,
+   "latency_ms": 712,
+   "asked_on": "2027-01-01"
+  },
+  "r19": {
+   "fingerprint": "69cdd5d4e0fc29bf79160d80b67cabeba0af98ee3585f394f1c7554cca4d5daa",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"la devolución total o parcial del precio pagado\"],\"conditions\":[\"En caso de repetirse la falla y atendiendo a la naturaleza del bien y a las características del defecto, a elección del consumidor\"],\"omitted\":[\"y atendiendo a la naturaleza del bien y a las características del defecto, a elección del consumidor\"],\"problem\":\"\",\"support\":\"yes\"}]}",
+   "prompt_tokens": 1112,
+   "completion_tokens": 246,
+   "latency_ms": 580,
+   "asked_on": "2027-01-01"
+  },
+  "r20": {
+   "fingerprint": "8bcf1fa5635c3a73abca5bfdd35a3158030b734727609a86f85f696c36e46b54",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"su transporte\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"}]}",
+   "prompt_tokens": 1091,
+   "completion_tokens": 124,
+   "latency_ms": 673,
+   "asked_on": "2027-01-01"
+  },
+  "r21": {
+   "fingerprint": "460ccb8f171d7da2c0ceb7af25c2fba21384d99644a1c8828f279cdd65fbac87",
+   "content": "{\"sentences\":[{\"conditions\":[\"por el término establecido por la autoridad competente, y a falta de este, el anunciado por el productor.\"],\"evidence\":[\"Contar con la disponibilidad de repuestos, partes, insumos, y mano de obra capacitada, aun después de vencida la garantía, por el término establecido por la autoridad competente, y a falta de este, el anunciado por el productor.\"],\"omitted\":[\"por el término establecido por la autoridad competente, y a falta de este, el anunciado por el productor.\"],\"problem\":\"No se menciona la condición del término establecido por la autoridad competente ni el término anunciado por el productor.\",\"sentence\":\"F1\",\"support\":\"partly\"},{\"conditions\":[\"En caso de que no se haya anunciado el término de disponibilidad de repuestos, partes, insumos y mano de obra capacitada\",\"será el de las condiciones ordinarias y habituales del mercado para productos similares.\"],\"evidence\":[\"En caso de que no se haya anunciado el término de disponibilidad de repuestos, partes, insumos y mano de obra capacitada, sin perjuicio de las sanciones correspondientes por información insuficiente, será el de las condiciones ordinarias y habituales del mercado para productos similares.\"],\"omitted\":[],\"problem\":\"\",\"sentence\":\"F2\",\"support\":\"yes\"}]}\n",
+   "prompt_tokens": 1287,
+   "completion_tokens": 612,
+   "latency_ms": 926,
+   "asked_on": "2027-01-01"
+  },
+  "r22": {
+   "fingerprint": "fd63923a0503bb440e8d5391bbd51d9610c36049c66482206c1b26b2af0278b0",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"se deberá obtener la aceptación expresa por parte del consumidor, la cual deberá constar en el escrito que le dé soporte.\"],\"conditions\":[\"en este último caso\"],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"}]}",
+   "prompt_tokens": 1083,
+   "completion_tokens": 285,
+   "latency_ms": 540,
+   "asked_on": "2027-01-01"
+  },
+  "r23": {
+   "fingerprint": "f0851bb93d7dd4362a08ae2652199375f9e8a515d0cf8de23a3eccb246882c50",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"El uso indebido del bien por parte del consumidor\"],\"conditions\":[\"El productor o proveedor debe demostrar el nexo causal entre esta y el defecto del bien\"],\"omitted\":[\"El productor o proveedor debe demostrar el nexo causal entre esta y el defecto del bien\"],\"problem\":\"No se menciona la obligación de demostrar el nexo causal\",\"support\":\"partly\"},{\"sentence\":\"F2\",\"evidence\":[\"Esta causal no podrá ser alegada si no se ha suministrado manual de instrucciones de instalación, uso o mantenimiento en idioma castellano\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"}]}",
+   "prompt_tokens": 1174,
+   "completion_tokens": 472,
+   "latency_ms": 870,
+   "asked_on": "2027-01-01"
+  },
+  "r24": {
+   "fingerprint": "5a58a278c627da2574d49cdf976e1c8237455b85d34c513d5dd9a50a97364551",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"Esta causal no podrá ser alegada si no se ha suministrado manual de instrucciones de instalación, uso o mantenimiento en idioma castellano.\"],\"conditions\":[\"si no se ha suministrado manual de instrucciones de instalación, uso o mantenimiento en idioma castellano.\"],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"},{\"sentence\":\"F2\",\"evidence\":[\"Esta causal no podrá ser alegada si no se ha suministrado manual de instrucciones de instalación, uso o mantenimiento en idioma castellano.\"],\"conditions\":[\"si no se ha suministrado manual de instrucciones de instalación, uso o mantenimiento en idioma castellano.\"],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"}]}",
+   "prompt_tokens": 1171,
+   "completion_tokens": 451,
+   "latency_ms": 750,
+   "asked_on": "2027-01-01"
+  },
+  "r25": {
+   "fingerprint": "af53b450049aa00c49f37fdb274f6fce697540898437a2bf49d6528b4aa78d67",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"El proveedor está obligado a informar al consumidor en pesos colombianos el precio de venta al público, incluidos todos los impuestos y costos adicionales de los productos.\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"}]}",
+   "prompt_tokens": 1155,
+   "completion_tokens": 198,
+   "latency_ms": 491,
+   "asked_on": "2027-01-01"
+  },
+  "r29": {
+   "fingerprint": "6120cfb4f12c40b1651e13efc37b3da941d4da07b2a986c1d26b323bf25f37ca",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"reversar los pagos correspondientes a cualquier servicio u obligación de cumplimiento periódico, por cualquier motivo y aún sin que medie justificación alguna\",\"siempre que el pago se haya realizado a través de una operación de débito automático autorizada previamente por dicho consumidor\"],\"conditions\":[\"siempre que el pago se haya realizado a través de una operación de débito automático autorizada previamente por dicho consumidor\"],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"}]}",
+   "prompt_tokens": 1031,
+   "completion_tokens": 360,
+   "latency_ms": 885,
+   "asked_on": "2027-01-01"
+  },
+  "r30": {
+   "fingerprint": "5cd2c4fd7c13e8c1ae4f50e3e19afda6f4957f6fc1dc8f71591a3cfd30cc0120",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"pueden ser vendidos sin garantía, circunstancia que debe ser informada y aceptada por escrito claramente por el consumidor.\"],\"conditions\":[\"debe ser informada y aceptada por escrito claramente por el consumidor.\"],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"},{\"sentence\":\"F2\",\"evidence\":[\"En caso contrario se entenderá que el producto tiene garantía de tres (3) meses.\"],\"conditions\":[\"En caso contrario\"],\"omitted\":[\"si no se cumple esa condición escrita\"],\"problem\":\"la frase añade la condición \\\"si no se cumple esa condición escrita\\\" que no aparece en el texto\",\"support\":\"partly\"}]}",
+   "prompt_tokens": 1057,
+   "completion_tokens": 558,
+   "latency_ms": 880,
+   "asked_on": "2027-01-01"
+  }
+ }
+}

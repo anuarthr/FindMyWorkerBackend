@@ -180,6 +180,7 @@ class ReportTests(SimpleTestCase):
         })
         strict = figures['answers']['partly or no']
         self.assertEqual(strict, {'shown': {'good': 10, 'bad': 0}, 'stopped': {'good': 0, 'bad': 5}})
+        self.assertEqual(figures['answers']['nothing'], {'shown': {'good': 10, 'bad': 5}, 'stopped': {'good': 0, 'bad': 0}})
         self.assertGreater(figures['answers']['no']['shown']['bad'], 0)  # si solo para el «no», pasa lo que está en parte
         self.assertEqual((figures['model'], figures['unusable'], figures['capacity']['tokens']['median']), ('uno', {}, 1000))
 
@@ -188,6 +189,16 @@ class ReportTests(SimpleTestCase):
         self.assertEqual((figures['sentences']['found']['hits'], figures['sentences']['accused']['hits']), (0, 0))
         self.assertEqual(figures['sentences']['kappa'], 0)
         self.assertEqual(figures['answers']['partly or no']['stopped'], {'good': 0, 'bad': 0})
+
+    def test_against_counting_words_in_the_same_sentences(self):
+        """Contar palabras encuentra 21 de 27 y acusa a 15 de 44: lo que solo acierta uno de los dos, y si es azar"""
+        for say, found, accused in (
+            (lambda mark: (mark, True), (6, 0, 0.031), (15, 0, 0)),
+            (lambda mark: ('yes', True), (0, 21, 0), (15, 0, 0)),
+            (lambda mark: ('no', True), (6, 0, 0.031), (0, 29, 0)),
+        ):
+            against = report('dev', self.recorded(say))['against no model']
+            self.assertEqual([tuple(one.values()) for one in against.values()], [found, accused])
 
     def test_a_yes_without_evidence_counts_as_a_no(self):
         figures = report('dev', self.recorded(lambda mark: ('yes', mark == 'yes')))
