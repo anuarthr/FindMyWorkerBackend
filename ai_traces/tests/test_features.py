@@ -33,7 +33,7 @@ MODEL = {
     'LLM_PROVIDER': 'openai', 'LLM_API_KEY': 'clave-falsa', 'LLM_BASE_URL': 'https://llm.invalid/v1',
     'LLM_MODEL': 'un-modelo', 'LLM_FALLBACKS': [], 'LLM_ROUTING': 'priority', 'LLM_DAILY_REQUEST_LIMIT': 90,
     'LLM_DAILY_TOKEN_QUOTA': 200_000, 'HIRING_AGENT_DAILY_REQUEST_LIMIT': 40, 'HIRING_AGENT_DAILY_TURNS_PER_PERSON': 8,
-    'KNOWLEDGE_ANSWERS': True, 'KNOWLEDGE_DAILY_REQUEST_LIMIT': 40,
+    'KNOWLEDGE_ANSWERS': True, 'KNOWLEDGE_REVIEW': False, 'KNOWLEDGE_DAILY_REQUEST_LIMIT': 40,
 }
 # In everything a person, a worker, the model or an error writes in these tests, and in nothing else.
 MARK = 'Rosalba'

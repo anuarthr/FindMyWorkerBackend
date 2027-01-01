@@ -78,6 +78,7 @@ PASSAGES = 'findmyworker.knowledge.passages'  # the ones the search gave, best f
 CITED = 'findmyworker.knowledge.cited'  # the ones the answer rests on
 ENOUGH = 'findmyworker.knowledge.enough'  # the search alone would have shown them
 MODE = 'findmyworker.knowledge.mode'  # words or hybrid
+VERDICTS = 'findmyworker.knowledge.verdicts'  # what the reviewer says of each sentence: yes, partly or no
 
 # agreements. What a chat says is not here: only about which topics, and how much of it was read.
 MESSAGES_READ = 'findmyworker.agreements.messages_read'
@@ -126,7 +127,7 @@ KINDS = {
     ), _number),
     **dict.fromkeys((AGENT_ROOT, IN_SCOPE, ASKS, NOTICE, ENOUGH), _flag),
     **dict.fromkeys((
-        FINISH_REASONS, STATES, TRADES, MEETS, PASSAGES, CITED, AGREED, PROPOSED, LEFT_OUT,
+        FINISH_REASONS, STATES, TRADES, MEETS, PASSAGES, CITED, VERDICTS, AGREED, PROPOSED, LEFT_OUT,
     ), _several(_code)),
     WORKERS: _several(_number),
     REASONS_KEPT: _several(_flag),

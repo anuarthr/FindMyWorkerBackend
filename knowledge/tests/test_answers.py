@@ -1,6 +1,7 @@
 """
 /api/knowledge/answer/ contra PostgreSQL: qué recibe la web en cada caso y qué gasta. El modelo
-es de mentira: contesta lo que diga cada prueba.
+es de mentira: contesta lo que diga cada prueba. La revisión de otro modelo está apagada aquí:
+tiene sus pruebas en test_reviewed_answers.py.
 """
 import json
 from datetime import timedelta
@@ -16,7 +17,7 @@ from ai_gateway.client import ProviderError, Reply
 from ai_gateway.models import ModelCall
 from ai_gateway.routes import KNOWLEDGE_MODEL
 from knowledge.answers import answer
-from knowledge.eval.answers import RETRIEVED_FILE, read_json
+from knowledge.eval.answers import ANSWER_SPLITS, read_json, retrieved_file
 from knowledge.loading import load_corpus
 from knowledge.management.commands.evaluate_answers import retrieved_now
 from knowledge.throttles import KnowledgeAnswerThrottle
@@ -27,7 +28,7 @@ GUARANTEE = '¿Cuánto dura la garantía de una reparación?'
 # La búsqueda sola no llega a su mínimo (q31 de dev), y sus pasajes sí la contestan.
 BELOW_THE_MINIMUM = 'si me arrepiento de la compra, ¿en cuánto me tienen que devolver la plata?'
 ON = {
-    'KNOWLEDGE_ANSWERS': True, 'KNOWLEDGE_DAILY_REQUEST_LIMIT': 40,
+    'KNOWLEDGE_ANSWERS': True, 'KNOWLEDGE_REVIEW': False, 'KNOWLEDGE_DAILY_REQUEST_LIMIT': 40,
     'LLM_API_KEY': 'clave-de-prueba', 'LLM_BASE_URL': 'https://api.groq.com/openai/v1',
     'CLOUDFLARE_ACCOUNT_ID': '', 'CLOUDFLARE_API_TOKEN': '',
 }
@@ -63,8 +64,8 @@ class AnswerTests(TestCase):
     def test_a_written_answer(self):
         body = self.ask()
 
-        self.assertEqual(list(body), ['status', 'sentences', 'passages', 'notice'])
-        self.assertEqual(body['status'], 'written')
+        self.assertEqual(list(body), ['status', 'sentences', 'review', 'passages', 'notice'])
+        self.assertEqual((body['status'], body['review']), ('written', None))
         self.assertEqual(
             body['sentences'], [{'text': 'La reparación tiene garantía.', 'passages': [body['passages'][0]['key']]}],
         )
@@ -221,7 +222,10 @@ class AnswerTests(TestCase):
 class RetrievedTests(TestCase):
     def test_the_recorded_passages_are_the_ones_of_the_search(self):
         """Las respuestas grabadas leyeron lo que la búsqueda da hoy; si cambia, hay que grabarlas otra vez"""
-        now = retrieved_now()
-        self.assertEqual(
-            now, read_json(RETRIEVED_FILE), f'Write it again with evaluate_answers --retrieved:\n{json.dumps(now)}',
-        )
+        for split in ANSWER_SPLITS:
+            now = retrieved_now(split)
+            with self.subTest(split=split):
+                self.assertEqual(
+                    now, read_json(retrieved_file(split)),
+                    f'Write it again with evaluate_answers --retrieved --split {split}:\n{json.dumps(now)}',
+                )

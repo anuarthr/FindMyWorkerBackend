@@ -59,6 +59,8 @@ def recorded():
     search = load('users/search_eval/vectors_baseline.json')['ndcg@5']['test']
     passages = load('knowledge/eval/baseline.json')['test']
     written = load('knowledge/eval/answers-baseline.json')['policies']['model']
+    review = load('knowledge/eval/review-baseline.json')['test']
+    reviewer, words = review['sentences'], review['without a model']
     chats = load('agreements/eval/baseline-test.json')
     read_by_rules, read_by_model = (chats['readers'][name]['agreed'] for name in ('rules', 'model'))
     trades, trade_texts = load('intake/classifier/baseline.json')['macro_f1'], load_evaluation('test')
@@ -110,6 +112,10 @@ def recorded():
         'A trained trade classifier': [f"{trades['test']:.3f}", len(trade_texts), f"{trade_rules['macro_f1']:.3f}"],
         'A trained reader of reviews': [
             f"{reviews['modelo']:.3f}", len(load_reviews('test')), f"{reviews['reglas']:.3f}",
+        ],
+        'A second model that checks the written answers': [
+            reviewer['found']['of'] + reviewer['accused']['of'], reviewer['found']['hits'], reviewer['found']['of'],
+            reviewer['accused']['hits'], reviewer['accused']['of'], words['found']['hits'], words['accused']['hits'],
         ],
     }
 

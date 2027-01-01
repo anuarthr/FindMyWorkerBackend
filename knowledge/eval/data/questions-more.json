@@ -1,0 +1,248 @@
+{
+ "note": "More questions with an answer, written by Claude on 2026-12-30 only to have more written answers to read (review.py). The search is not measured with them.",
+ "questions": [
+  {
+   "id": "r01",
+   "split": "more",
+   "text": "¿Cómo encuentro electricistas que cobren menos de cierta tarifa?",
+   "relevant": {
+    "findmyworker/buscar#1": 2
+   }
+  },
+  {
+   "id": "r02",
+   "split": "more",
+   "text": "el enlace para cambiar la clave me dice que ya no sirve, ¿por qué?",
+   "relevant": {
+    "findmyworker/contrasena#1": 2
+   }
+  },
+  {
+   "id": "r03",
+   "split": "more",
+   "text": "estoy probando con la cuenta de demostración, ¿le puedo cambiar la contraseña?",
+   "relevant": {
+    "findmyworker/contrasena#2": 2
+   }
+  },
+  {
+   "id": "r04",
+   "split": "more",
+   "text": "¿La aplicación escoge al trabajador por mí cuando cuento qué se dañó?",
+   "relevant": {
+    "findmyworker/cuentame-que-pasa#1": 2
+   }
+  },
+  {
+   "id": "r05",
+   "split": "more",
+   "text": "¿Puedo tener una cuenta de cliente y otra de trabajador con el mismo correo?",
+   "relevant": {
+    "findmyworker/cuentas#1": 2
+   }
+  },
+  {
+   "id": "r06",
+   "split": "more",
+   "text": "¿Cuándo se considera que una orden está en curso?",
+   "relevant": {
+    "findmyworker/estados#1": 2
+   }
+  },
+  {
+   "id": "r07",
+   "split": "more",
+   "text": "no me deja marcar el trabajo como terminado, ¿qué falta?",
+   "relevant": {
+    "findmyworker/estados#2": 2
+   }
+  },
+  {
+   "id": "r08",
+   "split": "more",
+   "text": "¿Puedo registrar hoy las horas que voy a trabajar mañana?",
+   "relevant": {
+    "findmyworker/horas#1": 2
+   }
+  },
+  {
+   "id": "r09",
+   "split": "more",
+   "text": "aprobé unas horas por error, ¿lo puedo deshacer?",
+   "relevant": {
+    "findmyworker/horas#2": 2
+   }
+  },
+  {
+   "id": "r10",
+   "split": "more",
+   "text": "Soy jardinero, ¿puedo ofrecer mi trabajo en la aplicación?",
+   "relevant": {
+    "findmyworker/perfil-trabajador#1": 2
+   }
+  },
+  {
+   "id": "r11",
+   "split": "more",
+   "text": "¿Quién puede ver las fotos que subo de mis trabajos?",
+   "relevant": {
+    "findmyworker/portafolio#1": 2
+   }
+  },
+  {
+   "id": "r12",
+   "split": "more",
+   "text": "¿Me pueden poner dos reseñas por el mismo trabajo?",
+   "relevant": {
+    "findmyworker/resenas#1": 2
+   }
+  },
+  {
+   "id": "r13",
+   "split": "more",
+   "text": "¿Le puedo mandar una solicitud a alguien que no está verificado?",
+   "relevant": {
+    "findmyworker/verificacion#2": 2,
+    "findmyworker/solicitud#1": 2
+   }
+  },
+  {
+   "id": "r14",
+   "split": "more",
+   "text": "¿Quién puede leer lo que le escribo al plomero en el chat?",
+   "relevant": {
+    "findmyworker/mensajes#1": 2
+   }
+  },
+  {
+   "id": "r15",
+   "split": "more",
+   "text": "el anuncio prometía instalación gratis y ahora me la quieren cobrar",
+   "relevant": {
+    "ley-1480/articulo-29#1": 2,
+    "ley-1480/articulo-30#1": 2
+   }
+  },
+  {
+   "id": "r16",
+   "split": "more",
+   "text": "¿Qué pasa con la garantía si me cambian la nevera por otra?",
+   "relevant": {
+    "ley-1480/articulo-09#1": 2
+   }
+  },
+  {
+   "id": "r17",
+   "split": "more",
+   "text": "la lavadora está en el taller por garantía, ¿ese tiempo me lo descuentan?",
+   "relevant": {
+    "ley-1480/articulo-09#1": 2
+   }
+  },
+  {
+   "id": "r18",
+   "split": "more",
+   "text": "¿La tienda me puede decir que le reclame solo a la fábrica?",
+   "relevant": {
+    "ley-1480/articulo-10#1": 2
+   }
+  },
+  {
+   "id": "r19",
+   "split": "more",
+   "text": "ya me repararon el equipo y volvió a fallar, ¿puedo pedir que me devuelvan la plata?",
+   "relevant": {
+    "ley-1480/articulo-11#1": 2
+   }
+  },
+  {
+   "id": "r20",
+   "split": "more",
+   "text": "¿Me pueden cobrar el transporte del aparato que llevo por garantía?",
+   "relevant": {
+    "ley-1480/articulo-11#1": 2
+   }
+  },
+  {
+   "id": "r21",
+   "split": "more",
+   "text": "¿Tienen que tener repuestos aunque ya se haya vencido la garantía?",
+   "relevant": {
+    "ley-1480/articulo-11#3": 2
+   }
+  },
+  {
+   "id": "r22",
+   "split": "more",
+   "text": "¿Me pueden cobrar una garantía extendida sin preguntarme?",
+   "relevant": {
+    "ley-1480/articulo-13#1": 2
+   }
+  },
+  {
+   "id": "r23",
+   "split": "more",
+   "text": "dicen que se dañó por mal uso y no me quieren responder por la garantía",
+   "relevant": {
+    "ley-1480/articulo-16#1": 2
+   }
+  },
+  {
+   "id": "r24",
+   "split": "more",
+   "text": "nunca me dieron el manual en español, ¿eso importa para la garantía?",
+   "relevant": {
+    "ley-1480/articulo-16#1": 2,
+    "ley-1480/articulo-23#1": 2
+   }
+  },
+  {
+   "id": "r25",
+   "split": "more",
+   "text": "¿El precio que me muestran tiene que estar en pesos y con impuestos?",
+   "relevant": {
+    "ley-1480/articulo-26#1": 2
+   }
+  },
+  {
+   "id": "r26",
+   "split": "more",
+   "text": "el contrato se renueva solo cada año y no me deja salirme, ¿eso se puede?",
+   "relevant": {
+    "ley-1480/articulo-43#1": 2
+   }
+  },
+  {
+   "id": "r27",
+   "split": "more",
+   "text": "¿Puedo devolver un mueble que mandé a hacer a la medida?",
+   "relevant": {
+    "ley-1480/articulo-47#2": 2
+   }
+  },
+  {
+   "id": "r28",
+   "split": "more",
+   "text": "¿Quién paga el envío de vuelta si me arrepiento de la compra?",
+   "relevant": {
+    "ley-1480/articulo-47#1": 2
+   }
+  },
+  {
+   "id": "r29",
+   "split": "more",
+   "text": "quiero parar un cobro que me sacan cada mes por débito automático",
+   "relevant": {
+    "ley-1480/articulo-51#3": 2
+   }
+  },
+  {
+   "id": "r30",
+   "split": "more",
+   "text": "compré un carro usado y me hicieron firmar que iba sin garantía, ¿eso vale?",
+   "relevant": {
+    "ley-1480/articulo-08#2": 2
+   }
+  }
+ ]
+}

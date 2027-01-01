@@ -5,7 +5,7 @@ Una persona pregunta «¿cuánto dura la garantía de una reparación?» y recib
 Es un RAG (buscar en fuentes antes de contestar) en dos etapas, cada una con su ruta:
 
 1. **Los pasajes** (`POST /api/knowledge/`): busca y copia. Ningún modelo redacta, así que no puede inventar una frase. Sí puede traer un pasaje que no contesta, o contestar cuando debía callar.
-2. **La respuesta redactada** (`POST /api/knowledge/answer/`): un modelo escribe unas pocas frases con esos pasajes y cita de dónde sale cada una. El código comprueba las citas y las cifras antes de enseñarla. Está apagada por defecto y puede equivocarse: ver «La respuesta redactada».
+2. **La respuesta redactada** (`POST /api/knowledge/answer/`): un modelo escribe unas pocas frases con esos pasajes y cita de dónde sale cada una. Antes de enseñarla, el código comprueba las citas y las cifras, y otro modelo lee cada frase junto a lo que cita. Está apagada por defecto y puede equivocarse: ver «La respuesta redactada».
 
 Es información general y no asesoría legal, y cada respuesta lo dice.
 
@@ -147,6 +147,7 @@ Los enlaces de los textos de FindMyWorker llevan al fichero en la rama `master` 
 {
   "status": "written",
   "sentences": [{"text": "...", "passages": ["ley-1480/articulo-08#3"]}],
+  "review": "passed",
   "passages": [{"key": "ley-1480/articulo-08#3", "text": "..."}],
   "notice": "..."
 }
@@ -154,9 +155,11 @@ Los enlaces de los textos de FindMyWorker llevan al fichero en la rama `master` 
 
 | `status` | Cuándo | `sentences` | `passages`, con la forma de `/api/knowledge/` |
 |---|---|---|---|
-| `written` | el modelo contestó y su respuesta pasó las comprobaciones | sí | los que leyó, hasta 5 |
+| `written` | el modelo contestó, y su respuesta pasó las comprobaciones y la revisión | sí | los que leyó, hasta 5 |
 | `not_in_sources` | leyó los pasajes y no contestan, o no hay ninguno | no | los que leyó |
-| `unavailable` | apagada, sin clave, sin cuota, con un fallo del modelo o con una respuesta que no pasó las comprobaciones | no | los que enseña la búsqueda sola, que pueden ser ninguno |
+| `unavailable` | apagada, sin clave, sin cuota, con un fallo de uno de los modelos, o con una respuesta que no pasó las comprobaciones o la revisión | no | los que enseña la búsqueda sola, que pueden ser ninguno |
+
+`review` dice qué opinó el modelo que revisa: `passed` llega con `written`, y `failed` con `unavailable`. Es `null` si no leyó nada, porque no había qué leer, porque falló o porque la revisión está apagada.
 
 `GET /api/knowledge/answer/` da `{"available": true}` si está encendida y con clave. Una cuota gastada no la cambia, porque vuelve sola. La web lo pregunta al abrir la página, para avisar antes de que la pregunta va a un modelo.
 
@@ -164,16 +167,20 @@ Los enlaces de los textos de FindMyWorker llevan al fichero en la rama `master` 
 
 ```
 pregunta ─> los 5 mejores pasajes ─> ¿ya se contestó esta semana? ─ sí ─> la misma respuesta
-                                              └─ no ─> espera si falta sitio en el minuto ─> modelo ─> comprobaciones ─> respuesta
+                                              └─ no ─> modelo que escribe ─> comprobaciones ─> modelo que revisa ─> respuesta
 ```
+
+Antes de preguntar a cada modelo, la pregunta espera si falta sitio en el minuto.
 
 | Pieza | Dónde |
 |---|---|
 | Quién contesta qué, la caché y la espera | `knowledge/answers.py` |
 | Las instrucciones, el esquema y las comprobaciones | `knowledge/writing.py` |
 | Comparar cifras, plazos y artículos | `knowledge/figures.py` |
-| El modelo, `gpt-oss-120b` de Groq, y su cupo | `ai_gateway/routes.py`, ruta `knowledge` |
+| Quien revisa: sus instrucciones, su esquema y qué detiene una respuesta | `knowledge/review.py` |
+| Los modelos de Groq y su cupo: `gpt-oss-120b` escribe y `gpt-oss-20b` revisa | `ai_gateway/routes.py`, rutas `knowledge` y `knowledge_review` |
 | Respuestas grabadas, lectura y medición | `knowledge/eval/answers.py`, `evaluate_answers` |
+| Lo mismo, de la revisión | `knowledge/eval/review.py`, `evaluate_review` |
 
 La pregunta y los pasajes van entre etiquetas que su texto no puede cerrar, y las instrucciones dicen que son datos. El modelo contesta con un esquema fijo: si los pasajes contestan la pregunta y, si es así, de 1 a 4 frases, cada una con los números de los pasajes que cita.
 
@@ -185,7 +192,7 @@ La pregunta y los pasajes van entre etiquetas que su texto no puede cerrar, y la
 
 **Si una frase falla, se descarta la respuesta entera** y llega `unavailable`. Quitar solo esa frase sería peor: puede ser la excepción que cambia lo que dicen las demás, y nadie sabría que falta.
 
-**Lo que no puede comprobar** es el sentido. Una frase sin cifras que diga lo contrario que su pasaje, o que se salte una condición, pasa. Por eso se ha leído cada una.
+**Lo que el código no puede comprobar** es el sentido. Una frase sin cifras que diga lo contrario que su pasaje, o que se salte una condición, pasa. La revisión lo intenta, y todavía ve poco: ver «Otro modelo la revisa».
 
 Se guarda en la caché durante una semana la respuesta con la huella (hash) de la petición, no la pregunta. Los fallos no se guardan.
 
@@ -212,6 +219,60 @@ En las que quedan a medias falta, por ejemplo, que para la devolución en 15 dí
 
 Ninguna de estas seis frases la paró el código: en todas las cifras eran correctas. Al revés, la única respuesta que descartó en la primera pasada estaba bien («sube la tarifa a mitad del trabajo» contaba como una cantidad). Ese fallo se corrigió, y las cifras de esta sección son con la corrección.
 
+**Con preguntas nuevas sale parecido.** El 2026-12-30 se le hicieron las 30 preguntas de test y otras 30 escritas ese día, y contestó 36. Claude leyó sus 50 frases el 2026-12-31: 39 están enteras en lo que citan (78 %), 10 en parte (20 %) y una no (2 %). Por respuesta, según su peor frase, son 27, 8 y 1.
+
+### Otro modelo la revisa
+
+Más o menos una de cada cuatro frases no está entera en lo que cita (6 de 23 y 11 de 50), y el código no tiene cómo verlo. Por eso, antes de enseñar una respuesta, `gpt-oss-20b` lee cada frase con los pasajes que cita, y solo con esos, y dice si dicen lo mismo (`yes`), solo una parte (`partly`) o no (`no`). **Si una frase no es `yes`, la respuesta no se enseña** y llegan los pasajes, como cuando no hay redacción.
+
+**Con frases nuevas no le gana a contar palabras.** Encuentra 4 de las 11 con algo mal, cuando al afinarlo encontraba 23 de 27. Las cifras están más abajo.
+
+- **No es el modelo que escribe.** Son de la misma familia, así que pueden equivocarse en lo mismo.
+- **Tiene que copiar del pasaje las palabras que sostienen la frase**, y el código las busca en él. Un `yes` con palabras que no están cuenta como `no`.
+- **Antes de decidir, escribe qué condiciones pone el pasaje y cuáles calla la frase.** El código no mira esas listas: están para que las busque, porque lo que más se le escapaba era una condición que faltaba.
+- **Si no se le puede preguntar, no se enseña nada.** Lo redactado se queda en la caché, así que al repetir la pregunta solo se gasta la revisión.
+
+Se mide con dos grupos de frases que no se mezclan:
+
+- **Para afinar, 71 frases:** las 23 de dev y 48 inventadas (`knowledge/eval/data/review-cases.json`), 21 de ellas con un error puesto a propósito: una condición que falta, lo contrario de lo que dice el texto, algo añadido o una cita equivocada. Con ellas se eligieron las instrucciones, el modelo y qué detiene una respuesta.
+- **Para medir, las 50 de las preguntas nuevas.** Claude las marcó con el revisor ya elegido y antes de preguntarle. A él se le preguntó una sola vez (2027-01-01).
+
+Con las de afinar (2026-12-31), frente a lo que marcó Claude:
+
+| | Encuentra las que tienen algo mal | Acusa a las que están bien | Acuerdo (kappa) |
+|---|---:|---:|---:|
+| **Las 71 frases** | 23 de 27 (85 %, de 68 a 94) | 5 de 44 (11 %, de 5 a 24) | 0,73 |
+| Solo las 23 que escribió el modelo | 4 de 6 (67 %, de 30 a 90) | 3 de 17 (18 %, de 6 a 41) | 0,47 |
+| Las 71, sin modelo: contar palabras en común | 21 de 27 (78 %, de 59 a 89) | 15 de 44 (34 %, de 22 a 49) | 0,41 |
+
+Entre paréntesis va el intervalo del 95 %. Kappa es 1 si coinciden siempre y 0 si coinciden lo que daría el azar. «Sin modelo» es dar por buena una frase si comparte al menos el 75 % de sus palabras con lo que cita, que es el corte que mejor sale con estas mismas frases.
+
+Se probaron tres versiones de las instrucciones. La primera encontraba 20 de las 27 y acusaba a 2: se le escapaban condiciones que faltaban, y la tercera caza más a cambio de acusar a tres más. Se prefirió así porque una acusación falsa solo cambia la respuesta por sus pasajes. `gpt-oss-120b`, con esa tercera versión, empata: 23 y 5.
+
+Con las 50 nuevas, todas escritas por el modelo y que nadie había mirado al elegirlo:
+
+| | Encuentra las que tienen algo mal | Acusa a las que están bien | Acuerdo (kappa) |
+|---|---:|---:|---:|
+| **El revisor** | 4 de 11 (36 %, de 15 a 65) | 8 de 39 (21 %, de 11 a 36) | 0,15 |
+| Sin modelo: contar palabras en común | 4 de 11 (36 %, de 15 a 65) | 10 de 39 (26 %, de 15 a 41) | 0,10 |
+
+**La cifra de afinar no se repitió.** Lo más probable es que aquellas frases fueran más fáciles: de las 27 con algo mal, 21 llevaban un error puesto a propósito, y de esas encontró 19. De las 6 que eran de un modelo encontró 4.
+
+**Lo que más se le escapa es de quién habla el pasaje.** De las 7 que dio por buenas, 5 dicen algo que está en el pasaje, pero de otra persona o de otro caso: le dicen al cliente que puede borrar unas horas que solo puede borrar el trabajador, o aplican a una causa la condición que la ley pone a otra.
+
+De las 8 que acusó sin que Claude viera nada mal, en 4 dice que falta una condición. Ahí puede tener razón él, y lo dirán las marcas de personas.
+
+**Por respuestas ayuda algo, o puede ser azar.** De las 36, 9 tienen alguna frase que no está entera en lo que cita (25 %). Con la revisión se enseñan 25, y 4 de ellas son de esas (16 %). A cambio, no se enseñan 6 de las 27 que estaban bien. Una diferencia así sale por azar una vez de cada diez (prueba exacta de Fisher, p = 0,10).
+
+**La revisión se queda, pero no basta para encender la redacción.** Se queda porque, cuando acusa sin razón, la persona recibe los pasajes y no un error. Estas 50 frases ya están vistas: para medir a otro revisor hacen falta otras.
+
+**Lo que no demuestra:**
+
+- **Las marcas son de Claude**, que también inventó las 48 frases. Faltan las de personas: `evaluate_review --page` escribe la página donde se marcan las 50 nuevas, sin decir qué contestó nadie.
+- **Son pocas frases.** Encontrar 4 de 11 cuadra con un revisor que encuentre el 15 % y con uno que encuentre el 65 %.
+- **No contesta siempre lo mismo.** Con la segunda versión, al preguntar dos veces por las mismas 27 frases cambió de `yes` a otra cosa, o al revés, en 5.
+- **Algunas llamadas fallan.** También con la segunda versión, 2 de 44 volvieron con un JSON que no valía. Con la elegida, ninguna de 67. Cuando pasa, no se enseña nada.
+
 ### Quién decide callar
 
 La búsqueda calla si ningún pasaje llega a su mínimo. Con un modelo que lee los pasajes hay otra opción: mandárselos siempre y que lo diga él. Las dos, con las mismas respuestas grabadas:
@@ -235,8 +296,7 @@ De las 5 preguntas con respuesta en las que el modelo calló, en ninguna había 
 
 ### Lo que estas cifras no demuestran
 
-- **Son las preguntas de dev**, las mismas que se miraron al escribir las instrucciones, las comprobaciones y esta decisión. Con preguntas nuevas lo normal es que salga peor.
-- **Test no se ha usado.** Ya se miró una vez, con la búsqueda, y ninguna cifra de esta sección es de test.
+- **Quién decide callar se eligió con las preguntas de dev**, las mismas que se miraron al escribir las instrucciones y las comprobaciones. De las nuevas solo se ha leído si la cita sostiene cada frase, no si el modelo debía callar.
 - **Claude escribió las preguntas y leyó las respuestas.** No las ha leído una persona ni un abogado.
 - **Callar en 10 de 10 no es callar siempre:** con 10 preguntas, el intervalo del 95 % va del 69 % al 100 %.
 - **Es una sola pasada.** El mismo modelo puede redactar distinto la próxima vez.
@@ -259,12 +319,18 @@ La cuota gratuita de Groq es **de toda la aplicación, no de cada persona**. Med
 
 El modelo tardó 0,5 segundos de mediana y 0,8 como máximo, medido desde un equipo local y no desde Render.
 
+**La revisión gasta otra llamada**, a `gpt-oss-20b`, que tiene su propia cuota y es también el modelo de «Cuéntame qué pasa» y del asistente. Medido con las 31 llamadas de afinar (2026-12-31), gasta 1.669 tokens de mediana y 2.650 como máximo, y tarda 1 segundo de mediana y 1,7 como máximo.
+
+- **Por minuto, casi siempre 2.** Con las llamadas en fila, desde cada una de las 31, entra 1 en 3 casos, entran 2 en 22 y 3 en 6. Es menos que lo que cabe al escribir, así que manda la revisión.
+- **Por día, 40 como máximo**, con el mismo tope: si ese modelo ya lleva 40 llamadas, de cualquiera, la ayuda enseña solo los pasajes.
+- Si falta sitio en el minuto espera hasta 10 segundos. Escribir y revisar, con las dos esperas y los dos modelos tan lentos como se les permite, son 54 segundos: menos de los 60 que espera la web.
+
 ### Encender la redacción
 
 1. En Render, `LLM_API_KEY` con la clave de Groq y `LLM_BASE_URL` en su dirección. Son las mismas de «Cuéntame qué pasa».
-2. `KNOWLEDGE_ANSWERS=True`. Opcional: `KNOWLEDGE_DAILY_REQUEST_LIMIT`, 40 si no se pone; por encima de 90 no cambia nada.
+2. `KNOWLEDGE_ANSWERS=True`. Opcional: `KNOWLEDGE_DAILY_REQUEST_LIMIT`, 40 si no se pone; por encima de 90 no cambia nada. La revisión va encendida, aunque deja pasar más de la mitad de las frases con algo mal; con `KNOWLEDGE_REVIEW=False` las respuestas se enseñan sin ella.
 3. Con sesión, `GET /api/knowledge/answer/` tiene que dar `{"available": true}`.
-4. Lo que gasta y lo que falla sale en el panel de la pasarela, ruta `knowledge`.
+4. Lo que gasta y lo que falla sale en el panel de la pasarela, rutas `knowledge` y `knowledge_review`.
 
 Para apagarla, `KNOWLEDGE_ANSWERS=False`. La búsqueda sigue igual.
 
@@ -278,7 +344,20 @@ python manage.py evaluate_answers --retrieved  # lo que da la búsqueda para cad
 python manage.py evaluate_answers --ask        # pregunta lo que falte; gasta cuota de Groq
 ```
 
-Las pruebas repiten la primera en la CI. Si cambian las instrucciones, un texto de `corpus/` o lo que da la búsqueda, las respuestas grabadas ya no valen y lo dicen: hay que pedir otras y leerlas otra vez.
+Las pruebas repiten la primera en la CI. Si cambian las instrucciones, un texto de `corpus/` o lo que da la búsqueda, las respuestas grabadas ya no valen y lo dicen: hay que pedir otras y leerlas otra vez. Con `--split test` y `--split more`, las otras dos hacen lo mismo con las 60 preguntas nuevas.
+
+La revisión se mide igual:
+
+```bash
+python manage.py evaluate_review                       # las cifras de dev, con lo grabado
+python manage.py evaluate_review --split test          # las de las frases nuevas
+python manage.py evaluate_review --page pagina.html    # la página donde una persona marca las frases nuevas
+python manage.py evaluate_review --marks marcas.txt --person 1    # guarda sus marcas, sin su nombre ni sus comentarios
+python manage.py evaluate_review --split test --readers people    # las cifras contra lo que marcaron, y cuánto coinciden entre ellas
+python manage.py evaluate_review --ask                 # pregunta al revisor lo que falte; gasta cuota de Groq
+```
+
+Para afinar al revisor se usa dev. Las frases de test dan una cifra limpia una sola vez: si se cambia el revisor después de verla, hacen falta respuestas a preguntas nuevas.
 
 ## Encender los vectores
 

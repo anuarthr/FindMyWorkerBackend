@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>¿Lo dice el texto?</title>
+<meta name="claude:search" content="Página para marcar frases: muestra una frase escrita por una inteligencia artificial junto al texto que cita, y la persona marca si el texto la dice entera, en parte o no. Guarda las marcas y deja copiarlas. Es una herramienta de anotación o etiquetado, con tonos terracota sobre fondo claro.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{color-scheme:light dark;--fondo:light-dark(#F7F2ED,#1E1713);--hoja:light-dark(#FFFFFF,#2A211C);--tinta:light-dark(#4A3B32,#F3EBE3);--suave:light-dark(#6B5D54,#C9BAAE);--linea:light-dark(#E3D9CF,#463930);--borde:light-dark(#9C8C81,#8F7E72);--marca:#C04A3E;--marca-texto:light-dark(#A63D33,#F2A08C);--elegida:light-dark(#FBE9E5,#46251F)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--fondo);color:var(--tinta);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+h1,h2{line-height:1.1;text-wrap:balance;margin:0}
+p{margin:0}
+.ancho{max-width:1080px;margin:0 auto;padding:0 16px}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:48px;border-radius:10px;border:1px solid var(--borde);background:var(--hoja);padding:0 18px;font-weight:600}
+button:disabled{opacity:.5;cursor:default}
+button.principal{background:var(--marca);border-color:var(--marca);color:#fff}
+input[type=text],textarea{width:100%;padding:11px 12px;border:1px solid var(--borde);border-radius:10px;background:var(--hoja)}
+:focus-visible{outline:3px solid var(--marca-texto);outline-offset:2px}
+h1:focus,h2:focus{outline:0}
+.hoja{background:var(--hoja);border:1px solid var(--linea);border-radius:12px;padding:18px}
+
+.portada{background:var(--marca);color:#fff;padding:40px 0 104px}
+.portada h1{font-size:clamp(34px,7vw,52px)}
+.portada p{max-width:60ch;margin-top:14px;font-size:18px}
+#inicio .cuerpo{margin-top:-68px;padding-bottom:48px;display:grid;gap:28px}
+#inicio h2{font-size:22px}
+.ejemplo{display:grid;gap:14px}
+.ejemplo q{quotes:"«" "»";font-size:18px}
+.ejemplo ul{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.ejemplo li{border-top:1px solid var(--linea);padding-top:12px;display:grid;gap:2px;align-content:start}
+.ejemplo b{color:var(--marca-texto)}
+.reglas{margin:12px 0 0;padding-left:20px;display:grid;gap:8px;max-width:68ch}
+#entrar{display:grid;gap:10px;max-width:560px}
+#entrar label{font-weight:600}
+.nota{color:var(--suave);font-size:14px}
+.tandas{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}
+
+.barra{background:var(--marca);color:#fff;padding:10px 0}
+.barra .ancho{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center}
+.barra button{min-height:44px;background:transparent;border-color:rgb(255 255 255/.7);color:#fff}
+.barra p{font-weight:600}
+.barra .estado{font-weight:400;font-size:14px}
+.avance{grid-column:1/-1;height:6px;border-radius:3px;background:rgb(255 255 255/.3)}
+.avance i{display:block;height:100%;border-radius:3px;background:#fff}
+.mesa{display:grid;gap:16px;padding-top:18px;padding-bottom:40px}
+.contexto{display:grid;gap:6px}
+.frase{font-size:clamp(20px,4.6vw,25px);line-height:1.35;font-weight:600;quotes:"«" "»"}
+.frase::before{content:"«"}.frase::after{content:"»"}
+.frase.fija{position:sticky;top:0;z-index:1;margin:-6px -16px;padding:10px 16px;background:var(--fondo);border-bottom:1px solid var(--linea)}
+.texto h2{font-size:15px;line-height:1.4;margin-bottom:10px;color:var(--marca-texto)}
+.texto+.texto{margin-top:16px;border-top:1px solid var(--linea);padding-top:16px}
+.texto p{white-space:pre-line;font-size:17px;line-height:1.6;max-width:70ch}
+fieldset{border:0;margin:0;padding:0;display:grid;gap:10px}
+legend{font-weight:600;font-size:18px;padding:0;margin-bottom:10px}
+.opcion{display:grid;grid-template-columns:22px 1fr;gap:2px 12px;align-items:center;border:1px solid var(--borde);border-radius:10px;background:var(--hoja);padding:11px 14px;cursor:pointer}
+.opcion:has(:checked){border-color:var(--marca-texto);background:var(--elegida);box-shadow:inset 0 0 0 1px var(--marca-texto)}
+.opcion:has(:focus-visible){outline:3px solid var(--marca-texto);outline-offset:2px}
+.opcion input{width:20px;height:20px;margin:0;accent-color:var(--marca);outline:0;grid-row:span 2}
+.opcion b{font-size:17px}
+.opcion span{grid-column:2;color:var(--suave);font-size:14px;line-height:1.4}
+.falta{display:grid;gap:6px;margin-top:12px}
+.pasos{display:grid;grid-template-columns:auto 1fr;gap:10px;margin-top:14px}
+@media(min-width:860px){
+  .mesa{grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:24px;align-items:start;padding-top:28px}
+  .mesa{grid-template-rows:auto auto 1fr}
+  .contexto{grid-area:1/1}.frase{grid-area:2/1}.marcas{grid-area:3/1}.textos{grid-area:1/2/span 3}
+  .portada{padding:56px 0 120px}
+  .ejemplo ul{grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+}
+#fin .cuerpo{margin-top:-68px;padding-bottom:48px;display:grid;gap:16px}
+#fin .hoja{display:grid;gap:12px;justify-items:start}
+#fin textarea{font-size:14px}
+@media(prefers-reduced-motion:no-preference){.avance i{transition:width .2s}}
+</style>
+</head>
+<body>
+
+<section id="inicio">
+  <header class="portada"><div class="ancho">
+    <h1 tabindex="-1">¿Lo dice el texto?</h1>
+    <p>Una inteligencia artificial contestó preguntas usando dos fuentes: la ayuda de FindMyWorker, una aplicación para contratar oficios de la casa, y la ley colombiana del consumidor. Cada frase cita el texto del que salió. Lee los dos y marca si el texto dice lo que dice la frase.</p>
+  </div></header>
+  <div class="ancho cuerpo">
+    <div class="hoja ejemplo">
+      <h2>Así se decide</h2>
+      <p>Imagina que el texto dice: <q>La piscina abre de martes a domingo. Los menores de 10 años entran con un adulto.</q></p>
+      <ul>
+        <li><q>La piscina abre los domingos.</q><p><b>Sí, todo.</b> El texto lo dice.</p></li>
+        <li><q>Los niños de 8 años pueden entrar.</q><p><b>En parte.</b> Falta la condición: con un adulto.</p></li>
+        <li><q>Entrar a la piscina es gratis.</q><p><b>No.</b> El texto no habla de precios, aunque sea verdad.</p></li>
+      </ul>
+    </div>
+    <div>
+      <h2>Tres reglas</h2>
+      <ul class="reglas">
+        <li>Cuenta solo lo que está en el texto, no lo que sepas del tema.</li>
+        <li>Con otras palabras también vale, y lo que se deduce sin añadir nada: si abre de martes a domingo, los lunes cierra.</li>
+        <li>Si dudas, piensa en alguien que solo lee la frase: ¿se llevaría una idea equivocada? Entonces no es «Sí, todo».</li>
+      </ul>
+    </div>
+    <form id="entrar">
+      <label for="alias">Tu nombre o un apodo</label>
+      <input type="text" id="alias" maxlength="40" autocomplete="off" required>
+      <p class="nota">Solo separa tus marcas de las de otra persona. El proyecto es público, y ahí salen como «persona 1» o «persona 2», sin tu nombre ni tus comentarios.</p>
+      <div class="tandas" id="tandas"></div>
+      <p class="nota" id="duracion"></p>
+    </form>
+  </div>
+</section>
+
+<section id="marcar" hidden>
+  <div class="barra"><div class="ancho">
+    <button type="button" id="salir">Inicio</button>
+    <p id="cuenta" aria-live="polite"></p>
+    <p class="estado" id="estado" role="status"></p>
+    <div class="avance"><i id="avance"></i></div>
+  </div></div>
+  <div class="ancho mesa">
+    <div class="contexto">
+      <p class="nota" id="pregunta"></p>
+      <p class="nota" id="antes"></p>
+    </div>
+    <h2 class="frase" id="frase" tabindex="-1"></h2>
+    <article class="hoja textos" id="textos" aria-label="Texto que cita"></article>
+    <form class="marcas" id="marcas">
+      <fieldset>
+        <legend>¿El texto dice lo que dice la frase?</legend>
+        <label class="opcion"><input type="radio" name="marca" value="yes" id="m1"><b>Sí, todo</b><span>El texto dice todo lo que dice la frase.</span></label>
+        <label class="opcion"><input type="radio" name="marca" value="partly" id="m2"><b>En parte</b><span>Falta una condición, o el texto dice algo parecido pero no igual.</span></label>
+        <label class="opcion"><input type="radio" name="marca" value="no" id="m3"><b>No</b><span>Lo principal de la frase no está en el texto.</span></label>
+        <label class="opcion"><input type="radio" name="marca" value="unsure" id="m4"><b>No lo tengo claro</b><span>No entiendo el texto o no sabría decidir.</span></label>
+      </fieldset>
+      <div class="falta" id="falta" hidden>
+        <label for="nota">¿Qué falta o qué cambia? (si quieres)</label>
+        <textarea id="nota" rows="2" maxlength="300"></textarea>
+      </div>
+      <div class="pasos">
+        <button type="button" id="atras">Anterior</button>
+        <button class="principal" id="siguiente" disabled>Siguiente</button>
+      </div>
+    </form>
+  </div>
+</section>
+
+<section id="fin" hidden>
+  <header class="portada"><div class="ancho">
+    <h1 tabindex="-1" id="fin-titulo"></h1>
+    <p id="fin-resumen"></p>
+  </div></header>
+  <div class="ancho cuerpo">
+    <div class="hoja">
+      <p id="fin-guardado"></p>
+      <button type="button" class="principal" id="copiar">Copiar mis respuestas</button>
+      <p class="nota" id="copiado" role="status"></p>
+      <textarea id="respuestas" rows="6" readonly hidden aria-label="Tus respuestas"></textarea>
+    </div>
+    <div class="tandas">
+      <button type="button" id="otra"></button>
+      <button type="button" id="repasar">Repasar mis marcas</button>
+    </div>
+  </div>
+</section>
+
+<script type="application/json" id="datos">__DATA__</script>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const TANDAS = JSON.parse($('datos').textContent);
+const NOMBRES = ['Primera tanda', 'Segunda tanda'];
+const DICHO = { yes: 'sí', partly: 'en parte', no: 'no', unsure: 'duda' };
+const LOCAL = 'marcas-de-frases';
+const TOPE = 300; // segundos: más es que la página se quedó abierta
+
+let estado = { alias: '', tanda: 0, lugar: 0, marcas: {} };
+let vista = 'inicio';
+let desde = Date.now();
+let nube = null; // el documento de esta persona, si la página puede guardarlo
+let guardando = false;
+let pendiente = false;
+
+const frases = () => TANDAS[estado.tanda];
+const hechas = (tanda) => TANDAS[tanda].filter((frase) => estado.marcas[frase.id]).length;
+const cuantas = (numero) => (numero === 1 ? '1 frase' : `${numero} frases`);
+
+/* Guardar: siempre en este navegador y, si se puede, también en la página */
+function juntar(otras) {
+  for (const [id, marca] of Object.entries(otras || {})) {
+    if (!(marca && DICHO[marca.s])) continue;
+    if (!estado.marcas[id] || (marca.at || 0) > (estado.marcas[id].at || 0)) estado.marcas[id] = marca;
+  }
+}
+
+async function guardar() {
+  try { localStorage.setItem(LOCAL, JSON.stringify(estado)); } catch { /* sin sitio donde guardar */ }
+  if (!nube) return;
+  if (guardando) { pendiente = true; return; }
+  guardando = true;
+  try {
+    await nube.set({ alias: estado.alias, marcas: estado.marcas, cuando: new Date().toISOString() });
+    $('estado').textContent = 'Guardado';
+  } catch {
+    nube = null;
+    $('estado').textContent = '';
+  }
+  guardando = false;
+  if (vista === 'fin') pintarFin();
+  if (pendiente) { pendiente = false; guardar(); }
+}
+
+async function conectar() {
+  const db = await window.claude?.use?.('db');
+  const user = await window.claude?.use?.('user');
+  const quien = db && user ? await user.id() : null;
+  if (!quien) return;
+  const documento = db.doc(`marcas/${quien}`);
+  try {
+    let guardado = await documento.get();
+    // Una copia sin confirmar puede no tener lo que se marcó en otro equipo, y guardar lo borraría
+    for (let vez = 0; guardado.metadata?.fromCache && vez < 5; vez++) {
+      await new Promise((seguir) => setTimeout(seguir, 1500));
+      guardado = await documento.get();
+    }
+    if (guardado.metadata?.fromCache) return;
+    if (guardado.exists) {
+      const datos = guardado.data();
+      juntar(datos.marcas);
+      estado.alias ||= datos.alias || '';
+    }
+    nube = documento;
+  } catch { return; }
+  if (Object.keys(estado.marcas).length) guardar();
+  pintar();
+}
+
+/* Pantallas */
+function ir(nueva) {
+  vista = nueva;
+  for (const id of ['inicio', 'marcar', 'fin']) $(id).hidden = id !== nueva;
+  pintar();
+  scrollTo(0, 0);
+  const titulo = nueva === 'marcar' ? $('frase') : $(nueva).querySelector('h1');
+  titulo.focus({ preventScroll: true });
+}
+
+function pintar() {
+  if (vista === 'inicio') pintarInicio();
+  if (vista === 'marcar') pintarFrase();
+  if (vista === 'fin') pintarFin();
+}
+
+function pintarInicio() {
+  if (document.activeElement !== $('alias')) $('alias').value = estado.alias;
+  $('tandas').replaceChildren(...TANDAS.map((lista, tanda) => {
+    const boton = document.createElement('button');
+    const van = hechas(tanda);
+    boton.value = tanda;
+    if (tanda === 0) boton.className = 'principal';
+    boton.textContent = `${TANDAS.length > 1 ? NOMBRES[tanda] : 'Empezar'}: ${van ? `${van} de ` : ''}${lista.length} frases`;
+    return boton;
+  }));
+  const minutos = Math.ceil(TANDAS[0].length * 0.75 / 5) * 5;
+  const cual = TANDAS.length > 1 ? ' Con la primera ya ayudas mucho; si haces las dos, la medida es más segura.' : '';
+  $('duracion').textContent = `Son unos ${minutos} minutos${TANDAS.length > 1 ? ' cada tanda' : ''}, y puedes parar cuando quieras: al volver sigue donde ibas.${cual}`;
+}
+
+function pintarFrase() {
+  const lista = frases();
+  const frase = lista[estado.lugar];
+  const marca = estado.marcas[frase.id];
+  $('cuenta').textContent = `Frase ${estado.lugar + 1} de ${lista.length}`;
+  $('avance').style.width = `${(hechas(estado.tanda) / lista.length) * 100}%`;
+  $('pregunta').textContent = `Le preguntaron: ${frase.question}`;
+  $('antes').hidden = !frase.before.length;
+  $('antes').textContent = `Antes, en la misma respuesta, dijo: ${frase.before.join(' ')}`;
+  $('frase').textContent = frase.text;
+  $('textos').replaceChildren(...frase.passages.map((pasaje) => {
+    const caja = document.createElement('div');
+    caja.className = 'texto';
+    const titulo = document.createElement('h2');
+    titulo.textContent = pasaje.heading;
+    const cuerpo = document.createElement('p');
+    cuerpo.textContent = pasaje.text;
+    caja.append(titulo, cuerpo);
+    return caja;
+  }));
+  for (const opcion of document.querySelectorAll('[name=marca]')) opcion.checked = marca?.s === opcion.value;
+  // En un teléfono la frase se queda arriba al bajar por el texto, si no le quita demasiado sitio
+  $('frase').classList.remove('fija');
+  $('frase').classList.toggle('fija', innerWidth < 860 && $('frase').offsetHeight < innerHeight * 0.4);
+  if (document.activeElement !== $('nota')) $('nota').value = marca?.n || '';
+  $('falta').hidden = !['partly', 'no'].includes(marca?.s);
+  $('atras').disabled = estado.lugar === 0;
+  $('siguiente').disabled = !marca;
+  $('siguiente').textContent = estado.lugar === lista.length - 1 ? 'Terminar' : 'Siguiente';
+}
+
+function pintarFin() {
+  const total = frases().length;
+  const van = hechas(estado.tanda);
+  const otra = TANDAS.length > 1 ? 1 - estado.tanda : null;
+  $('fin-titulo').textContent = van === total ? 'Terminaste. Gracias' : `Sin marcar: ${cuantas(total - van)}`;
+  $('fin-resumen').textContent = `Marcaste ${van} de las ${total} frases de esta tanda.`;
+  $('fin-guardado').textContent = nube
+    ? 'Tus marcas ya están guardadas: no tienes que mandar nada.'
+    : 'Falta un paso: copia tus respuestas y mándaselas a quien te pasó esta página, por WhatsApp o por correo.';
+  $('otra').hidden = otra === null || hechas(otra) === TANDAS[otra].length;
+  if (otra !== null) $('otra').textContent = `Seguir con la ${NOMBRES[otra].toLowerCase()}: ${cuantas(TANDAS[otra].length - hechas(otra))}`;
+}
+
+/* Las respuestas en un texto que se puede mandar por un chat y leer con un programa */
+function respuestas() {
+  const lineas = TANDAS.flat().filter((frase) => estado.marcas[frase.id]).map((frase) => {
+    const { s, n, t } = estado.marcas[frase.id];
+    return `${frase.id} ${DICHO[s]}${t ? ` ${t}s` : ''}${n ? `: ${n.replace(/\s+/g, ' ').trim()}` : ''}`;
+  });
+  return [`Marcas de ${estado.alias}, ${cuantas(lineas.length)}`, ...lineas].join('\n');
+}
+
+/* Qué pasa al pulsar */
+function marcar(valor) {
+  const frase = frases()[estado.lugar];
+  const antes = estado.marcas[frase.id];
+  const segundos = antes?.t ?? Math.min(TOPE, Math.round((Date.now() - desde) / 1000));
+  const nota = ['partly', 'no'].includes(valor) ? $('nota').value.trim() : '';
+  estado.marcas[frase.id] = { s: valor, n: nota, t: segundos, at: Date.now() };
+  guardar();
+  pintarFrase();
+}
+
+function mover(paso) {
+  anotar();
+  if (estado.lugar + paso >= frases().length) return ir('fin');
+  estado.lugar = Math.max(0, estado.lugar + paso);
+  desde = Date.now();
+  guardar();
+  ir('marcar');
+}
+
+function anotar() {
+  const marca = estado.marcas[frases()[estado.lugar].id];
+  const nota = $('falta').hidden ? '' : $('nota').value.trim();
+  if (marca && marca.n !== nota) { marca.n = nota; marca.at = Date.now(); guardar(); }
+}
+
+function empezar(tanda) {
+  estado.tanda = tanda;
+  const sin = frases().findIndex((frase) => !estado.marcas[frase.id]);
+  if (sin < 0) return ir('fin');
+  estado.lugar = sin;
+  desde = Date.now();
+  ir('marcar');
+}
+
+$('entrar').addEventListener('submit', (evento) => {
+  evento.preventDefault();
+  estado.alias = $('alias').value.trim();
+  if (!estado.alias) return $('alias').focus();
+  guardar();
+  empezar(Number(evento.submitter?.value || 0));
+});
+$('marcas').addEventListener('change', (evento) => { if (evento.target.name === 'marca') marcar(evento.target.value); });
+$('marcas').addEventListener('submit', (evento) => { evento.preventDefault(); if (!$('siguiente').disabled) mover(1); });
+$('nota').addEventListener('blur', anotar);
+$('atras').addEventListener('click', () => mover(-1));
+$('salir').addEventListener('click', () => { anotar(); ir('inicio'); });
+$('otra').addEventListener('click', () => empezar(1 - estado.tanda));
+$('repasar').addEventListener('click', () => { estado.lugar = 0; ir('marcar'); });
+$('copiar').addEventListener('click', async () => {
+  const texto = respuestas();
+  try {
+    await navigator.clipboard.writeText(texto);
+    $('copiado').textContent = 'Copiado. Pégalo en un mensaje.';
+  } catch {
+    $('respuestas').hidden = false;
+    $('respuestas').value = texto;
+    $('respuestas').select();
+    $('copiado').textContent = 'Tu navegador no deja copiar solo: selecciona este texto y cópialo.';
+  }
+});
+document.addEventListener('keydown', (evento) => {
+  if (vista !== 'marcar' || evento.ctrlKey || evento.metaKey || evento.altKey) return;
+  if (['TEXTAREA', 'BUTTON'].includes(evento.target.tagName)) return;
+  if (['1', '2', '3', '4'].includes(evento.key)) { $(`m${evento.key}`).focus(); marcar($(`m${evento.key}`).value); }
+  if (evento.key === 'Enter' && !$('siguiente').disabled) { evento.preventDefault(); mover(1); }
+});
+
+function abrir(previo) {
+  try { Object.assign(estado, JSON.parse(localStorage.getItem(LOCAL)) || {}); } catch { /* nada guardado */ }
+  if (previo?.marcas) { juntar(previo.marcas); estado = { ...estado, alias: previo.alias, tanda: previo.tanda, lugar: previo.lugar }; }
+  if (!TANDAS[estado.tanda]?.[estado.lugar]) Object.assign(estado, { tanda: 0, lugar: 0 });
+  ir(previo?.vista || 'inicio');
+  conectar();
+}
+const caliente = window.claude?.hot;
+caliente?.snapshot?.(() => ({ ...estado, vista }));
+if (caliente?.ready) caliente.ready(abrir); else abrir(caliente?.data);
+}
+</script>
+</body>
+</html>

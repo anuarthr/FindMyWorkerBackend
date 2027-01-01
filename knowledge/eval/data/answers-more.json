@@ -1,0 +1,246 @@
+{
+ "model": "openai/gpt-oss-120b",
+ "prompt_version": "r1",
+ "items": {
+  "r01": {
+   "fingerprint": "6a9110126fb1eb720fa61a6dc1c60d5a6d29ef15d50018688652a19bf088a717",
+   "content": "{\n  \"answerable\": false,\n  \"sentences\": []\n}",
+   "prompt_tokens": 1038,
+   "completion_tokens": 77,
+   "latency_ms": 684,
+   "asked_on": "2026-12-30"
+  },
+  "r02": {
+   "fingerprint": "e107944b7ff0895883b55db0a4c9fe7eb622aaa8c39ad7d7fecefe300e1b9c61",
+   "content": "{\n  \"answerable\": true,\n  \"sentences\": [\n    {\n      \"text\": \"El enlace para cambiar la contraseña deja de servir cuando cambias la contraseña.\",\n      \"passages\": [\"P1\"]\n    },\n    {\n      \"text\": \"Además, el enlace solo dura 1 hora.\",\n      \"passages\": [\"P1\"]\n    }\n  ]\n}",
+   "prompt_tokens": 1207,
+   "completion_tokens": 112,
+   "latency_ms": 467,
+   "asked_on": "2026-12-30"
+  },
+  "r03": {
+   "fingerprint": "f457e9aa0ce25fd6935ade71aa8b61f64d5ed5e5fc501575fcab48faa618ff35",
+   "content": "{\n  \"answerable\": true,\n  \"sentences\": [\n    {\n      \"text\": \"No puedes cambiar la contraseña porque las cuentas de demostración no pueden cambiarla.\",\n      \"passages\": [\"P1\"]\n    }\n  ]\n}",
+   "prompt_tokens": 1048,
+   "completion_tokens": 105,
+   "latency_ms": 351,
+   "asked_on": "2026-12-30"
+  },
+  "r04": {
+   "fingerprint": "89e02003ee3948948c9b54302648b32feb253f13f6d5e1a6563430ce4b2f26e2",
+   "content": "{\n  \"answerable\": false,\n  \"sentences\": []\n}",
+   "prompt_tokens": 1196,
+   "completion_tokens": 86,
+   "latency_ms": 552,
+   "asked_on": "2026-12-30"
+  },
+  "r05": {
+   "fingerprint": "642b11fe5c84693e143a3cb44fdea135b2872b6fb1841b67ae55e117a025219a",
+   "content": "{\n  \"answerable\": true,\n  \"sentences\": [\n    {\n      \"text\": \"No, cada correo solo sirve para una sola cuenta.\",\n      \"passages\": [\"P1\"]\n    }\n  ]\n}",
+   "prompt_tokens": 1045,
+   "completion_tokens": 154,
+   "latency_ms": 659,
+   "asked_on": "2026-12-30"
+  },
+  "r06": {
+   "fingerprint": "916e605fd68073bd27d1c8ba5f48347c6e188a0a82bec421466f0d71a71bcff4",
+   "content": "{\n  \"answerable\": true,\n  \"sentences\": [\n    {\n      \"text\": \"Una orden pasa a «En curso» cuando el trabajador registra las primeras horas o cuando el cliente simula el pago.\",\n      \"passages\": [\"P1\"]\n    }\n  ]\n}",
+   "prompt_tokens": 1140,
+   "completion_tokens": 109,
+   "latency_ms": 492,
+   "asked_on": "2026-12-30"
+  },
+  "r07": {
+   "fingerprint": "377c5b50832b6eb67aa51c87958f15f92eb379298dab323b07ad2cfca27bdb74",
+   "content": "{\n  \"answerable\": true,\n  \"sentences\": [\n    {\n      \"text\": \"No puedes marcar la orden como terminada porque faltan horas aprobadas.\",\n      \"passages\": [\"P1\"]\n    }\n  ]\n}",
+   "prompt_tokens": 1115,
+   "completion_tokens": 122,
+   "latency_ms": 503,
+   "asked_on": "2026-12-30"
+  },
+  "r08": {
+   "fingerprint": "68457a973d9bee053cfead780c5f716b52c6edcba4db635dd18fe6d585af05e5",
+   "content": "{\n  \"answerable\": true,\n  \"sentences\": [\n    {\n      \"text\": \"No puedes registrar hoy las horas que vas a trabajar mañana porque no se permiten fechas futuras.\",\n      \"passages\": [\"P1\"]\n    }\n  ]\n}",
+   "prompt_tokens": 1025,
+   "completion_tokens": 134,
+   "latency_ms": 384,
+   "asked_on": "2026-12-30"
+  },
+  "r09": {
+   "fingerprint": "51001e43f804a9349ba2d64f9c4e3c4762eddde0710fa2c2bde5f643e005211d",
+   "content": "{\n  \"answerable\": true,\n  \"sentences\": [\n    {\n      \"text\": \"Sí, puedes deshacer la aprobación quitándola mientras la orden siga abierta.\",\n      \"passages\": [\"P1\"]\n    }\n  ]\n}",
+   "prompt_tokens": 987,
+   "completion_tokens": 89,
+   "latency_ms": 386,
+   "asked_on": "2026-12-30"
+  },
+  "r10": {
+   "fingerprint": "4daac50791eabe8ec5b271a18a84425764f9fb943acbb845c99d52fbd56b60cb",
+   "content": "{\n  \"answerable\": false,\n  \"sentences\": []\n}",
+   "prompt_tokens": 1051,
+   "completion_tokens": 75,
+   "latency_ms": 466,
+   "asked_on": "2026-12-30"
+  },
+  "r11": {
+   "fingerprint": "9aded7fd99cd658711cdd5b9e000055f795dd2668e9374fefc6c5f27430ab815",
+   "content": "{\n  \"answerable\": true,\n  \"sentences\": [\n    {\n      \"text\": \"Las fotos que subes al portafolio son públicas, por lo que cualquier usuario de FindMyWorker puede verlas.\",\n      \"passages\": [\"P1\"]\n    }\n  ]\n}",
+   "prompt_tokens": 1050,
+   "completion_tokens": 124,
+   "latency_ms": 379,
+   "asked_on": "2026-12-30"
+  },
+  "r12": {
+   "fingerprint": "ee1fc5a26fa6baf2b76c3691074f7430c36985aebe0378a6b41b0c022a197430",
+   "content": "{\n  \"answerable\": true,\n  \"sentences\": [\n    {\n      \"text\": \"No, solo puedes dejar una reseña por cada orden completada.\",\n      \"passages\": [\"P1\"]\n    }\n  ]\n}",
+   "prompt_tokens": 993,
+   "completion_tokens": 112,
+   "latency_ms": 482,
+   "asked_on": "2026-12-30"
+  },
+  "r13": {
+   "fingerprint": "d3546860b9c611fd0a744a69356a38df7cb2e3d6e02b33f73bded80f91760977",
+   "content": "{\n  \"answerable\": true,\n  \"sentences\": [\n    {\n      \"text\": \"No puedes mandar una solicitud a alguien que no está verificado.\",\n      \"passages\": [\"P1\"]\n    }\n  ]\n}",
+   "prompt_tokens": 1050,
+   "completion_tokens": 96,
+   "latency_ms": 443,
+   "asked_on": "2026-12-30"
+  },
+  "r14": {
+   "fingerprint": "59354a2ac2c569fa1023ac909bb017b529bc3f97286dee37d1884e7130e081ae",
+   "content": "{\n  \"answerable\": true,\n  \"sentences\": [\n    {\n      \"text\": \"Solo el cliente y el trabajador de la orden pueden leer lo que le escribes al plomero en el chat.\",\n      \"passages\": [\"P1\"]\n    }\n  ]\n}",
+   "prompt_tokens": 1094,
+   "completion_tokens": 115,
+   "latency_ms": 585,
+   "asked_on": "2026-12-30"
+  },
+  "r15": {
+   "fingerprint": "2ab853171bf60d0c11f875497588f06eff2e5e32d095d005df92e22f2c1e744d",
+   "content": "{\n  \"answerable\": true,\n  \"sentences\": [\n    {\n      \"text\": \"Está prohibida la publicidad engañosa y el anunciante será responsable de los perjuicios que cause al consumidor.\",\n      \"passages\": [\"P5\"]\n    }\n  ]\n}",
+   "prompt_tokens": 1494,
+   "completion_tokens": 154,
+   "latency_ms": 561,
+   "asked_on": "2026-12-30"
+  },
+  "r16": {
+   "fingerprint": "bf2fd15e9646087989b72943b9b1c20ec3f6cc92f5bc8391a8c43cf5b59fdf80",
+   "content": "{\n  \"answerable\": true,\n  \"sentences\": [\n    {\n      \"text\": \"Si se produce el cambio total del producto por otro, el término de garantía empezará a correr nuevamente en su totalidad desde el momento de reposición.\",\n      \"passages\": [\"P3\"]\n    }\n  ]\n}",
+   "prompt_tokens": 1251,
+   "completion_tokens": 104,
+   "latency_ms": 495,
+   "asked_on": "2026-12-30"
+  },
+  "r17": {
+   "fingerprint": "f630d9e1bfecc0094aa05c9331b353bd617b2b23ee6e7f39b9d2fbd3458d172b",
+   "content": "{\n  \"answerable\": false,\n  \"sentences\": []\n}",
+   "prompt_tokens": 1386,
+   "completion_tokens": 51,
+   "latency_ms": 406,
+   "asked_on": "2026-12-30"
+  },
+  "r18": {
+   "fingerprint": "8fc0f9277950f76cd641845ca008659650b9f954872402a1a0ee5065db5c543e",
+   "content": "{\n  \"answerable\": true,\n  \"sentences\": [\n    {\n      \"text\": \"Sí, puedes reclamar directamente al productor o fabricante.\",\n      \"passages\": [\"P1\", \"P2\"]\n    },\n    {\n      \"text\": \"La ley permite que la reclamación sea hecha al productor y/o proveedor, y puedes presentarla por escrito, telefónica o verbalmente siguiendo las reglas establecidas.\",\n      \"passages\": [\"P2\"]\n    }\n  ]\n}",
+   "prompt_tokens": 1643,
+   "completion_tokens": 204,
+   "latency_ms": 652,
+   "asked_on": "2026-12-30"
+  },
+  "r19": {
+   "fingerprint": "93a8c52a8670093e63eee8b47c7eff53d7572ac706f32c246268e249a5e0b100",
+   "content": "{\n  \"answerable\": true,\n  \"sentences\": [\n    {\n      \"text\": \"Sí, si la falla se repite puedes optar por la devolución total o parcial del precio pagado.\",\n      \"passages\": [\"P1\"]\n    }\n  ]\n}",
+   "prompt_tokens": 1754,
+   "completion_tokens": 121,
+   "latency_ms": 570,
+   "asked_on": "2026-12-30"
+  },
+  "r20": {
+   "fingerprint": "909d03e252dba87d640ae8392055ab471be3a0a5422f1ff905e6547fe981c5a9",
+   "content": "{\n  \"answerable\": true,\n  \"sentences\": [\n    {\n      \"text\": \"No, el transporte del aparato bajo garantía es gratuito.\",\n      \"passages\": [\"P2\"]\n    }\n  ]\n}",
+   "prompt_tokens": 1291,
+   "completion_tokens": 125,
+   "latency_ms": 483,
+   "asked_on": "2026-12-30"
+  },
+  "r21": {
+   "fingerprint": "319da0569a1b86a9ed17acb516f52deac50c2ae400ef7bbafaf42eabe667fc45",
+   "content": "{\n  \"answerable\": true,\n  \"sentences\": [\n    {\n      \"text\": \"Sí, deben contar con disponibilidad de repuestos, partes, insumos y mano de obra capacitada aun después de vencida la garantía.\",\n      \"passages\": [\"P1\"]\n    },\n    {\n      \"text\": \"Si no se ha anunciado el término de disponibilidad, será el de las condiciones ordinarias y habituales del mercado para productos similares.\",\n      \"passages\": [\"P1\"]\n    }\n  ]\n}",
+   "prompt_tokens": 1847,
+   "completion_tokens": 178,
+   "latency_ms": 463,
+   "asked_on": "2026-12-30"
+  },
+  "r22": {
+   "fingerprint": "bc0978588e95fb0da897d408dd5458cdc78e62ede1261e36ae7580fb9df1151c",
+   "content": "{\n  \"answerable\": true,\n  \"sentences\": [\n    {\n      \"text\": \"Si la garantía extendida es onerosa, la ley exige que el consumidor dé su aceptación expresa por escrito.\",\n      \"passages\": [\"P3\"]\n    }\n  ]\n}",
+   "prompt_tokens": 1286,
+   "completion_tokens": 157,
+   "latency_ms": 653,
+   "asked_on": "2026-12-30"
+  },
+  "r23": {
+   "fingerprint": "424b9c1d0ec546d7c804948bb1de3ffc43ad779eebce69c960a1747c8a075a67",
+   "content": "{\n  \"answerable\": true,\n  \"sentences\": [\n    {\n      \"text\": \"El productor o proveedor puede exonerarse de la responsabilidad de la garantía si demuestra que el daño se debe al uso indebido del bien por parte del consumidor.\",\n      \"passages\": [\"P2\"]\n    },\n    {\n      \"text\": \"Esta causal solo puede alegarse si se entregó al consumidor el manual de instrucciones de instalación, uso o mantenimiento en idioma castellano.\",\n      \"passages\": [\"P2\"]\n    }\n  ]\n}",
+   "prompt_tokens": 1587,
+   "completion_tokens": 188,
+   "latency_ms": 540,
+   "asked_on": "2026-12-30"
+  },
+  "r24": {
+   "fingerprint": "df8c5d49def7cfa355f41647288f44c34a123e87b7c6220373d160371a63bab0",
+   "content": "{\n  \"answerable\": true,\n  \"sentences\": [\n    {\n      \"text\": \"Sí importa, porque la exoneración de responsabilidad por uso indebido solo se podrá alegar si el manual de instrucciones se suministró en idioma castellano.\",\n      \"passages\": [\"P1\"]\n    },\n    {\n      \"text\": \"Si no se entregó el manual en español, esa causal no podrá ser invocada por el productor o expendedor.\",\n      \"passages\": [\"P1\"]\n    }\n  ]\n}",
+   "prompt_tokens": 1485,
+   "completion_tokens": 162,
+   "latency_ms": 558,
+   "asked_on": "2026-12-30"
+  },
+  "r25": {
+   "fingerprint": "92829d05b06aa689420e849b0e967721fb6531d0ab4efc66591afae65c087e24",
+   "content": "{\n  \"answerable\": true,\n  \"sentences\": [\n    {\n      \"text\": \"Sí, el precio debe informarse en pesos colombianos e incluir todos los impuestos y costos adicionales.\",\n      \"passages\": [\"P1\"]\n    }\n  ]\n}",
+   "prompt_tokens": 1263,
+   "completion_tokens": 94,
+   "latency_ms": 474,
+   "asked_on": "2026-12-30"
+  },
+  "r26": {
+   "fingerprint": "6cc4e528ea6a8500d11fd838c49ff589374219a06948f542111ccc2e5e4ad4d4",
+   "content": "{\n  \"answerable\": false,\n  \"sentences\": []\n}",
+   "prompt_tokens": 1132,
+   "completion_tokens": 44,
+   "latency_ms": 378,
+   "asked_on": "2026-12-30"
+  },
+  "r27": {
+   "fingerprint": "53d896cba56c6be4f48023fc673cae88bc0c47bbaba51daf7fa0198fe4d02dd6",
+   "content": "{\n  \"answerable\": false,\n  \"sentences\": []\n}",
+   "prompt_tokens": 1825,
+   "completion_tokens": 52,
+   "latency_ms": 649,
+   "asked_on": "2026-12-30"
+  },
+  "r28": {
+   "fingerprint": "03a29308b564058f62a07c7e44026f77add4c51633669259ca8832e8d74a8ba8",
+   "content": "{\n  \"answerable\": false,\n  \"sentences\": []\n}",
+   "prompt_tokens": 1355,
+   "completion_tokens": 76,
+   "latency_ms": 511,
+   "asked_on": "2026-12-30"
+  },
+  "r29": {
+   "fingerprint": "cd81cdc3ff20fcf9fcc5cc09aa77a13a6e17a2b06a52376c7739d9b0fd8bdd45",
+   "content": "{\n  \"answerable\": true,\n  \"sentences\": [\n    {\n      \"text\": \"Puedes revertir los pagos que se hacen por débito automático autorizado, sin necesidad de justificación alguna.\",\n      \"passages\": [\"P1\"]\n    }\n  ]\n}",
+   "prompt_tokens": 1290,
+   "completion_tokens": 160,
+   "latency_ms": 755,
+   "asked_on": "2026-12-30"
+  },
+  "r30": {
+   "fingerprint": "940fcaa2b29eecb6a6e9160eb4a4ed1b6dd6f5b8b6a81470d1e6b6b22477bffa",
+   "content": "{\n  \"answerable\": true,\n  \"sentences\": [\n    {\n      \"text\": \"Sí, pueden venderse productos usados sin garantía siempre que la ausencia de garantía se informe y sea aceptada por escrito por el consumidor.\",\n      \"passages\": [\"P1\"]\n    },\n    {\n      \"text\": \"Si no se cumple esa condición escrita, se entenderá que el producto tiene garantía de tres (3) meses.\",\n      \"passages\": [\"P1\"]\n    }\n  ]\n}",
+   "prompt_tokens": 1323,
+   "completion_tokens": 194,
+   "latency_ms": 701,
+   "asked_on": "2026-12-30"
+  }
+ }
+}

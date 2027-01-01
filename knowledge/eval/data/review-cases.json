@@ -1,0 +1,486 @@
+{
+ "written_by": "Claude",
+ "written_on": "2026-12-30",
+ "changes": {
+  "condition": "leaves out a condition or an exception",
+  "contrary": "says something else than the passage",
+  "added": "adds what the passage does not say",
+  "citation": "true, but the passage it cites does not say it"
+ },
+ "answers": [
+  {
+   "id": "c01",
+   "question": "¿Puedo buscar a un trabajador por el nombre?",
+   "sentences": [
+    {
+     "text": "Sí, en la lista de trabajadores puedes buscar por nombre, por oficio o por palabras de la presentación.",
+     "passages": [
+      "findmyworker/buscar#1"
+     ],
+     "support": "yes"
+    },
+    {
+     "text": "Da igual si escribes las tildes o no.",
+     "passages": [
+      "findmyworker/buscar#1"
+     ],
+     "support": "yes"
+    },
+    {
+     "text": "También puedes ver solo los que están libres ese día.",
+     "passages": [
+      "findmyworker/buscar#1"
+     ],
+     "support": "no",
+     "change": "added",
+     "why": "No hay un filtro por disponibilidad."
+    }
+   ]
+  },
+  {
+   "id": "c02",
+   "question": "olvidé la clave, ¿cómo entro?",
+   "sentences": [
+    {
+     "text": "Pide recuperar la contraseña en la pantalla de inicio de sesión y escribe tu correo: si hay una cuenta con él, te llega un enlace para elegir otra.",
+     "passages": [
+      "findmyworker/contrasena#1"
+     ],
+     "support": "yes"
+    },
+    {
+     "text": "Si ese correo no tiene cuenta, la aplicación te lo dice.",
+     "passages": [
+      "findmyworker/contrasena#1"
+     ],
+     "support": "no",
+     "change": "contrary",
+     "why": "La respuesta es la misma exista o no la cuenta."
+    },
+    {
+     "text": "Con la sesión abierta, cualquier cuenta puede cambiarla escribiendo la actual y la nueva.",
+     "passages": [
+      "findmyworker/contrasena#2"
+     ],
+     "support": "partly",
+     "change": "condition",
+     "why": "Las cuentas de demostración no pueden."
+    }
+   ]
+  },
+  {
+   "id": "c03",
+   "question": "¿Qué hacen con lo que escribo en «Cuéntame qué pasa»?",
+   "sentences": [
+    {
+     "text": "Antes de enviar tu texto al modelo se quitan los correos, los teléfonos y los nombres.",
+     "passages": [
+      "findmyworker/cuentame-que-pasa#2"
+     ],
+     "support": "partly",
+     "change": "added",
+     "why": "Los nombres no se detectan."
+    },
+    {
+     "text": "En el registro de cada consulta no queda el texto que escribiste.",
+     "passages": [
+      "findmyworker/cuentame-que-pasa#2"
+     ],
+     "support": "yes"
+    },
+    {
+     "text": "Si el modelo no está disponible, contestan unas reglas de palabras clave.",
+     "passages": [
+      "findmyworker/cuentame-que-pasa#1"
+     ],
+     "support": "yes"
+    }
+   ]
+  },
+  {
+   "id": "c04",
+   "question": "¿Quién cierra la orden cuando acaba el trabajo?",
+   "sentences": [
+    {
+     "text": "Solo el cliente puede marcarla como terminada, y tiene que haber horas aprobadas.",
+     "passages": [
+      "findmyworker/estados#2"
+     ],
+     "support": "yes"
+    },
+    {
+     "text": "Una orden completada ya no cambia de estado.",
+     "passages": [
+      "findmyworker/estados#1"
+     ],
+     "support": "yes"
+    },
+    {
+     "text": "Pasa a «En curso» cuando el trabajador acepta la solicitud.",
+     "passages": [
+      "findmyworker/estados#1"
+     ],
+     "support": "no",
+     "change": "contrary",
+     "why": "Al aceptarla queda «Aceptada»; «En curso» llega con las primeras horas o con el pago simulado."
+    }
+   ]
+  },
+  {
+   "id": "c05",
+   "question": "Soy pintor, ¿cuándo puedo anotar mis horas?",
+   "sentences": [
+    {
+     "text": "Con la orden «Aceptada» o «En curso», un registro por día y sin fechas futuras.",
+     "passages": [
+      "findmyworker/horas#1"
+     ],
+     "support": "yes"
+    },
+    {
+     "text": "Las horas que anotes se suman al precio de la orden.",
+     "passages": [
+      "findmyworker/horas#2"
+     ],
+     "support": "partly",
+     "change": "condition",
+     "why": "Solo cuentan las que el cliente aprueba."
+    },
+    {
+     "text": "El cliente revisa cada registro y lo aprueba.",
+     "passages": [
+      "findmyworker/horas#2"
+     ],
+     "support": "yes"
+    }
+   ]
+  },
+  {
+   "id": "c06",
+   "question": "¿Qué me falta para que me lleguen solicitudes?",
+   "sentences": [
+    {
+     "text": "Una tarifa por hora mayor que cero: sin ella no puedes recibir solicitudes.",
+     "passages": [
+      "findmyworker/perfil-trabajador#2"
+     ],
+     "support": "yes"
+    },
+    {
+     "text": "También tiene que haberte verificado un administrador.",
+     "passages": [
+      "findmyworker/portafolio#1"
+     ],
+     "support": "no",
+     "change": "citation",
+     "why": "Es verdad, pero lo dice otro pasaje; este solo dice que un administrador puede borrar una foto."
+    },
+    {
+     "text": "Puedes enseñar fotos de tus trabajos en el portafolio, que es público.",
+     "passages": [
+      "findmyworker/portafolio#1"
+     ],
+     "support": "yes"
+    }
+   ]
+  },
+  {
+   "id": "c07",
+   "question": "¿Cuánto me va a costar el trabajo?",
+   "sentences": [
+    {
+     "text": "Las horas que apruebes por la tarifa por hora de la orden.",
+     "passages": [
+      "findmyworker/precio#1"
+     ],
+     "support": "yes"
+    },
+    {
+     "text": "No es un precio cerrado: sube o baja según las horas que apruebes.",
+     "passages": [
+      "findmyworker/precio#1"
+     ],
+     "support": "yes"
+    },
+    {
+     "text": "Los materiales no van en ese total: se los pagas al trabajador al terminar.",
+     "passages": [
+      "findmyworker/precio#1"
+     ],
+     "support": "partly",
+     "change": "added",
+     "why": "No dice cuándo ni a quién se pagan los materiales."
+    }
+   ]
+  },
+  {
+   "id": "c08",
+   "question": "Compré una lavadora usada y se dañó, ¿tengo garantía?",
+   "sentences": [
+    {
+     "text": "Los productos usados se pueden vender sin garantía.",
+     "passages": [
+      "ley-1480/articulo-08#2"
+     ],
+     "support": "partly",
+     "change": "condition",
+     "why": "Solo si ya expiró la garantía legal y el comprador lo aceptó por escrito."
+    },
+    {
+     "text": "Si no te lo informaron y no lo aceptaste por escrito, se entiende que tiene garantía de tres (3) meses.",
+     "passages": [
+      "ley-1480/articulo-08#2"
+     ],
+     "support": "yes"
+    },
+    {
+     "text": "Si te cambian una pieza, el plazo de la garantía empieza de nuevo para todo el producto.",
+     "passages": [
+      "ley-1480/articulo-09#1"
+     ],
+     "support": "no",
+     "change": "contrary",
+     "why": "Empieza de nuevo si cambian el producto entero; la pieza tiene garantía propia."
+    }
+   ]
+  },
+  {
+   "id": "c09",
+   "question": "Le dejé el televisor a un técnico y no me dio ningún papel",
+   "sentences": [
+    {
+     "text": "Quien presta el servicio debe darte un recibo con la fecha, la identificación del bien y la clase de servicio.",
+     "passages": [
+      "ley-1480/articulo-18#1"
+     ],
+     "support": "yes"
+    },
+    {
+     "text": "Si no vas a recogerlo, se entiende que lo abandonas.",
+     "passages": [
+      "ley-1480/articulo-18#3"
+     ],
+     "support": "partly",
+     "change": "condition",
+     "why": "Antes tiene que pasar un mes, pedírtelo el técnico y pasar otros dos."
+    },
+    {
+     "text": "Mientras lo tenga, debe cuidar el aparato y los accesorios que le dejaste.",
+     "passages": [
+      "ley-1480/articulo-18#2"
+     ],
+     "support": "yes"
+    }
+   ]
+  },
+  {
+   "id": "c10",
+   "question": "Reclamé por la garantía y no me contestan",
+   "sentences": [
+    {
+     "text": "El proveedor tiene quince (15) días hábiles desde que recibe la reclamación para contestar.",
+     "passages": [
+      "ley-1480/articulo-58#4"
+     ],
+     "support": "yes"
+    },
+    {
+     "text": "Si no contesta en ese plazo, se entiende que acepta lo que pediste.",
+     "passages": [
+      "ley-1480/articulo-58#4"
+     ],
+     "support": "no",
+     "change": "contrary",
+     "why": "Es un indicio grave en su contra, no una aceptación."
+    },
+    {
+     "text": "Si la respuesta es negativa, puedes acudir al juez o a la Superintendencia.",
+     "passages": [
+      "ley-1480/articulo-58#3"
+     ],
+     "support": "no",
+     "change": "citation",
+     "why": "Es verdad, pero lo dice otro pasaje."
+    }
+   ]
+  },
+  {
+   "id": "c11",
+   "question": "Me llegó un paquete que no pedí, ¿lo tengo que devolver?",
+   "sentences": [
+    {
+     "text": "Si no aceptaste el ofrecimiento, no tienes que conservarlo ni pagar su devolución.",
+     "passages": [
+      "ley-1480/articulo-35#1"
+     ],
+     "support": "yes"
+    },
+    {
+     "text": "Está prohibido que te lo vuelvan a ofrecer.",
+     "passages": [
+      "ley-1480/articulo-35#1"
+     ],
+     "support": "partly",
+     "change": "condition",
+     "why": "Solo si el ofrecimiento te genera un costo."
+    },
+    {
+     "text": "El derecho de retracto no vale para los bienes perecederos ni para los hechos a tu medida.",
+     "passages": [
+      "ley-1480/articulo-47#2"
+     ],
+     "support": "yes"
+    }
+   ]
+  },
+  {
+   "id": "c12",
+   "question": "¿Quién responde por la garantía, la tienda o la fábrica?",
+   "sentences": [
+    {
+     "text": "Responden la tienda y la fábrica, de forma solidaria.",
+     "passages": [
+      "ley-1480/articulo-10#1"
+     ],
+     "support": "yes"
+    },
+    {
+     "text": "Si el daño fue por un mal uso tuyo, no responden.",
+     "passages": [
+      "ley-1480/articulo-16#1"
+     ],
+     "support": "partly",
+     "change": "condition",
+     "why": "Solo si lo demuestran."
+    },
+    {
+     "text": "Si te ofrecen una garantía suplementaria, no te la pueden cobrar.",
+     "passages": [
+      "ley-1480/articulo-13#1"
+     ],
+     "support": "no",
+     "change": "contrary",
+     "why": "Puede ser gratuita u onerosa."
+    }
+   ]
+  },
+  {
+   "id": "c13",
+   "question": "¿El precio del anuncio ya trae los impuestos?",
+   "sentences": [
+    {
+     "text": "Sí, debe incluir todos los impuestos y costos adicionales, en pesos colombianos.",
+     "passages": [
+      "ley-1480/articulo-26#1"
+     ],
+     "support": "yes"
+    },
+    {
+     "text": "Si aparecen dos (2) precios, solo tienes que pagar el más bajo.",
+     "passages": [
+      "ley-1480/articulo-26#1"
+     ],
+     "support": "yes"
+    },
+    {
+     "text": "Si el anuncio era engañoso, también responde el medio que lo publicó.",
+     "passages": [
+      "ley-1480/articulo-30#1"
+     ],
+     "support": "partly",
+     "change": "condition",
+     "why": "Solo si se comprueba dolo o culpa grave."
+    }
+   ]
+  },
+  {
+   "id": "c14",
+   "question": "¿Vale una cláusula que me quita la garantía?",
+   "sentences": [
+    {
+     "text": "No: son ineficaces las cláusulas que impliquen renunciar a los derechos que la ley te da como consumidor.",
+     "passages": [
+      "ley-1480/articulo-43#1"
+     ],
+     "support": "yes"
+    },
+    {
+     "text": "Si el contrato trae una cláusula abusiva, deja de valer el contrato entero.",
+     "passages": [
+      "ley-1480/articulo-42#1"
+     ],
+     "support": "no",
+     "change": "contrary",
+     "why": "Es ineficaz la cláusula, no el contrato."
+    },
+    {
+     "text": "En un contrato de adhesión tampoco puede haber cláusulas que le permitan al proveedor cambiarlo por su cuenta.",
+     "passages": [
+      "ley-1480/articulo-38#1"
+     ],
+     "support": "yes"
+    }
+   ]
+  },
+  {
+   "id": "c15",
+   "question": "¿Me cobran el transporte si la nevera está en garantía?",
+   "sentences": [
+    {
+     "text": "No: la reparación es gratuita, y el transporte también si hace falta.",
+     "passages": [
+      "ley-1480/articulo-11#1"
+     ],
+     "support": "yes"
+    },
+    {
+     "text": "Si vuelve a fallar, te tienen que devolver todo lo que pagaste.",
+     "passages": [
+      "ley-1480/articulo-11#1"
+     ],
+     "support": "partly",
+     "change": "condition",
+     "why": "Es una de las opciones que puedes elegir, y la devolución puede ser parcial."
+    },
+    {
+     "text": "Al repararla deben darte una constancia con la reparación que hicieron y las piezas que cambiaron.",
+     "passages": [
+      "ley-1480/articulo-12#1"
+     ],
+     "support": "yes"
+    }
+   ]
+  },
+  {
+   "id": "c16",
+   "question": "¿La plataforma tiene que saber quiénes son los que venden?",
+   "sentences": [
+    {
+     "text": "Sí, debe exigirles información que permita identificarlos.",
+     "passages": [
+      "ley-1480/articulo-53#1"
+     ],
+     "support": "yes"
+    },
+    {
+     "text": "Cualquier persona puede consultar esos datos.",
+     "passages": [
+      "ley-1480/articulo-53#1"
+     ],
+     "support": "no",
+     "change": "contrary",
+     "why": "Solo quien compró, para poner una queja, y la autoridad que los pida."
+    },
+    {
+     "text": "El registro debe tener, como mínimo, el nombre, el documento, la dirección y los teléfonos.",
+     "passages": [
+      "ley-1480/articulo-05#6"
+     ],
+     "support": "no",
+     "change": "citation",
+     "why": "Es verdad, pero lo dice otro pasaje."
+    }
+   ]
+  }
+ ]
+}

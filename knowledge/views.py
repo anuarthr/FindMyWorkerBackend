@@ -4,7 +4,7 @@ from rest_framework import permissions
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .answers import NOT_IN_SOURCES, UNAVAILABLE, WRITTEN, answer, available
+from .answers import FAILED, NOT_IN_SOURCES, UNAVAILABLE, WRITTEN, answer, available
 from .retrieval import retrieve
 from .serializers import PassageSerializer, QuestionSerializer
 from .throttles import KnowledgeAnswerThrottle, KnowledgeThrottle
@@ -23,6 +23,9 @@ ANSWER_NOTICES = {
     NOT_IN_SOURCES: NOT_FOUND,
     UNAVAILABLE: format_lazy('{} {}', _('Ahora no puedo redactar una respuesta.'), NOTICE),
 }
+FAILED_NOTICE = format_lazy(
+    '{} {}', _('Redacté una respuesta, pero al revisarla no todo estaba en las fuentes y no la muestro.'), NOTICE,
+)
 
 
 class KnowledgeView(APIView):
@@ -71,13 +74,16 @@ class KnowledgeAnswerView(APIView):
 
     200: {"status": "written" | "not_in_sources" | "unavailable",
           "sentences": [{"text": "...", "passages": ["ley-1480/articulo-08#3"]}],
+          "review": "passed" | "failed" | null,
           "passages": [as in /api/knowledge/], "notice": "..."}
 
-    sentences comes only with "written": each one cites, by key, passages of the list,
-    and the code has checked that its figures are in them (writing.py). "not_in_sources":
-    the model read the passages and they do not answer the question, or there are none.
-    "unavailable": switched off, without key or quota, or with an answer that did not pass
-    the checks; passages is then what /api/knowledge/ gives, which can be nothing.
+    sentences comes only with "written": each one cites, by key, passages of the list. The
+    code has checked that its figures are in them (writing.py), and another model that they
+    say what it says (review.py). "not_in_sources": the model read the passages and they do
+    not answer the question, or there are none. "unavailable": switched off, without key or
+    quota, or with an answer that did not pass; passages is then what /api/knowledge/ gives,
+    which can be nothing. review: what the other model said, null if it read nothing: "passed"
+    comes with "written", and "failed" with "unavailable".
     The question is not stored: only a hash of it, with the answer, for a week.
     """
 
@@ -99,6 +105,7 @@ class KnowledgeAnswerView(APIView):
             body['sentences'] = list(result.sentences)
         return Response({
             **body,
+            'review': result.review,
             'passages': PassageSerializer(result.passages, many=True).data,
-            'notice': ANSWER_NOTICES[result.status],
+            'notice': FAILED_NOTICE if result.review == FAILED else ANSWER_NOTICES[result.status],
         })

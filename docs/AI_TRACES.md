@@ -49,8 +49,8 @@ una búsqueda, porque el modelo puede tomar por uno la cédula que alguien escri
 
 Lo que sí queda es lo que hace falta para entender un fallo: el modelo, los tokens, el motivo
 del error, el oficio y la zona que buscó el agente, los números de los trabajadores que
-encontró y propuso, por qué el código le devolvió una propuesta, y qué pasajes encontró y citó
-la ayuda. Del chat de una orden, cuántos mensajes se leyeron y sobre qué temas hubo acuerdo
+encontró y propuso, por qué el código le devolvió una propuesta, qué pasajes encontró y citó
+la ayuda, y si quien la revisa dio cada frase por buena (`yes`, `partly` o `no`). Del chat de una orden, cuántos mensajes se leyeron y sobre qué temas hubo acuerdo
 (`price`, `date`...), sin el precio, el día ni la hora.
 
 **No es anónimo para quien tenga acceso a la base.** El número de la conversación está en la
@@ -63,13 +63,17 @@ cumplir sus 14 días, y la cuenta todavía se puede encontrar por la hora en `Ag
 | `gen_ai.*`, `http.*`, `error.type` | de OpenTelemetry. Los de IA generativa salen de [open-telemetry/semantic-conventions-genai](https://github.com/open-telemetry/semantic-conventions-genai) (commit `984cd33`, leído el 2026-12-24) y están «en desarrollo»: pueden cambiar, y por eso solo se escriben en `attributes.py` |
 | `findmyworker.*` | nuestros, para lo que el estándar no nombra: quién contestó, por qué no lo hizo el modelo, el estado de cada modelo, lo que hizo el código con cada herramienta |
 
+Para el resultado de una evaluación, el estándar tiene un evento, `gen_ai.evaluation.result`, uno por
+resultado (en desarrollo, commit `753c589`, leído el 2026-12-30). Aquí solo se guardan pasos y no
+eventos: lo que dice la revisión de cada frase va junto en su paso, en `findmyworker.knowledge.verdicts`.
+
 ## Dónde hay trazas
 
 | Función | Raíz | Pasos |
 |---|---|---|
 | «Cuéntame qué pasa» (`POST /api/intake/`) | `invoke_workflow problem_intake` | la pasarela y cada intento con un modelo |
 | El agente (`POST /api/agent/conversations/<id>/messages/`) | `invoke_agent hiring_agent` | la espera por la cuota del minuto, la pasarela, cada intento, cada herramienta, y las reglas cuando terminan ellas |
-| La ayuda con respuesta redactada (`POST /api/knowledge/answer/`) | `invoke_workflow knowledge_answer` | la búsqueda de los pasajes (`retrieval`), la espera, la pasarela y cada intento |
+| La ayuda con respuesta redactada (`POST /api/knowledge/answer/`) | `invoke_workflow knowledge_answer` | la búsqueda de los pasajes (`retrieval`), la espera, la pasarela y cada intento. Si escribió algo, la revisión (`review`) con los suyos |
 | «¿Qué acordamos?» (`POST /api/orders/<id>/agreements/`) | `invoke_workflow chat_agreements` | la espera, la pasarela y cada intento; sin pasos si leyeron las reglas sin preguntar a nadie |
 
 La distinción es del estándar: `invoke_agent` cuando el modelo decide los pasos con sus
@@ -139,6 +143,8 @@ el registro de la pasarela ese intento sigue siendo `invalid_output`.
 | `citation_missing`, `unknown_passage` | una frase que no cita ningún pasaje, o que cita uno que no recibió |
 | `figures_not_in_passages` | una cifra, un plazo o un artículo que no está en los pasajes que cita |
 | `has_link` | un enlace |
+| `not_backed` | una frase que quien la revisa no encontró entera en el pasaje que cita |
+| `review_incomplete` | una revisión que no dice algo de cada frase (`knowledge/review.py`) |
 | `invalid_output` | una respuesta con otra forma |
 
 El motivo de `left_out` es la comprobación que no pasó (`agreements/reading.py`):

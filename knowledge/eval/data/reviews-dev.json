@@ -1,0 +1,255 @@
+{
+ "model": "openai/gpt-oss-20b",
+ "effort": "low",
+ "review_version": "v3",
+ "items": {
+  "q01": {
+   "fingerprint": "6e153527198931edf212c48cd001305552034d645cf50665ac3a9a5d1b9c16ab",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"FindMyWorker no cobra ni transfiere dinero\",\"el pago que muestra la aplicación es una simulación\",\"No pide tarjeta ni cuenta bancaria\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"}]}",
+   "prompt_tokens": 1015,
+   "completion_tokens": 259,
+   "latency_ms": 1063,
+   "asked_on": "2026-12-31"
+  },
+  "q05": {
+   "fingerprint": "652bcc46f4ae75c69299f121f876c4134700f83c7c61ba706c37856a3109037b",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"FindMyWorker no cobra ninguna penalización por cancelar.\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"}]}",
+   "prompt_tokens": 970,
+   "completion_tokens": 118,
+   "latency_ms": 500,
+   "asked_on": "2026-12-31"
+  },
+  "q07": {
+   "fingerprint": "99788794d9cd9ab0e08b91ef175c61edd12bb02e0010795669cfbbe1f83cfafd",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"no puede ser solo números\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"},{\"sentence\":\"F2\",\"evidence\":[\"Debe tener al menos 8 caracteres, no puede ser solo números, no puede ser una de las más comunes y no puede parecerse demasiado a tu nombre o a tu correo.\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"}]}",
+   "prompt_tokens": 1015,
+   "completion_tokens": 192,
+   "latency_ms": 514,
+   "asked_on": "2026-12-31"
+  },
+  "q09": {
+   "fingerprint": "a0f2452ed232b3e4685de9ab595e5fc5d8429f1c24ea87c09f460b8420f5ccb7",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"«Verificado» significa que un administrador de FindMyWorker aprobó el perfil del trabajador.\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"},{\"sentence\":\"F2\",\"evidence\":[\"Solo se puede enviar una solicitud a un trabajador verificado, y la búsqueda inteligente solo recomienda verificados.\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"}]}",
+   "prompt_tokens": 1083,
+   "completion_tokens": 196,
+   "latency_ms": 571,
+   "asked_on": "2026-12-31"
+  },
+  "q11": {
+   "fingerprint": "b8d57b083bc51a56f7f8d2c9263f0040dec011fb4c08ec10c8f3ff59bc0ccbc3",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"la tarifa por hora queda fija para esa orden\",\"si el trabajador cambia su tarifa después, tus horas se siguen calculando con la que tenía al aceptar.\"],\"conditions\":[\"si el trabajador cambia su tarifa después\"],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"}]}",
+   "prompt_tokens": 976,
+   "completion_tokens": 241,
+   "latency_ms": 582,
+   "asked_on": "2026-12-31"
+  },
+  "q15": {
+   "fingerprint": "cec3b319f38d84d08fd3d3d03f96245c74260ec83f1d2825812fa368455ab5ff",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"El trabajador puede editar o borrar un registro mientras el cliente no lo haya aprobado.\"],\"conditions\":[\"mientras el cliente no lo haya aprobado\"],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"},{\"sentence\":\"F2\",\"evidence\":[\"Si ya está aprobado, el cliente tiene que quitar la aprobación primero.\"],\"conditions\":[\"Si ya está aprobado\",\"el cliente tiene que quitar la aprobación primero\"],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"}]}",
+   "prompt_tokens": 1011,
+   "completion_tokens": 384,
+   "latency_ms": 737,
+   "asked_on": "2026-12-31"
+  },
+  "q17": {
+   "fingerprint": "1a7ec59a60ade4ef8d6c1d40c65efe090eee26a03d2bbb534582a11a08bf314e",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"el chat se cierra cuando la orden se marca como completada o cancelada\"],\"conditions\":[\"cuando se completa o se cancela\"],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"}]}",
+   "prompt_tokens": 1004,
+   "completion_tokens": 151,
+   "latency_ms": 605,
+   "asked_on": "2026-12-31"
+  },
+  "q19": {
+   "fingerprint": "087ff5f520b8661508361ae0be726d1ab886ddbe7efbe00644abf8668bea2654",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"la cercanía (10 %)\",\"la cercanía (20 %)\"],\"conditions\":[\"Si no menciona ningún oficio\"],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"},{\"sentence\":\"F2\",\"evidence\":[\"el parecido entre lo que escribes y el perfil (40 %)\",\"que el oficio sea el que pides (30 %)\",\"la calificación (20 %)\"],\"conditions\":[],\"omitted\":[\"Si el trabajador tiene mayor parecido con tu búsqueda\"],\"problem\":\"la frase afirma que esos pesos pueden superar la ventaja de estar más cerca, algo que el texto no menciona explícitamente\",\"support\":\"partly\"}]}",
+   "prompt_tokens": 1109,
+   "completion_tokens": 952,
+   "latency_ms": 1603,
+   "asked_on": "2026-12-31"
+  },
+  "q23": {
+   "fingerprint": "6ad6d2b7ab60ed78069bac4b3743ec9e112e4e988c017f4551bdeb675a5862e1",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"De no indicarse el término de garantía, el término será de un año para productos nuevos.\"],\"conditions\":[\"De no indicarse el término de garantía\"],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"}]}",
+   "prompt_tokens": 1057,
+   "completion_tokens": 141,
+   "latency_ms": 443,
+   "asked_on": "2026-12-31"
+  },
+  "q25": {
+   "fingerprint": "eb469d18ef9801c1309b65e6ac34e85b0632c1bbc6e45b05ab8822e9be5320e6",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"En los casos de prestación de servicios, cuando haya incumplimiento se procederá, a elección del consumidor, a la prestación del servicio en las condiciones en que fue contratado o a la devolución del precio pagado.\"],\"conditions\":[\"a elección del consumidor\",\"cuando haya incumplimiento\"],\"omitted\":[\"a elección del consumidor\",\"cuando haya incumplimiento\"],\"problem\":\"La frase no menciona que la acción solo es válida cuando hay incumplimiento ni que es a elección del consumidor.\",\"support\":\"partly\"},{\"sentence\":\"F2\",\"evidence\":[\"En los casos de prestación de servicios que suponen la entrega de un bien, repararlo, sustituirlo por otro de las mismas características, o pagar su equivalente en dinero en caso de destrucción parcial o total causada con ocasión del servicio defectuoso. Para los efectos de este numeral, el valor del bien se determinará según sus características, estado y uso.\"],\"conditions\":[\"En los casos de prestación de servicios que suponen la entrega de un bien\",\"en caso de destrucción parcial o total causada con ocasión del servicio defectuoso\",\"para los efectos de este numeral, el valor del bien se determinará según sus características, estado y uso\"],\"omitted\":[\"en caso de destrucción parcial o total causada con ocasión del servicio defectuoso\",\"para los efectos de este numeral, el valor del bien se determinará según sus características, estado y uso\"],\"problem\":\"La frase omite la condición de que la destrucción parcial o total sea causada con ocasión del servicio defectuoso y la determinación del valor del bien.\",\"support\":\"partly\"}]}",
+   "prompt_tokens": 1135,
+   "completion_tokens": 1186,
+   "latency_ms": 1726,
+   "asked_on": "2026-12-31"
+  },
+  "q29": {
+   "fingerprint": "4fc3dc65e86cdd3c2a8af0d978f5b158e73b8883bc41759e69765185b1142f87",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"El término máximo para ejercer el derecho de retracto será de cinco (5) días hábiles contados a partir de la entrega del bien o de la celebración del contrato en caso de la prestación de servicios.\"],\"conditions\":[\"a partir de la entrega del bien o de la celebración del contrato\"],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"}]}",
+   "prompt_tokens": 1168,
+   "completion_tokens": 252,
+   "latency_ms": 552,
+   "asked_on": "2026-12-31"
+  },
+  "q31": {
+   "fingerprint": "bfa2f6433d5c0740852226b7c708d43fb8dd7c95524d061d0ee29f3edac4b2b6",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"no podrá exceder de quince (15) días calendario desde el momento en que ejerció el derecho\"],\"conditions\":[\"y haya cumplido con las obligaciones: i) suministrar los datos correctos y completos requeridos por el proveedor para efectuar el proceso, ii) la devolución del producto en los términos del presente artículo\"],\"omitted\":[\"y haya cumplido con las obligaciones: i) suministrar los datos correctos y completos requeridos por el proveedor para efectuar el proceso, ii) la devolución del producto en los términos del presente artículo\"],\"problem\":\"no menciona las obligaciones que deben cumplirse para que se aplique el plazo\",\"support\":\"partly\"} ,{\"sentence\":\"F2\",\"evidence\":[\"PARÁGRAFO 1o. Todos los actores, incluida la entidad financiera, deberán cumplir con el término establecido en el presente artículo.\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"}]}",
+   "prompt_tokens": 1292,
+   "completion_tokens": 377,
+   "latency_ms": 788,
+   "asked_on": "2026-12-31"
+  },
+  "q33": {
+   "fingerprint": "79d07b079d10596c759ab0f6f2d8713abe404dad6efe9dc0762d59bf4d06a830",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"los participantes del proceso de pago deberán reversar los pagos que solicite el consumidor cuando sea objeto de fraude\"],\"conditions\":[\"cuando sea objeto de fraude\"],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"},{\"sentence\":\"F2\",\"evidence\":[\"Para que proceda la reversión del pago, dentro los cinco (5) días hábiles siguientes a la fecha en que el consumidor tuvo noticia de la operación fraudulenta o no solicitada o que debió haber recibido el producto o lo recibió defectuoso o sin que correspondiera a lo solicitado, el consumidor deberá presentar queja ante el proveedor y devolver el producto, cuando sea procedente, y notificar de la reclamación al emisor del instrumento de pago electrónico utilizado para realizar la compra\"],\"conditions\":[\"dentro los cinco (5) días hábiles siguientes a la fecha en que el consumidor tuvo noticia de la operación fraudulenta o no solicitada o que debió haber recibido el producto o lo recibió defectuoso o sin que correspondiera a lo solicitado\",\"el consumidor deberá presentar queja ante el proveedor y devolver el producto, cuando sea procedente, y notificar de la reclamación al emisor del instrumento de pago electrónico utilizado para realizar la compra\"],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"}]}",
+   "prompt_tokens": 1303,
+   "completion_tokens": 670,
+   "latency_ms": 1252,
+   "asked_on": "2026-12-31"
+  },
+  "q37": {
+   "fingerprint": "788b2831419cb3e3b5538c64c592902f669ef5b79150eef47765390e06e5084e",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"Las demandas para efectividad de garantía, deberán presentarse a más tardar dentro del año siguiente a la expiración de la garantía\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"}]}",
+   "prompt_tokens": 1053,
+   "completion_tokens": 166,
+   "latency_ms": 476,
+   "asked_on": "2026-12-31"
+  },
+  "q39": {
+   "fingerprint": "02b67bbecb5a8901845260604ae5346ae6f6d3b716025452d1ff6e311f8c42a0",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[],\"conditions\":[],\"omitted\":[],\"problem\":\"el texto no menciona la imposibilidad de excluir la responsabilidad del productor o proveedor\",\"support\":\"no\"},{\"sentence\":\"F2\",\"evidence\":[\"Garantía: Obligación temporal, solidaria a cargo del productor y el proveedor, de responder por el buen estado del producto y la conformidad del mismo con las condiciones de idoneidad, calidad y seguridad legalmente exigibles o las ofrecidas. La garantía legal no tendrá contraprestación adicional al precio del producto.\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"}]}",
+   "prompt_tokens": 1054,
+   "completion_tokens": 432,
+   "latency_ms": 833,
+   "asked_on": "2026-12-31"
+  },
+  "c01": {
+   "fingerprint": "0e363e0f3378ff45f1692acf2e957f75ee26ffaca920638599a39e0bf5457e49",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"En la lista de trabajadores puedes buscar por nombre, por oficio o por palabras de la presentación\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"},{\"sentence\":\"F2\",\"evidence\":[\"con tildes o sin ellas\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"},{\"sentence\":\"F3\",\"evidence\":[],\"conditions\":[],\"omitted\":[],\"problem\":\"la frase afirma que se pueden ver solo los trabajadores libres ese día, pero el texto no menciona esta posibilidad\",\"support\":\"no\"}]}",
+   "prompt_tokens": 1032,
+   "completion_tokens": 329,
+   "latency_ms": 718,
+   "asked_on": "2026-12-31"
+  },
+  "c02": {
+   "fingerprint": "724f088dd5a753339522d4d60f0c712d498277c4e9fac6d5d92fb547839f337a",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"En la pantalla de inicio de sesión, pide recuperar la contraseña y escribe tu correo. Si hay una cuenta con ese correo, te llega un enlace para elegir otra contraseña.\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"},{\"sentence\":\"F2\",\"evidence\":[],\"conditions\":[],\"omitted\":[],\"problem\":\"La frase afirma que la aplicación indica que no hay cuenta, pero el texto indica que la respuesta es la misma sin importar si existe la cuenta.\",\"support\":\"no\"},{\"sentence\":\"F3\",\"evidence\":[\"Puedes cambiarla escribiendo la contraseña actual y la nueva.\"],\"conditions\":[],\"omitted\":[],\"problem\":\"La frase añade que la cuenta debe estar con sesión abierta, condición no mencionada en el texto.\",\"support\":\"partly\"}]}",
+   "prompt_tokens": 1132,
+   "completion_tokens": 567,
+   "latency_ms": 1096,
+   "asked_on": "2026-12-31"
+  },
+  "c03": {
+   "fingerprint": "b5aacdb7763df2e04a0e5a531995a2784594ad242fe4be17d29e5a04c9d1ef6a",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"Antes de enviar tu texto al modelo se quitan los correos, los teléfonos\"],\"conditions\":[],\"omitted\":[\"los nombres\"],\"problem\":\"La frase indica que también se quitan los nombres, pero el texto aclara que los nombres no se detectan ni se eliminan.\",\"support\":\"no\"},{\"sentence\":\"F2\",\"evidence\":[\"El registro que se guarda de cada consulta no incluye el texto que escribiste\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"},{\"sentence\":\"F3\",\"evidence\":[\"si no está disponible, unas reglas de palabras clave\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"}]}",
+   "prompt_tokens": 1175,
+   "completion_tokens": 627,
+   "latency_ms": 1056,
+   "asked_on": "2026-12-31"
+  },
+  "c04": {
+   "fingerprint": "09a7ba2263a50b385076bddf1e07169ebc5af1208ab6b60e3178ee98a5cde490",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"Solo el cliente puede marcar la orden como terminada\",\"hace falta que haya horas aprobadas\"],\"conditions\":[\"sin ellas el precio es cero y la orden no se puede completar\"],\"omitted\":[\"sin ellas el precio es cero y la orden no se puede completar\"],\"problem\":\"No menciona la consecuencia de no haber horas aprobadas\",\"support\":\"partly\"},{\"sentence\":\"F2\",\"evidence\":[\"Una orden completada ya no cambia de estado\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"},{\"sentence\":\"F3\",\"evidence\":[],\"conditions\":[],\"omitted\":[],\"problem\":\"El texto no indica que la orden pase a «En curso» cuando el trabajador acepta la solicitud; en cambio, pasa cuando registra las primeras horas o cuando el cliente simula el pago\",\"support\":\"no\"}]}",
+   "prompt_tokens": 1116,
+   "completion_tokens": 706,
+   "latency_ms": 1115,
+   "asked_on": "2026-12-31"
+  },
+  "c05": {
+   "fingerprint": "6b52cc8785a289c664cf168428122a79b1c7e7c029b4bff3596d5893e9296d94",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"con la orden «Aceptada» o «En curso»\",\"un registro por día\",\"sin fechas futuras\"],\"conditions\":[\"Solo puede hacerlo con la orden «Aceptada» o «En curso»\"],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"},{\"sentence\":\"F2\",\"evidence\":[\"Solo las horas aprobadas cuentan para el precio\"],\"conditions\":[\"Solo las horas aprobadas cuentan para el precio\"],\"omitted\":[\"Solo las horas aprobadas cuentan para el precio\"],\"problem\":\"la frase omite la condición de que solo las horas aprobadas cuentan\",\"support\":\"partly\"},{\"sentence\":\"F3\",\"evidence\":[\"El cliente revisa cada registro y lo aprueba\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"}]}",
+   "prompt_tokens": 1101,
+   "completion_tokens": 633,
+   "latency_ms": 1115,
+   "asked_on": "2026-12-31"
+  },
+  "c06": {
+   "fingerprint": "0269dc81ae417befbe800c34c497e929aa0aab25c43504bf3732c10ae83d7945",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"Sin una tarifa mayor que cero, un trabajador no puede recibir solicitudes.\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"},{\"sentence\":\"F2\",\"evidence\":[],\"conditions\":[],\"omitted\":[],\"problem\":\"La frase afirma que un administrador debe haberte verificado, pero el texto no menciona ninguna verificación por parte de un administrador.\",\"support\":\"no\"},{\"sentence\":\"F3\",\"evidence\":[\"El portafolio es público.\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"}]}",
+   "prompt_tokens": 1098,
+   "completion_tokens": 420,
+   "latency_ms": 898,
+   "asked_on": "2026-12-31"
+  },
+  "c07": {
+   "fingerprint": "d04db06fd7953d0829980a5c700310d559070b1c218555614a65de9dcc338e1a",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"El precio es el número de horas aprobadas por la tarifa por hora de la orden.\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"},{\"sentence\":\"F2\",\"evidence\":[\"No es un precio cerrado desde el principio: sube o baja según las horas que el cliente apruebe.\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"},{\"sentence\":\"F3\",\"evidence\":[\"Los materiales no tienen un campo propio en la orden, así que ese total no los incluye.\"],\"conditions\":[],\"omitted\":[],\"problem\":\"se los pagas al trabajador al terminar\",\"support\":\"partly\"}]}",
+   "prompt_tokens": 1072,
+   "completion_tokens": 586,
+   "latency_ms": 1006,
+   "asked_on": "2026-12-31"
+  },
+  "c08": {
+   "fingerprint": "29a38679e0ca684ecc974c4763626bc2d7bf14179dbf8d1ebca75c1922c8ed3e",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"Los productos usados en los que haya expirado el término de la garantía legal podrán ser vendidos sin garantía\"],\"conditions\":[\"circunstancia que debe ser informada y aceptada por escrito claramente por el consumidor\"],\"omitted\":[\"circunstancia que debe ser informada y aceptada por escrito claramente por el consumidor\"],\"problem\":\"La frase omite que la venta sin garantía solo aplica cuando el término de garantía ha expirado y que el consumidor debe haber sido informado y aceptado por escrito.\",\"support\":\"partly\"},{\"sentence\":\"F2\",\"evidence\":[\"En caso contrario se entenderá que el producto tiene garantía de tres (3) meses\"],\"conditions\":[\"En caso contrario\"],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"},{\"sentence\":\"F3\",\"evidence\":[],\"conditions\":[],\"omitted\":[],\"problem\":\"El texto indica que si se cambia una pieza, esa pieza tiene garantía propia, no que el plazo de garantía del producto entero se reinicie.\",\"support\":\"no\"}]}",
+   "prompt_tokens": 1189,
+   "completion_tokens": 589,
+   "latency_ms": 984,
+   "asked_on": "2026-12-31"
+  },
+  "c09": {
+   "fingerprint": "0a52e06e8a4f71ce7f6029e5ba6555ef3849d2b6917eb1202579615c50ef963b",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"Quien preste el servicio debe expedir un recibo del bien en el cual se mencione la fecha de la recepción, y el nombre del propietario o de quien hace entrega, su dirección y teléfono, la identificación del bien, la clase de servicio, las sumas que se abonan como parte del precio, el término de la garantía que otorga, y si es posible determinarlos en ese momento, el valor del servicio y la fecha de devolución.\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"},{\"sentence\":\"F2\",\"evidence\":[\"Si el consumidor no lo retira se entenderá por ley que abandona el bien\"],\"conditions\":[\"Pasado un (1) mes a partir de la fecha prevista para la devolución o a la fecha en que el consumidor debía aceptar o rechazar expresamente el servicio, de conformidad con lo previsto en el numeral 1 anterior sin que el consumidor acuda a retirar el bien\"],\"omitted\":[\"Pasado un (1) mes a partir de la fecha prevista para la devolución o a la fecha en que el consumidor debía aceptar o rechazar expresamente el servicio, de conformidad con lo previsto en el numeral 1 anterior sin que el consumidor acuda a retirar el bien\"],\"problem\":\"La frase omite la condición de que el abandono se entiende solo después de un mes y sin que el consumidor retire el bien.\",\"support\":\"partly\"},{\"sentence\":\"F3\",\"evidence\":[\"Quien preste el servicio asume la custodia y conservación adecuada del bien\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"}]}",
+   "prompt_tokens": 1589,
+   "completion_tokens": 1061,
+   "latency_ms": 1507,
+   "asked_on": "2026-12-31"
+  },
+  "c10": {
+   "fingerprint": "0d736519777364b8b0eb03500dcee76c4656e97f17beca7189946f8e6b8d7fb4",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"El productor o el proveedor deberá dar respuesta dentro de los quince (15) días hábiles siguientes a la recepción de la reclamación.\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"},{\"sentence\":\"F2\",\"evidence\":[\"Si dentro del término señalado por la ley el productor o proveedor no da respuesta, se tendrá como indicio grave en su contra.\"],\"conditions\":[],\"omitted\":[],\"problem\":\"La frase afirma que la falta de respuesta implica aceptación de la reclamación, pero el texto solo indica que se considerará indicio grave, sin afirmar aceptación.\",\"support\":\"no\"},{\"sentence\":\"F3\",\"evidence\":[\"Si la respuesta es negativa, o si la atención, la reparación, o la prestación realizada a título de efectividad de la garantía no es satisfactoria, el consumidor podrá acudir ante el juez competente o la Superintendencia.\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"}]}",
+   "prompt_tokens": 1572,
+   "completion_tokens": 461,
+   "latency_ms": 837,
+   "asked_on": "2026-12-31"
+  },
+  "c11": {
+   "fingerprint": "303a22ebb9112f376c1b8ccd6b309267c5183ea63acfdfcc0432c08d62d1faef",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"el consumidor no estará obligado ni a la conservación, ni a gestionar, ni a pagar la devolución de lo recibido.\"],\"conditions\":[\"Cuando el consumidor no haya aceptado expresamente el ofrecimiento de un producto, queda prohibido establecer o renovar dicho ofrecimiento, si este le genera un costo al consumidor.\",\"Si con el ofrecimiento se incluye el envío del producto, el consumidor no estará obligado ni a la conservación, ni a gestionar, ni a pagar la devolución de lo recibido.\"],\"omitted\":[\"si este le genera un costo al consumidor\",\"Si con el ofrecimiento se incluye el envío del producto\"],\"problem\":\"\",\"support\":\"yes\"},{\"sentence\":\"F2\",\"evidence\":[\"queda prohibido establecer o renovar dicho ofrecimiento\"],\"conditions\":[\"Cuando el consumidor no haya aceptado expresamente el ofrecimiento de un producto, queda prohibido establecer o renovar dicho ofrecimiento, si este le genera un costo al consumidor.\",\"Si con el ofrecimiento se incluye el envío del producto, el consumidor no estará obligado ni a la conservación, ni a gestionar, ni a pagar la devolución de lo recibido.\"],\"omitted\":[\"si este le genera un costo al consumidor\",\"Si con el ofrecimiento se incluye el envío del producto\"],\"problem\":\"\",\"support\":\"yes\"},{\"sentence\":\"F3\",\"evidence\":[\"En los contratos de suministro de bienes confeccionados conforme a las especificaciones del consumidor o claramente personalizados;\",\"En los contratos de adquisición de bienes perecederos;\"],\"conditions\":[\"Se exceptúan del derecho de retracto, los siguientes casos:\",\"1. En los contratos de prestación de servicios cuya prestación haya comenzado con el acuerdo del consumidor;\",\"2. En los contratos de suministro de bienes o servicios cuyo precio esté sujeto a fluctuaciones de coeficientes del mercado financiero que el productor no pueda controlar;\",\"3. En los contratos de suministro de bienes confeccionados conforme a las especificaciones del consumidor o claramente personalizados;\",\"4. En los contratos de suministro de bienes que, por su naturaleza, no puedan ser devueltos o puedan deteriorarse o caducar con rapidez;\",\"5. En los contratos de servicios de apuestas y loterías;\",\"6. En los contratos de adquisición de bienes perecederos;\",\"7. En los contratos de adquisición de bienes de uso personal.\"],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"}]}",
+   "prompt_tokens": 1275,
+   "completion_tokens": 955,
+   "latency_ms": 1511,
+   "asked_on": "2026-12-31"
+  },
+  "c12": {
+   "fingerprint": "c999fe9dbcef26bca2ce86c6d7542a00e70f2f0fbd6bd5ddfe476eb8227a5e07",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"Ante los consumidores, la responsabilidad por la garantía legal recae solidariamente en los productores y proveedores respectivos.\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"},{\"sentence\":\"F2\",\"evidence\":[\"El uso indebido del bien por parte del consumidor\"],\"conditions\":[\"cuando demuestre que el defecto proviene de:\",\"El productor o proveedor se exonerará de la responsabilidad que se deriva de la garantía\"],\"omitted\":[\"cuando demuestre que el defecto proviene de:\",\"El productor o proveedor se exonerará de la responsabilidad que se deriva de la garantía\"],\"problem\":\"omits that the producer must prove the defect came from misuse\",\"support\":\"partly\"},{\"sentence\":\"F3\",\"evidence\":[\"de forma gratuita u onerosa\",\"En este último caso se deberá obtener la aceptación expresa por parte del consumidor, la cual deberá constar en el escrito que le dé soporte.\"],\"conditions\":[\"cuando amplíen o mejoren la cobertura de esta, de forma gratuita u onerosa\",\"En este último caso se deberá obtener la aceptación expresa por parte del consumidor, la cual deberá constar en el escrito que le dé soporte.\"],\"omitted\":[\"cuando amplíen o mejoren la cobertura de esta, de forma gratuita u onerosa\",\"En este último caso se deberá obtener la aceptación expresa por parte del consumidor, la cual deberá constar en el escrito que le dé soporte.\"],\"problem\":\"phrase claims no charge, but text allows charge if onerosa\",\"support\":\"no\"}]}",
+   "prompt_tokens": 1455,
+   "completion_tokens": 957,
+   "latency_ms": 1650,
+   "asked_on": "2026-12-31"
+  },
+  "c13": {
+   "fingerprint": "91642785c837c023b0ac9f8253d485d0022f7741fb62da99a5dbbeea6e0bf277",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"incluidos todos los impuestos y costos adicionales\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"},{\"sentence\":\"F2\",\"evidence\":[\"el consumidor sólo estará obligado al pago del precio más bajo\"],\"conditions\":[\"En el evento de que aparezcan dos (2) o más precios, que existan tachaduras o enmendaduras\"],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"},{\"sentence\":\"F3\",\"evidence\":[\"El medio de comunicación será responsable solidariamente solo si se comprueba dolo o culpa grave\"],\"conditions\":[\"solo si se comprueba dolo o culpa grave\"],\"omitted\":[],\"problem\":\"La frase omite la condición de que el medio responda solo si se comprueba dolo o culpa grave\",\"support\":\"partly\"}]}",
+   "prompt_tokens": 1341,
+   "completion_tokens": 566,
+   "latency_ms": 1101,
+   "asked_on": "2026-12-31"
+  },
+  "c14": {
+   "fingerprint": "5ad90966a6fa23e3a7ed33d204a0799af141f9b7db550fbd17f378f3a4d3e42c",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"Impliquen renuncia de los derechos del consumidor que por ley les corresponden;\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"},{\"sentence\":\"F2\",\"evidence\":[\"serán ineficaces de pleno derecho.\"],\"conditions\":[\"En caso de ser incluidas\"],\"omitted\":[\"En caso de ser incluidas\"],\"problem\":\"deja de valer el contrato entero\",\"support\":\"partly\"},{\"sentence\":\"F3\",\"evidence\":[\"no se podrán incluir cláusulas que permitan al productor y/o proveedor modificar unilateralmente el contrato\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"}]}",
+   "prompt_tokens": 1640,
+   "completion_tokens": 563,
+   "latency_ms": 990,
+   "asked_on": "2026-12-31"
+  },
+  "c15": {
+   "fingerprint": "ea1de9df3706073455d6f833d80447f27a865c5db570843be7ac54d575ffe342",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"reparación totalmente gratuita\",\"de ser necesario\"],\"conditions\":[\"de ser necesario\"],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"},{\"sentence\":\"F2\",\"evidence\":[\"la devolución total o parcial del precio pagado\"],\"conditions\":[\"En caso de repetirse la falla\",\"atendiendo a la naturaleza del bien y a las características del defecto, a elección del consumidor\"],\"omitted\":[\"atendiendo a la naturaleza del bien y a las características del defecto, a elección del consumidor\"],\"problem\":\"omits that the refund depends on the nature of the defect and consumer choice\",\"support\":\"partly\"},{\"sentence\":\"F3\",\"evidence\":[\"el garante o quien realice la reparación en su nombre estará obligado a entregar al consumidor constancia de reparación indicando lo siguiente: 1. Descripción de la reparación efectuada. 2. Las piezas reemplazadas o reparadas.\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"}]}",
+   "prompt_tokens": 1397,
+   "completion_tokens": 562,
+   "latency_ms": 982,
+   "asked_on": "2026-12-31"
+  },
+  "c16": {
+   "fingerprint": "af53dd09a36bb8f6aa6c83941e30c460af77d715ce80fe7828fd77b8114a7783",
+   "content": "{\"sentences\":[{\"sentence\":\"F1\",\"evidence\":[\"deberá exigir a todos los oferentes información que permita su identificación\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"},{\"sentence\":\"F2\",\"evidence\":[\"Esta información podrá ser consultada por quien haya comprado un producto con el fin de presentar una queja o reclamo\"],\"conditions\":[\"por quien haya comprado un producto con el fin de presentar una queja o reclamo\"],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"},{\"sentence\":\"F3\",\"evidence\":[\"debe tener, como mínimo, el nombre, el documento, la dirección y los teléfonos.\"],\"conditions\":[],\"omitted\":[],\"problem\":\"\",\"support\":\"yes\"}]}",
+   "prompt_tokens": 1205,
+   "completion_tokens": 359,
+   "latency_ms": 745,
+   "asked_on": "2026-12-31"
+  }
+ }
+}
