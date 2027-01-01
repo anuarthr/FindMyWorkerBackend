@@ -79,6 +79,7 @@ flowchart TB
 | [Embeddings in the search](users/search_eval/README.md) | NDCG@5 of 0.865 with them and 0.861 without | The difference could be down to chance, and the model does not fit in the 512 MB of the free server |
 | [A trained trade classifier](intake/classifier/README.md) | Macro F1 of 0.892 on 63 test texts; word lists, 0.819 | With so few texts, the difference could be down to chance too |
 | [A trained reader of reviews](orders/review_aspects/README.md) | Macro F1 of 0.713 on 204 test reviews; word lists, 0.726 | It does not beat the lists, which the assistant uses as a second opinion |
+| [A second model that checks the written answers](docs/KNOWLEDGE_RAG.md#otro-modelo-la-revisa) | On 50 new sentences, it finds 4 of the 11 with something wrong and stops 8 of the 39 good ones; counting shared words, 4 and 10 | It does not beat counting words, although it found 23 of 27 on the sentences it was tuned with. It only runs with the written answers, which are off |
 
 Macro F1 is the average of the F1 of each class, which combines precision and recall, from 0 to 1.
 

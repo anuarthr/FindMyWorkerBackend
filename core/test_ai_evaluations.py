@@ -31,8 +31,8 @@ URL = '/api/admin/metrics/ai-evaluations/'
 User = get_user_model()
 
 KEYS = [
-    'worker_search', 'problem_intake', 'hiring_agent', 'help_retrieval', 'help_answers', 'chat_agreements',
-    'trade_classifier', 'review_aspects', 'model_gateway', 'agent_memory',
+    'worker_search', 'problem_intake', 'hiring_agent', 'help_retrieval', 'help_answers', 'help_review',
+    'chat_agreements', 'trade_classifier', 'review_aspects', 'model_gateway', 'agent_memory',
 ]
 # Lo que trae cada medida, la principal y las demás.
 PART = ['metric', 'cases', 'unit', 'held_out', 'graded_by', 'measured_on', 'repeated_in_ci', 'results', 'comparisons']
@@ -47,7 +47,7 @@ WITH_KEY = {
     'LLM_BASE_URL': 'https://api.groq.com/openai/v1', 'LLM_MODEL': 'openai/gpt-oss-20b',
     'LLM_FALLBACKS': ['groq:gpt-oss-120b'], 'LLM_ROUTING': 'priority',
     'HIRING_AGENT_ENABLED': True, 'HIRING_AGENT_DAILY_REQUEST_LIMIT': 40,
-    'KNOWLEDGE_ANSWERS': True, 'KNOWLEDGE_DAILY_REQUEST_LIMIT': 40,
+    'KNOWLEDGE_ANSWERS': True, 'KNOWLEDGE_REVIEW': True, 'KNOWLEDGE_DAILY_REQUEST_LIMIT': 40,
     'CHAT_AGREEMENTS': True, 'CHAT_AGREEMENTS_DAILY_REQUEST_LIMIT': 40,
 }
 
@@ -62,6 +62,8 @@ SCORES = {'words': 'words', 'vectors': 'vectors'}
 LISTS = {**SCORES, 'hybrid': 'hybrid'}
 WRITTEN = {'search_then_model': 'search, then model', 'model': 'model'}
 DECIDED = {'search': 'search', **WRITTEN}
+TOLD_APART = {'common_words': 'without a model', 'model': 'sentences'}
+STOPPED = {'no_review': 'nothing', 'model': 'partly or no'}
 READERS = {
     'rules': 'rules', 'model': 'model', 'model_without_rules': 'model without the rules',
     'model_without_checks': 'model without the checks',
@@ -74,6 +76,7 @@ REMEMBERED = {'whole_log': 'todo', 'without_results': 'sin_resultados', 'notes':
 
 # De cada medida, en el orden en que sale: su clave, cuántos casos son, de cuántos es la cuenta (None
 # si el fichero no guarda una cuenta) y dónde está cada resultado. En {} va su nombre en el fichero.
+# Con « + », la suma de dos números.
 MEASURED = {
     'worker_search': [('ndcg_at_5', 'queries/test', None, 'ndcg@5/test/{}', SEARCHES)],
     'problem_intake': [
@@ -99,6 +102,15 @@ MEASURED = {
         ('answered', 'policies/model/answerable', 'policies/{}/answerable', 'policies/{}/answered', DECIDED),
         ('silent_without_answer', 'policies/model/unanswerable', 'policies/{}/unanswerable', 'policies/{}/silent',
          DECIDED),
+    ],
+    'help_review': [
+        ('wrong_sentences_found', 'test/sentences/found/of', 'test/{}/found/of', 'test/{}/found/hits', TOLD_APART),
+        ('good_sentences_accused', 'test/sentences/accused/of', 'test/{}/accused/of', 'test/{}/accused/hits',
+         TOLD_APART),
+        ('answers_shown_with_an_error', 'test/answers/nothing/shown/bad + test/answers/nothing/shown/good',
+         'test/answers/{0}/shown/bad + test/answers/{0}/shown/good', 'test/answers/{}/shown/bad', STOPPED),
+        ('good_answers_shown', 'test/answers/nothing/shown/good',
+         'test/answers/{0}/shown/good + test/answers/{0}/stopped/good', 'test/answers/{}/shown/good', STOPPED),
     ],
     'chat_agreements': [
         ('agreements_right', 'chats', 'readers/{0}/agreed/right + readers/{0}/agreed/missed',
@@ -137,6 +149,8 @@ COMPARED = {
     ('help_retrieval', 1): ('test/differences/{} - {}', [
         ('vectors', 'words'), ('hybrid', 'words'), ('hybrid', 'vectors'),
     ]),
+    ('help_review', 0): ('test/against no model/found/p', [('model', 'common_words')]),
+    ('help_review', 1): ('test/against no model/accused/p', [('model', 'common_words')]),
     ('chat_agreements', 0): ('model_against_rules/agreed/p', [('model', 'rules')]),
     ('chat_agreements', 2): ('model_against_rules/chats_all_right/p', [('model', 'rules')]),
     ('trade_classifier', 0): ('classifier_minus_rules/test', [('classifier', 'rules')]),
@@ -160,6 +174,7 @@ WROTE_THEM = {
     'hiring_agent': ('language_model', 'los escribió Claude (un modelo de lenguaje de Anthropic)'),
     'help_retrieval': ('language_model', 'Las escribió Claude el 2026-12-23'),
     'help_answers': ('language_model', 'Claude escribió las preguntas y leyó las respuestas.'),
+    'help_review': ('language_model', 'Claude escribió las preguntas y leyó las respuestas.'),
     'chat_agreements': ('language_model', 'Los inventó y los marcó Claude (un modelo de lenguaje de Anthropic)'),
     'review_aspects': ('language_model', 'Las escribió Claude (un modelo de lenguaje de Anthropic)'),
 }
@@ -200,7 +215,8 @@ def runs(file):
         return set()
     found = set().union(*map(runs, file.values()))
     if isinstance(file.get('model'), str):
-        found.add((file['model'], file.get('prompt_version'), file.get('measured_on') or file['asked_on']))
+        version = file.get('prompt_version') or file.get('review_version')
+        found.add((file['model'], version, file.get('measured_on') or file['asked_on']))
     return found
 
 
@@ -255,7 +271,7 @@ class FiguresTests(SimpleTestCase):
         for key, file, place, part in found:
             _, cases, of, path, names = MEASURED[key][place]
             with self.subTest(key=key, place=place):
-                self.assertEqual(part['cases'], at(file, cases))
+                self.assertEqual(part['cases'], sum(at(file, step) for step in cases.split(' + ')))
                 self.assertEqual([row['name'] for row in part['results']], list(names))
                 for row in part['results']:
                     name = names[row['name']]
@@ -353,13 +369,17 @@ class FiguresTests(SimpleTestCase):
         self.assertEqual(found['held_out', None], ['model_gateway/answered_by_a_model'])
         self.assertEqual(found['graded_by', 'language_model'], [
             'help_answers/answers_right', 'help_answers/answers_fully_supported',
+            'help_review/wrong_sentences_found', 'help_review/good_sentences_accused',
+            'help_review/answers_shown_with_an_error', 'help_review/good_answers_shown',
         ])
         self.assertEqual(found['repeated_in_ci', False], [
             'hiring_agent/scenarios_completed', 'hiring_agent/verdicts_right', 'hiring_agent/scenarios_completed',
             'agent_memory/last_answers_right',
         ])
         # Y las que se leen al revés, con tope y sin él.
-        self.assertEqual(found[False, 1], ['complaints_read_as_praise'])
+        self.assertEqual(
+            found[False, 1], ['good_sentences_accused', 'answers_shown_with_an_error', 'complaints_read_as_praise'],
+        )
         self.assertEqual(found[False, None], ['agreements_made_up', 'prompt_tokens'])
 
     def test_who_wrote_the_cases(self):
@@ -395,7 +415,7 @@ class FiguresTests(SimpleTestCase):
             return step * round(row(*where)['value'] / step)
 
         model, search, help_center, written = 'gpt-oss-20b', 'worker_search', 'help_retrieval', 'help_answers'
-        chats, memory = 'chat_agreements', 'agent_memory'
+        review, chats, memory = 'help_review', 'chat_agreements', 'agent_memory'
         page = {
             'Search': [value(search, 0, 'hybrid'), cases(search), value(search, 0, 'tfidf')],
             "Tell me what's wrong": [
@@ -412,6 +432,11 @@ class FiguresTests(SimpleTestCase):
                 cases(help_center, 2) - count(help_center, 2, 'words'), cases(help_center, 2),
                 cases(written) + cases(written, 3),
                 count(written, 0, 'model'), cases(written), count(written, 3, 'model'), cases(written, 3),
+            ],
+            'A second model that checks the written answers': [
+                cases(review) + cases(review, 1), count(review, 0, 'model'), cases(review),
+                count(review, 1, 'model'), cases(review, 1),
+                count(review, 0, 'common_words'), count(review, 1, 'common_words'),
             ],
             'What did we agree on?': [
                 cases(chats), row(chats, 0, 'rules')['of'],
@@ -451,6 +476,7 @@ class InUseTests(SimpleTestCase):
             'hiring_agent': [[]] * 3,
             'help_retrieval': [['words']] * 4,
             'help_answers': [[], [], ['search'], ['search']],
+            'help_review': [[]] * 4,
             'chat_agreements': [['rules']] * 3,
             'trade_classifier': [['rules']],
             'review_aspects': [[]] * 2,
@@ -467,6 +493,7 @@ class InUseTests(SimpleTestCase):
             'hiring_agent': [['gpt-oss-20b'], ['gpt-oss-20b'], []],
             'help_retrieval': [['words']] * 4,
             'help_answers': [['model']] * 4,
+            'help_review': [['model']] * 4,
             'chat_agreements': [['model']] * 3,
             'trade_classifier': [['rules']],
             'review_aspects': [['rules']] * 2,
@@ -487,12 +514,14 @@ class InUseTests(SimpleTestCase):
             ({'LLM_MODEL': 'otro/modelo'}, {'problem_intake': nothing, 'hiring_agent': nothing, 'model_gateway': [[]]}),
             # Sin modelo, las reglas del asistente no leen la conversación que se recorta para él.
             ({'LLM_API_KEY': ''},
-             {'problem_intake': rules, 'hiring_agent': rules, 'help_answers': search, 'chat_agreements': rules,
-              'model_gateway': [[]], 'agent_memory': nothing}),
+             {'problem_intake': rules, 'hiring_agent': rules, 'help_answers': search, 'help_review': [[]] * 4,
+              'chat_agreements': rules, 'model_gateway': [[]], 'agent_memory': nothing}),
             ({'HIRING_AGENT_DAILY_REQUEST_LIMIT': 0}, {'hiring_agent': rules, 'agent_memory': nothing}),
             ({'HIRING_AGENT_ENABLED': False},
              {'hiring_agent': nothing, 'review_aspects': [[]] * 2, 'agent_memory': nothing}),
-            ({'KNOWLEDGE_ANSWERS': False}, {'help_answers': search}),
+            # Sin redacción no hay nada que revisar.
+            ({'KNOWLEDGE_ANSWERS': False}, {'help_answers': search, 'help_review': [[]] * 4}),
+            ({'KNOWLEDGE_REVIEW': False}, {'help_review': [[], [], ['no_review'], ['no_review']]}),
             ({'CHAT_AGREEMENTS': False}, {'chat_agreements': rules}),
             # Con estas claves la ayuda buscaría también con los vectores de un modelo que no se midió.
             ({'CLOUDFLARE_ACCOUNT_ID': 'x', 'CLOUDFLARE_API_TOKEN': 'x'}, {'help_retrieval': [[]] * 4}),
@@ -504,7 +533,7 @@ class InUseTests(SimpleTestCase):
     def test_with_other_instructions_nothing_measured_is_in_use(self):
         for version, key in (
             ('INTAKE_PROMPT_VERSION', 'problem_intake'), ('AGENT_PROMPT_VERSION', 'hiring_agent'),
-            ('KNOWLEDGE_PROMPT_VERSION', 'help_answers'),
+            ('KNOWLEDGE_PROMPT_VERSION', 'help_answers'), ('REVIEW_VERSION', 'help_review'),
         ):
             with self.subTest(version=version), patch.object(ai_evaluations, version, 'otra'):
                 self.assertEqual([names for names in in_use()[key] if names], [])

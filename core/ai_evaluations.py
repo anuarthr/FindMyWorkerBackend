@@ -28,6 +28,7 @@ from intake.prompts import PROMPT_VERSION as INTAKE_PROMPT_VERSION
 from intake.providers import get_provider
 from knowledge import answers as knowledge
 from knowledge.embeddings import get_embedder
+from knowledge.review import REVIEW_VERSION
 from knowledge.writing import PROMPT_VERSION as KNOWLEDGE_PROMPT_VERSION
 
 from .metrics import ratio
@@ -46,7 +47,10 @@ RULE_AUTHOR = 'rule_author'  # whoever designed what is being measured
 CODE = 'code'
 
 # Every metric goes from 0 to 1 and more is better, except these.
-LESS_IS_BETTER = frozenset({'agreements_made_up', 'complaints_read_as_praise', 'prompt_tokens'})
+LESS_IS_BETTER = frozenset({
+    'agreements_made_up', 'answers_shown_with_an_error', 'complaints_read_as_praise', 'good_sentences_accused',
+    'prompt_tokens',
+})
 COUNTS = frozenset({'agreements_made_up', 'prompt_tokens'})  # without a highest value
 
 
@@ -330,6 +334,53 @@ def help_answers():
     )
 
 
+def help_review():
+    source = 'knowledge/eval/review-baseline.json'
+    # The sentences that nobody had looked at when the reviewer was chosen. The others are in the document.
+    file = stored(source)['test']
+    run = answers_of({**file, 'prompt_version': file['review_version'], 'measured_on': file['asked_on']})
+    in_use = ()
+    if knowledge.available() and not settings.KNOWLEDGE_REVIEW:
+        in_use = {'no_review'}
+    elif knowledge.available():
+        asked = file['model'] in asked_first(get_route('knowledge_review'))
+        in_use = {'model'} if asked and file['review_version'] == REVIEW_VERSION else ()
+
+    def told_apart(metric, label):
+        """Sentence by sentence. Without a model, what counts is how many of its words are in what it cites."""
+        without, reviewer = file['without a model'][label], file['sentences'][label]
+        return measurement(
+            metric, reviewer['of'], 'sentences',
+            [
+                counted('common_words', without['hits'], without['of'], baseline=True),
+                counted('model', reviewer['hits'], reviewer['of'], **run),
+            ],
+            in_use=in_use, graded_by=LANGUAGE_MODEL,
+            comparisons=[versus('model', 'common_words', p=file['against no model'][label]['p'])],
+        )
+
+    def shown(metric, kind, among):
+        """What reaches the person: one sentence that is not a yes stops the whole answer."""
+        found = {'no_review': file['answers']['nothing'], 'model': file['answers']['partly or no']}
+        return measurement(
+            metric, among(found['no_review']), 'answers',
+            [
+                counted(name, seen['shown'][kind], among(seen), **({'baseline': True} if name == 'no_review' else run))
+                for name, seen in found.items()
+            ],
+            in_use=in_use, graded_by=LANGUAGE_MODEL,
+        )
+
+    return evaluation(
+        source, 'docs/KNOWLEDGE_RAG.md',
+        told_apart('wrong_sentences_found', 'found'),
+        told_apart('good_sentences_accused', 'accused'),
+        shown('answers_shown_with_an_error', 'bad', lambda seen: seen['shown']['bad'] + seen['shown']['good']),
+        shown('good_answers_shown', 'good', lambda seen: seen['shown']['good'] + seen['stopped']['good']),
+        written_by=LANGUAGE_MODEL,
+    )
+
+
 def chat_agreements():
     source = 'agreements/eval/baseline-test.json'
     file = stored(source)
@@ -492,6 +543,7 @@ EVALUATIONS = {
     'hiring_agent': hiring_agent,
     'help_retrieval': help_retrieval,
     'help_answers': help_answers,
+    'help_review': help_review,
     'chat_agreements': chat_agreements,
     'trade_classifier': trade_classifier,
     'review_aspects': review_aspects,

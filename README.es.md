@@ -79,6 +79,7 @@ flowchart TB
 | [Embeddings en la búsqueda](users/search_eval/README.md) | NDCG@5 de 0,865 con ellos y 0,861 sin ellos | La diferencia puede deberse al azar, y el modelo no cabe en los 512 MB del servidor gratuito |
 | [Un clasificador de oficios entrenado](intake/classifier/README.md) | F1 macro de 0,892 en 63 textos de prueba; las listas de palabras, 0,819 | Con tan pocos textos, la diferencia también puede deberse al azar |
 | [Un lector de reseñas entrenado](orders/review_aspects/README.md) | F1 macro de 0,713 en 204 reseñas de prueba; las listas de palabras, 0,726 | No les gana a las listas, que el asistente usa como segunda opinión |
+| [Un segundo modelo que revisa las respuestas redactadas](docs/KNOWLEDGE_RAG.md#otro-modelo-la-revisa) | En 50 frases nuevas, encuentra 4 de las 11 con algo mal y detiene 8 de las 39 que están bien; contando palabras en común, 4 y 10 | No le gana a contar palabras, aunque encontraba 23 de 27 entre las frases con las que se afinó. Solo corre con las respuestas redactadas, que están apagadas |
 
 El F1 macro es el promedio del F1 de cada clase, que combina precisión y cobertura, de 0 a 1.
 
