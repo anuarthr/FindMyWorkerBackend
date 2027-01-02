@@ -9,21 +9,26 @@ Cubre:
 - Revocar una aprobación baja el precio
 - Con la orden cerrada, aprobar horas responde 400 (antes respondía 500)
 - Las horas de una orden solo las ven y las registran sus participantes
+- Un segundo registro del mismo día es un error de la fecha, también si llegan los dos a la vez
 - La fecha de las horas se valida con la fecha local de Bogotá
 """
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from decimal import Decimal
+from threading import Barrier
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
-from django.test import TransactionTestCase
+from django.test import TransactionTestCase, skipUnlessDBFeature
 from django.utils import timezone
 from rest_framework import status
-from rest_framework.test import APITestCase
+from rest_framework.test import APIClient, APITestCase
 
 from orders.models import ServiceOrder, WorkHoursLog
+from orders.serializers import WorkHoursLogSerializer
 from users.models import WorkerProfile
 
 User = get_user_model()
@@ -229,6 +234,76 @@ class WorkHoursIntegrityTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
+    # --- un registro por día ------------------------------------------------------
+
+    def test_a_second_record_of_the_same_day_is_an_error_of_the_date(self):
+        """Antes contestaba el validador de DRF: un texto técnico, bajo non_field_errors"""
+        self._accept()
+        self._log(2)
+        self.client.force_authenticate(user=self.worker_user)
+
+        response = self.client.post(
+            f'/api/orders/{self.order.id}/work-hours/',
+            {'service_order': self.order.id, 'date': self.today.isoformat(), 'hours': '4'},
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            response.json(), {'date': [f'Ya existe un registro de horas para la fecha {self.today}.']}
+        )
+        self.assertEqual(self.order.work_hours.count(), 1)
+
+    def test_a_record_saved_by_another_request_after_the_check(self):
+        """Antes era un 500: validate() no vio el otro registro, y el modelo o la base de datos sí"""
+        self._accept()
+        self.client.force_authenticate(user=self.worker_user)
+        validate = WorkHoursLogSerializer.validate
+
+        def and_then_the_other_request(serializer, data):
+            data = validate(serializer, data)
+            self._log(2)
+            return data
+
+        for seen_by, full_clean in (('model', WorkHoursLog.full_clean), ('database', lambda log: None)):
+            with (
+                self.subTest(seen_by),
+                mock.patch.object(WorkHoursLogSerializer, 'validate', and_then_the_other_request),
+                mock.patch.object(WorkHoursLog, 'full_clean', full_clean),
+            ):
+                self.order.work_hours.all().delete()
+
+                response = self.client.post(
+                    f'/api/orders/{self.order.id}/work-hours/',
+                    {'service_order': self.order.id, 'date': self.today.isoformat(), 'hours': '4'},
+                    format='json',
+                )
+
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertEqual(
+                    response.json(), {'date': [f'Ya existe un registro de horas para la fecha {self.today}.']}
+                )
+                self.assertEqual(self.order.work_hours.get().hours, 2)
+
+    def test_the_order_and_the_date_are_required(self):
+        self._accept()
+        self.client.force_authenticate(user=self.worker_user)
+        body = {'service_order': self.order.id, 'date': self.today.isoformat(), 'hours': '4'}
+
+        for field in ('service_order', 'date'):
+            with self.subTest(field):
+                response = self.client.post(
+                    f'/api/orders/{self.order.id}/work-hours/',
+                    {key: value for key, value in body.items() if key != field},
+                    format='json',
+                )
+
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertEqual(
+                    {key: [error.code for error in errors] for key, errors in response.data.items()},
+                    {field: ['required']},
+                )
+
     # --- fecha local ------------------------------------------------------------
 
     def test_hours_for_local_today_are_accepted(self):
@@ -264,6 +339,47 @@ class WorkHoursIntegrityTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn('date', response.data)
+
+
+@skipUnlessDBFeature('test_db_allows_multiple_connections')
+class SameDayAtTheSameTimeTests(TransactionTestCase):
+    """Dos peticiones, cada una con su conexión: necesita PostgreSQL"""
+
+    def test_one_is_saved_and_the_other_is_an_error_of_the_date(self):
+        customer, worker = (
+            User.objects.create_user(email=f'{role}@test.com', password='password123', role=role)
+            for role in ('CLIENT', 'WORKER')
+        )
+        order = ServiceOrder.objects.create(
+            client=customer, worker=WorkerProfile.objects.get(user=worker), description='Pintar', status='ACCEPTED',
+        )
+        today = timezone.localdate().isoformat()
+        full_clean, both_have_looked = WorkHoursLog.full_clean, Barrier(2, timeout=10)
+
+        def look_and_wait(log):
+            full_clean(log)
+            both_have_looked.wait()
+
+        def post(_):
+            client = APIClient()
+            client.force_authenticate(worker)
+            try:
+                response = client.post(
+                    f'/api/orders/{order.id}/work-hours/',
+                    {'service_order': order.id, 'date': today, 'hours': '4'},
+                    format='json',
+                )
+                return response.status_code, response.json()['date']
+            finally:
+                connection.close()  # si no, la base de pruebas no se puede borrar
+
+        with mock.patch.object(WorkHoursLog, 'full_clean', look_and_wait), ThreadPoolExecutor(2) as pool:
+            answers = sorted(pool.map(post, range(2)))
+
+        self.assertEqual(
+            answers, [(201, today), (400, [f'Ya existe un registro de horas para la fecha {today}.'])]
+        )
+        self.assertEqual(order.work_hours.count(), 1)
 
 
 class FreezeRateMigrationTests(TransactionTestCase):

@@ -256,6 +256,12 @@ class ReviewAdmin(admin.ModelAdmin):
         return obj.comment[:50] + '...' if len(obj.comment) > 50 else obj.comment
     comment_preview.short_description = _('Comentario')
     
+    def has_add_permission(self, request):
+        """
+        Una review la crea el cliente de la orden, nunca el admin.
+        """
+        return False
+
     def has_delete_permission(self, request, obj=None):
         """
         Permite eliminar reviews solo si tienen menos de 7 días.
